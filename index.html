@@ -185,13 +185,19 @@ let reco = null;
 function ecouter() {
   return new Promise((ok) => {
     if (!Reco) return ok(null);
+    let texte = "", fini = false, demarre = false;
+    const finir = (t) => { if (fini) return; fini = true; clearTimeout(t1); clearTimeout(t2); ok(t); };
     reco = new Reco(); reco.lang = "fr-FR"; reco.interimResults = false; reco.continuous = false; reco.maxAlternatives = 1;
-    let texte = "";
+    reco.onstart = () => { demarre = true; };
+    reco.onaudiostart = () => { demarre = true; };
     reco.onresult = (e) => { texte = Array.from(e.results).map((r) => r[0].transcript).join(" "); };
     reco.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") texte = "__micro__"; };
-    reco.onend = () => ok(texte.trim());
-    try { reco.start(); } catch { ok(null); }
-    setTimeout(() => { try { reco.stop(); } catch {} }, 12000);
+    reco.onend = () => finir(texte.trim());
+    // le micro n'a pas démarré au bout de 4 s : on abandonne au lieu de rester bloqué
+    const t1 = setTimeout(() => { if (!demarre) { try { reco.abort(); } catch {} finir("__bloque__"); } }, 4000);
+    // sécurité : 10 s maximum d'écoute
+    const t2 = setTimeout(() => { try { reco.stop(); } catch {} setTimeout(() => { try { reco.abort(); } catch {} finir(texte.trim() || "__bloque__"); }, 1500); }, 10000);
+    try { reco.start(); } catch { finir("__bloque__"); }
   });
 }
 
@@ -207,17 +213,19 @@ async function demander(phrase) {
 }
 
 bouton.addEventListener("click", async () => {
-  debloquerVoix();
   derniereActivite = Date.now();
   if (etat === "ecoute") { try { reco.stop(); } catch {} return; }
   if (etat !== "repos" || verifierDodo()) return;
+  if (!voixDebloquee) { reveiller(); return; }
   if (!Reco) { dire("Oh ! Pour m'entendre, il faut m'ouvrir dans Safari."); return; }
 
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   lecteur.pause();
   setEtat("ecoute"); bulle.classList.add("vide");
+  await new Promise((r) => setTimeout(r, 250)); // laisse l'iPhone libérer le son avant d'ouvrir le micro
   const phrase = await ecouter();
   derniereActivite = Date.now();
+  if (phrase === "__bloque__") { setEtat("repos"); dire("Je n'arrive pas à t'entendre… Demande à un grand de vérifier le micro et la dictée de l'iPhone."); return; }
   if (phrase === "__micro__") { setEtat("repos"); dire("Un grand doit autoriser le micro dans Safari pour que je t'entende."); return; }
   if (!phrase) { setEtat("repos"); dire("Je n'ai rien entendu… Appuie et parle-moi encore !"); return; }
 
@@ -277,8 +285,18 @@ function afficherReglages() {
   };
 }
 
+/* ---------- réveil (premier appui : prépare le son, séparé du micro) ---------- */
+function reveiller() {
+  debloquerVoix();
+  libelle.textContent = "Parle-moi !"; bouton.querySelector(".ico").textContent = "🎤";
+  dire("Fiiiou ! Je suis réveillée ! Appuie encore sur le bouton et parle-moi !");
+}
+
 /* ---------- démarrage ---------- */
-if (!verifierDodo()) dire("Coucou Aaron ! Appuie sur le bouton bleu pour me parler !");
+if (!verifierDodo()) {
+  dire("Chut… Marmotte fait dodo. Appuie sur le bouton pour la réveiller !");
+  libelle.textContent = "Réveiller"; bouton.querySelector(".ico").textContent = "🌙";
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
