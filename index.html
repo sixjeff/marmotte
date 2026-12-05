@@ -158,9 +158,25 @@ function parler(texte) {
   });
 }
 let voixDebloquee = false;
-function debloquerVoix() { // iOS : la première voix doit partir d'un appui
-  if (voixDebloquee || !("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); voixDebloquee = true;
+const lecteur = new Audio(); lecteur.playsInline = true;
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+function debloquerVoix() { // iOS : le son doit être débloqué par un appui
+  if (voixDebloquee) return;
+  try { lecteur.src = SILENCE; lecteur.play().catch(() => {}); } catch {}
+  if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
+  voixDebloquee = true;
+}
+// Voix ElevenLabs (mp3 envoyé par la fonction) ; sinon voix de l'iPhone
+function jouer(audio64, texte) {
+  if (!audio64) return parler(texte);
+  return new Promise((ok) => {
+    const hop = setInterval(() => { img.classList.add("hop"); setTimeout(() => img.classList.remove("hop"), 90); }, 280);
+    const fin = () => { clearInterval(hop); ok(); };
+    lecteur.onended = fin; lecteur.onerror = () => { clearInterval(hop); parler(texte).then(ok); };
+    lecteur.src = "data:audio/mpeg;base64," + audio64;
+    lecteur.play().catch(() => { clearInterval(hop); parler(texte).then(ok); });
+    setTimeout(fin, 40000);
+  });
 }
 
 /* ---------- écoute (reconnaissance vocale Safari) ---------- */
@@ -187,7 +203,7 @@ async function demander(phrase) {
   const data = await r.json();
   const reponse = data.reply || "Oups, je n'ai pas bien compris. Tu peux répéter ?";
   historique.push({ role: "assistant", content: reponse });
-  return reponse;
+  return { texte: reponse, audio: data.audio || null };
 }
 
 bouton.addEventListener("click", async () => {
@@ -197,7 +213,8 @@ bouton.addEventListener("click", async () => {
   if (etat !== "repos" || verifierDodo()) return;
   if (!Reco) { dire("Oh ! Pour m'entendre, il faut m'ouvrir dans Safari."); return; }
 
-  speechSynthesis.cancel();
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  lecteur.pause();
   setEtat("ecoute"); bulle.classList.add("vide");
   const phrase = await ecouter();
   derniereActivite = Date.now();
@@ -207,9 +224,9 @@ bouton.addEventListener("click", async () => {
   setEtat("reflechit"); points();
   let reponse;
   try { reponse = await demander(phrase); }
-  catch { historique.pop(); reponse = "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !"; }
-  setEtat("parle"); dire(reponse);
-  await parler(reponse);
+  catch { historique.pop(); reponse = { texte: "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !", audio: null }; }
+  setEtat("parle"); dire(reponse.texte);
+  await jouer(reponse.audio, reponse.texte);
   derniereActivite = Date.now();
   if (!verifierDodo()) setEtat("repos");
 });
