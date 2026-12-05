@@ -21,16 +21,16 @@
   .montagnes { position:fixed; inset:auto 0 0 0; height:42vh; z-index:0; pointer-events:none; }
   header { position:relative; z-index:2; width:100%; display:flex; justify-content:center; align-items:center; padding-top:14px; }
   h1 { margin:0; font-size:34px; color:var(--bleu); letter-spacing:1px; text-shadow:0 2px 0 #fff; }
-  #reglages { position:absolute; right:0; top:12px; width:44px; height:44px; border:none; background:none; font-size:22px; opacity:.35; }
+  #reglages { position:absolute; right:0; top:12px; width:44px; height:44px; border:none; background:none; font-size:22px; opacity:.2; -webkit-touch-callout:none; }
   #scene { position:relative; z-index:1; flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:0; }
-  #bulle { min-height:64px; max-width:92%; background:#fff; border-radius:22px; padding:12px 18px; font-size:20px; line-height:1.3; color:#333;
+  #bulle { flex-shrink:0; min-height:64px; max-width:92%; background:#fff; border-radius:22px; padding:12px 18px; font-size:19px; line-height:1.3; color:#333;
            box-shadow:0 4px 14px rgba(0,0,0,.08); position:relative; margin-bottom:10px; text-align:center; transition:opacity .3s; }
   #bulle:after { content:""; position:absolute; bottom:-12px; left:50%; margin-left:-12px; border:12px solid transparent; border-top-color:#fff; border-bottom:0; }
   #bulle.vide { opacity:0; }
   .points span { display:inline-block; width:10px; height:10px; margin:0 4px; background:var(--brun); border-radius:50%; animation:pt 1s infinite; }
   .points span:nth-child(2){animation-delay:.15s} .points span:nth-child(3){animation-delay:.3s}
   @keyframes pt { 0%,100%{transform:translateY(0);opacity:.4} 50%{transform:translateY(-8px);opacity:1} }
-  #marmotte { height:min(46vh, 420px); max-width:85vw; object-fit:contain; transform-origin:50% 90%; filter:drop-shadow(0 10px 12px rgba(0,0,0,.18));
+  #marmotte { flex:0 1 auto; min-height:140px; height:min(46vh, 420px); max-width:85vw; object-fit:contain; transform-origin:50% 90%; filter:drop-shadow(0 10px 12px rgba(0,0,0,.18));
               animation:respire 3.5s ease-in-out infinite; }
   @keyframes respire { 0%,100%{transform:scale(1)} 50%{transform:scale(1.025)} }
   .parle #marmotte { animation:danse .5s ease-in-out infinite; }
@@ -101,8 +101,12 @@ const store = {
   set(k, v) { try { localStorage.setItem("marmotte." + k, JSON.stringify(v)); } catch {} },
 };
 const aujourdhui = () => new Date().toLocaleDateString("fr-CA");
-let limiteMin = store.get("limite", 20);
-let temps = store.get("temps", { jour: aujourdhui(), sec: 0 });
+let jeuMin = store.get("jeu", 20);        // minutes de jeu avant la sieste
+let siesteMin = store.get("sieste", 60);  // durée de la sieste
+let maxJourMin = store.get("maxjour", 0); // 0 = pas de maximum par jour
+let session = store.get("session", 0);    // secondes jouées depuis la dernière sieste
+let finSieste = store.get("finsieste", 0);
+let jour = store.get("jour", { j: aujourdhui(), sec: 0 });
 let historique = []; // conversation de la session, effacée à la fermeture
 
 /* ---------- état ---------- */
@@ -117,21 +121,37 @@ function setEtat(e) {
 function dire(texte) { bulle.classList.remove("vide"); bulle.textContent = texte; }
 function points() { bulle.classList.remove("vide"); bulle.innerHTML = '<span class="points"><span></span><span></span><span></span></span>'; }
 
-/* ---------- limite de temps par jour ---------- */
+/* ---------- temps de jeu et sieste ---------- */
 let derniereActivite = 0;
-function tempsEcoule() {
-  if (temps.jour !== aujourdhui()) temps = { jour: aujourdhui(), sec: 0 };
-  return temps.sec >= limiteMin * 60;
-}
+const nouveauJour = () => { if (jour.j !== aujourdhui()) { jour = { j: aujourdhui(), sec: 0 }; store.set("jour", jour); } };
+const enSieste = () => Date.now() < finSieste;
+const maxJourAtteint = () => { nouveauJour(); return maxJourMin > 0 && jour.sec >= maxJourMin * 60; };
 setInterval(() => {
-  if (document.visibilityState !== "visible" || Date.now() - derniereActivite > 90000) return;
-  if (temps.jour !== aujourdhui()) temps = { jour: aujourdhui(), sec: 0 };
-  temps.sec++; store.set("temps", temps);
+  if (enSieste() || document.visibilityState !== "visible" || Date.now() - derniereActivite > 90000) return;
+  nouveauJour(); session++; jour.sec++;
+  store.set("session", session); store.set("jour", jour);
 }, 1000);
+function messageDodo() {
+  if (maxJourAtteint()) return "Fiiiou… Marmotte a beaucoup joué aujourd'hui. Elle fait un gros dodo jusqu'à demain !";
+  const min = Math.max(1, Math.ceil((finSieste - Date.now()) / 60000));
+  return "Chut… Marmotte fait la sieste. Elle se réveille dans " + (min > 1 ? min + " minutes" : "1 minute") + " !";
+}
 function verifierDodo() {
-  if (tempsEcoule()) { setEtat("dodo"); dire("Fiiiou… j'ai très sommeil. Je fais un gros dodo. On se reparle demain, d'accord ?"); return true; }
+  if (!enSieste() && !maxJourAtteint() && session >= jeuMin * 60) {
+    finSieste = Date.now() + siesteMin * 60000; session = 0;
+    store.set("finsieste", finSieste); store.set("session", 0);
+    setEtat("dodo"); dire("Fiiiou… j'ai sommeil. Je fais une petite sieste. À tout à l'heure !");
+    return true;
+  }
+  if (enSieste() || maxJourAtteint()) { setEtat("dodo"); dire(messageDodo()); return true; }
   return false;
 }
+// pendant la sieste : compte à rebours, puis réveil tout seul
+setInterval(() => {
+  if (etat !== "dodo") return;
+  if (enSieste() || maxJourAtteint()) { dire(messageDodo()); return; }
+  setEtat("repos"); dire("Fiiiou ! J'ai bien dormi ! Appuie sur le bouton et parle-moi !");
+}, 15000);
 
 /* ---------- voix de Marmotte (synthèse iPhone) ---------- */
 let voix = null;
@@ -239,48 +259,74 @@ bouton.addEventListener("click", async () => {
   if (!verifierDodo()) setEtat("repos");
 });
 
-/* ---------- espace papi (appui long 2 s sur ⚙️) ---------- */
+/* ---------- espace des grands (appui long 3 s sur ⚙️, code, blocage après 3 erreurs) ---------- */
 const papi = $("papi"), carte = $("carte");
 let appuiTimer = null;
-$("reglages").addEventListener("touchstart", (e) => { e.preventDefault(); appuiTimer = setTimeout(ouvrirPapi, 2000); }, { passive: false });
+const lancerAppui = (e) => { if (e) e.preventDefault(); clearTimeout(appuiTimer); appuiTimer = setTimeout(ouvrirPapi, 3000); };
+$("reglages").addEventListener("touchstart", lancerAppui, { passive: false });
 $("reglages").addEventListener("touchend", () => clearTimeout(appuiTimer));
-$("reglages").addEventListener("mousedown", () => { appuiTimer = setTimeout(ouvrirPapi, 2000); });
+$("reglages").addEventListener("touchmove", () => clearTimeout(appuiTimer));
+$("reglages").addEventListener("mousedown", () => lancerAppui());
 $("reglages").addEventListener("mouseup", () => clearTimeout(appuiTimer));
 papi.addEventListener("click", (e) => { if (e.target === papi) fermerPapi(); });
 function fermerPapi() { papi.classList.remove("ouvert"); }
 
 function ouvrirPapi() {
   const code = store.get("code", null);
+  const bloque = store.get("bloque", 0);
   papi.classList.add("ouvert");
+  if (Date.now() < bloque) {
+    const m = Math.ceil((bloque - Date.now()) / 60000);
+    carte.innerHTML = `<h2>Réglages bloqués 🔒</h2><div class="info">Trop d'essais. Réessaie dans ${m} min.</div>
+      <div class="ligne"><button class="ok" onclick="fermerPapi()">OK</button></div>`;
+    return;
+  }
   if (!code) {
     carte.innerHTML = `<h2>Créer le code des grands</h2>
-      <label>Choisis un code à 4 chiffres</label><input id="c1" type="password" inputmode="numeric" maxlength="4">
+      <label>Choisis un code à 4 chiffres</label><input id="c1" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <label>Retape-le</label><input id="c2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
       <div class="ligne"><button onclick="fermerPapi()">Annuler</button><button class="ok" id="okc">Valider</button></div>`;
-    $("okc").onclick = () => { const v = $("c1").value; if (/^\d{4}$/.test(v)) { store.set("code", v); afficherReglages(); } };
+    $("okc").onclick = () => { const v = $("c1").value; if (/^\d{4}$/.test(v) && v === $("c2").value) { store.set("code", v); afficherReglages(); } else { $("c2").value = ""; } };
   } else {
-    carte.innerHTML = `<h2>Code des grands</h2><input id="c1" type="password" inputmode="numeric" maxlength="4">
+    carte.innerHTML = `<h2>Code des grands</h2><input id="c1" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <div class="info" id="err"></div>
       <div class="ligne"><button onclick="fermerPapi()">Annuler</button><button class="ok" id="okc">Entrer</button></div>`;
-    $("okc").onclick = () => { if ($("c1").value === code) afficherReglages(); else $("c1").value = ""; };
+    $("okc").onclick = () => {
+      if ($("c1").value === code) { store.set("essais", 0); afficherReglages(); return; }
+      const essais = store.get("essais", 0) + 1; store.set("essais", essais); $("c1").value = "";
+      if (essais >= 3) { store.set("bloque", Date.now() + 10 * 60000); store.set("essais", 0); ouvrirPapi(); }
+      else $("err").textContent = "Mauvais code (" + (3 - essais) + (3 - essais > 1 ? " essais restants)" : " essai restant)");
+    };
   }
   setTimeout(() => $("c1") && $("c1").focus(), 100);
 }
 function afficherReglages() {
-  if (temps.jour !== aujourdhui()) temps = { jour: aujourdhui(), sec: 0 };
-  const min = Math.floor(temps.sec / 60);
+  nouveauJour();
+  const etatTxt = enSieste() ? "en sieste (" + Math.ceil((finSieste - Date.now()) / 60000) + " min)" : "réveillée, " + Math.floor(session / 60) + " min jouées sur " + jeuMin;
   carte.innerHTML = `<h2>Réglages des grands</h2>
-    <div class="info">Utilisé aujourd'hui : <b>${min} min</b> sur ${limiteMin} min</div>
-    <label>Limite par jour (minutes)</label><input id="lim" type="number" inputmode="numeric" value="${limiteMin}">
+    <div class="info">Marmotte : <b>${etatTxt}</b><br>Aujourd'hui : <b>${Math.floor(jour.sec / 60)} min</b> au total</div>
+    <label>Temps de jeu avant la sieste (minutes)</label><input id="jeu" type="number" inputmode="numeric" value="${jeuMin}">
+    <label>Durée de la sieste (minutes)</label><input id="sie" type="number" inputmode="numeric" value="${siesteMin}">
+    <label>Maximum par jour (minutes, 0 = pas de maximum)</label><input id="max" type="number" inputmode="numeric" value="${maxJourMin}">
     <label>Voix aiguë (1 = normale, 2 = très aiguë)</label><input id="aig" type="number" step="0.1" min="0.5" max="2" value="${store.get("aigu", 1.6)}">
-    <div class="ligne"><button id="test">🔊 Tester la voix</button><button id="raz">Remettre le temps à zéro</button></div>
+    <div class="ligne"><button id="test">🔊 Tester la voix</button><button id="rev">☀️ Réveiller Marmotte</button></div>
     <div class="info">Voix utilisée : ${voix ? voix.name : "par défaut"}</div>
     <div class="ligne"><button id="newcode">Changer le code</button><button class="ok" id="enr">Enregistrer</button></div>`;
   $("test").onclick = () => { store.set("aigu", parseFloat($("aig").value) || 1.6); debloquerVoix(); parler("Coucou Aaron ! C'est moi, Marmotte !"); };
-  $("raz").onclick = () => { temps = { jour: aujourdhui(), sec: 0 }; store.set("temps", temps); if (etat === "dodo") { setEtat("repos"); bulle.classList.add("vide"); } afficherReglages(); };
+  $("rev").onclick = () => {
+    finSieste = 0; session = 0; store.set("finsieste", 0); store.set("session", 0);
+    jour = { j: aujourdhui(), sec: 0 }; store.set("jour", jour);
+    if (etat === "dodo") { setEtat("repos"); dire("Fiiiou ! Je suis réveillée ! Parle-moi !"); }
+    afficherReglages();
+  };
   $("newcode").onclick = () => { store.set("code", null); ouvrirPapi(); };
   $("enr").onclick = () => {
-    limiteMin = Math.max(1, Math.min(240, parseInt($("lim").value) || 20)); store.set("limite", limiteMin);
+    const borne = (v, min, max, d) => Math.max(min, Math.min(max, parseInt(v) || d));
+    jeuMin = borne($("jeu").value, 1, 240, 20); store.set("jeu", jeuMin);
+    siesteMin = borne($("sie").value, 1, 600, 60); store.set("sieste", siesteMin);
+    maxJourMin = Math.max(0, Math.min(1440, parseInt($("max").value) || 0)); store.set("maxjour", maxJourMin);
     store.set("aigu", Math.max(0.5, Math.min(2, parseFloat($("aig").value) || 1.6)));
-    if (etat === "dodo" && !tempsEcoule()) { setEtat("repos"); bulle.classList.add("vide"); }
+    if (etat === "dodo" && !enSieste() && !maxJourAtteint()) { setEtat("repos"); bulle.classList.add("vide"); }
     fermerPapi();
   };
 }
