@@ -224,13 +224,12 @@ function ecouter() {
 
 /* ---------- discussion avec Marmotte ---------- */
 async function demander(phrase) {
-  historique.push({ role: "user", content: phrase });
-  historique = historique.slice(-12);
-  const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: historique, souvenirs }) });
+  const anciens = store.get("souvenirs", []);
+  const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ texte: phrase, souvenirs: anciens.length ? anciens : undefined }) });
   const data = await r.json();
-  if (data.memo && !souvenirs.includes(data.memo)) { souvenirs = [...souvenirs, data.memo].slice(-30); store.set("souvenirs", souvenirs); }
+  if (anciens.length && data.reply) store.set("souvenirs", []); // rangés dans la mémoire partagée
   const reponse = (data.reply || "Oups, je n'ai pas bien compris. Tu peux répéter ?").replace(/\*[^*]*\*/g, "").replace(/\s+/g, " ").trim();
-  historique.push({ role: "assistant", content: reponse });
   return { texte: reponse, audio: data.audio || null };
 }
 
@@ -282,19 +281,63 @@ function ouvrirPapi() {
       <label>Choisis un code à 4 chiffres</label><input id="c1" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
       <label>Retape-le</label><input id="c2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
       <div class="ligne"><button onclick="fermerPapi()">Annuler</button><button class="ok" id="okc">Valider</button></div>`;
-    $("okc").onclick = () => { const v = $("c1").value; if (/^\d{4}$/.test(v) && v === $("c2").value) { store.set("code", v); afficherReglages(); } else { $("c2").value = ""; } };
+    $("okc").onclick = () => { const v = $("c1").value; if (/^\d{4}$/.test(v) && v === $("c2").value) { store.set("code", v); codeGrands = v; afficherReglages(); } else { $("c2").value = ""; } };
   } else {
     carte.innerHTML = `<h2>Code des grands</h2><input id="c1" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
       <div class="info" id="err"></div>
       <div class="ligne"><button onclick="fermerPapi()">Annuler</button><button class="ok" id="okc">Entrer</button></div>`;
     $("okc").onclick = () => {
-      if ($("c1").value === code) { store.set("essais", 0); afficherReglages(); return; }
+      if ($("c1").value === code) { store.set("essais", 0); codeGrands = code; afficherReglages(); return; }
       const essais = store.get("essais", 0) + 1; store.set("essais", essais); $("c1").value = "";
       if (essais >= 3) { store.set("bloque", Date.now() + 10 * 60000); store.set("essais", 0); ouvrirPapi(); }
       else $("err").textContent = "Mauvais code (" + (3 - essais) + (3 - essais > 1 ? " essais restants)" : " essai restant)");
     };
   }
   setTimeout(() => $("c1") && $("c1").focus(), 100);
+}
+let codeGrands = null;
+const echap = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+async function memoireServeur(action, extra = {}) {
+  const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, pin: store.get("codeMemoire", null) || codeGrands, ...extra }) });
+  return r.json();
+}
+async function chargerMemoire(action = "lire", extra = {}) {
+  const zone = $("memoire"); if (!zone) return;
+  zone.textContent = "Chargement…";
+  let d;
+  try { d = await memoireServeur(action, extra); } catch { zone.textContent = "Pas de connexion Internet."; return; }
+  if (d.error === "bloque") { zone.textContent = "Trop d'essais aujourd'hui, réessaie demain."; return; }
+  if (d.error === "pin") {
+    zone.innerHTML = `Le code de la mémoire est différent sur ce téléphone. Tape le code mémoire :
+      <input id="cm" type="password" inputmode="numeric" maxlength="4"><div class="ligne"><button class="ok" id="okcm">Valider</button></div>`;
+    $("okcm").onclick = () => { store.set("codeMemoire", $("cm").value); chargerMemoire(); };
+    return;
+  }
+  const date = (x) => new Date(x).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const alertes = (d.journal || []).filter((p) => p.alerte);
+  zone.innerHTML = `
+    <div>${d.messages} messages gardés · ${(d.souvenirs || []).length} souvenirs · ${(d.journal || []).length} pages de journal</div>
+    ${alertes.length ? `<div style="margin-top:8px;padding:8px;border-radius:10px;background:#fde8e4;color:#8a2b1d"><b>⚠️ À lire par les grands :</b>${alertes.map((p) => `<div style="margin-top:4px">• ${date(p.created_at)} : ${echap(p.alerte)}</div>`).join("")}</div>` : ""}
+    <div style="margin-top:10px"><b>📖 Journal</b></div>
+    <div style="max-height:25vh;overflow:auto;border:1px solid #eee;border-radius:10px;padding:6px;color:#333">
+      ${d.resume ? `<div style="padding:4px 0;border-bottom:1px solid #f3f3f3"><i>Grand résumé :</i> ${echap(d.resume)}</div>` : ""}
+      ${(d.journal || []).map((p) => `<div style="padding:4px 0;border-bottom:1px solid #f3f3f3"><b>${date(p.created_at)}</b> ${echap(p.texte)}</div>`).join("") || "Pas encore de page (le journal s'écrit toutes les 15 réponses environ)."}
+    </div>
+    <div class="ligne"><button id="jnow">📖 Écrire le journal maintenant</button></div>
+    <div style="margin-top:10px"><b>🧠 Souvenirs</b></div>
+    <div style="max-height:25vh;overflow:auto;border:1px solid #eee;border-radius:10px;padding:6px;color:#333">
+      ${(d.souvenirs || []).map((x) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #f3f3f3"><span style="flex:1">${echap(x.texte)}</span><button data-id="${x.id}" class="eff" style="flex:0;padding:4px 10px">✕</button></div>`).join("") || "Aucun souvenir pour l'instant."}
+    </div>
+    <div class="ligne"><button id="toutef">Effacer toute la mémoire</button></div>`;
+  zone.querySelectorAll(".eff").forEach((b) => b.onclick = () => chargerMemoire("effacer_souvenir", { id: +b.dataset.id }));
+  $("jnow").onclick = () => chargerMemoire("journal_maintenant");
+  $("toutef").onclick = () => {
+    const b = $("toutef");
+    if (!b.dataset.n) { b.dataset.n = 1; b.textContent = "⚠️ Tout sera perdu. Appuie encore"; return; }
+    if (b.dataset.n === "1") { b.dataset.n = 2; b.textContent = "Dernière confirmation : TOUT EFFACER"; return; }
+    chargerMemoire("tout_effacer", { confirmation: "OUI" });
+  };
 }
 function afficherReglages() {
   nouveauJour();
@@ -307,14 +350,10 @@ function afficherReglages() {
     <label>Voix aiguë (1 = normale, 2 = très aiguë)</label><input id="aig" type="number" step="0.1" min="0.5" max="2" value="${store.get("aigu", 1.6)}">
     <div class="ligne"><button id="test">🔊 Tester la voix</button><button id="rev">☀️ Réveiller Marmotte</button></div>
     <div class="info">Voix utilisée : ${voix ? voix.name : "par défaut"}</div>
-    <label>🧠 Souvenirs de Marmotte (${souvenirs.length}/30)</label>
-    <div id="souv" style="max-height:30vh;overflow:auto;border:1px solid #eee;border-radius:10px;padding:6px;font-size:14px">
-      ${souvenirs.length ? souvenirs.map((x, i) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #f3f3f3"><span style="flex:1">${x.replace(/</g, "&lt;")}</span><button data-i="${i}" class="eff" style="flex:0;padding:4px 10px">✕</button></div>`).join("") : '<div class="info">Aucun souvenir pour l\'instant.</div>'}
-    </div>
-    <div class="ligne"><button id="toutef">Effacer tous les souvenirs</button></div>
+    <label>🧠 Mémoire de Marmotte (partagée entre les téléphones)</label>
+    <div id="memoire" class="info">Chargement…</div>
     <div class="ligne"><button id="newcode">Changer le code</button><button class="ok" id="enr">Enregistrer</button></div>`;
-  carte.querySelectorAll(".eff").forEach((b) => b.onclick = () => { souvenirs.splice(+b.dataset.i, 1); store.set("souvenirs", souvenirs); afficherReglages(); });
-  $("toutef").onclick = () => { if ($("toutef").dataset.ok) { souvenirs = []; store.set("souvenirs", []); afficherReglages(); } else { $("toutef").dataset.ok = 1; $("toutef").textContent = "Sûr ? Appuie encore pour tout effacer"; } };
+  chargerMemoire();
   $("test").onclick = () => { store.set("aigu", parseFloat($("aig").value) || 1.6); debloquerVoix(); parler("Coucou Aaron ! C'est moi, Marmotte !"); };
   $("rev").onclick = () => {
     finSieste = 0; session = 0; store.set("finsieste", 0); store.set("session", 0);
@@ -357,7 +396,7 @@ if (!verifierDodo()) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-05-memoire";
+const VERSION = "2026-12-06-vraie-memoire";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
