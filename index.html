@@ -75,6 +75,7 @@
 
 <header>
   <h1>Marmotte</h1>
+  <div id="etoiles" style="position:absolute;left:0;top:14px;font-size:22px;font-weight:bold;color:#c98a00;background:#fff;border-radius:16px;padding:4px 10px;box-shadow:0 2px 6px rgba(0,0,0,.1)">⭐ 0</div>
   <button id="reglages" aria-label="Réglages des grands">⚙️</button>
 </header>
 
@@ -176,6 +177,23 @@ setInterval(() => {
   setEtat("repos"); dire("Fiiiou ! J'ai bien dormi ! Appuie sur le bouton et parle-moi !");
 }, 15000);
 
+/* ---------- tenue de fête et étoiles ---------- */
+let etoilesAff = -1;
+function afficherEtoiles(n) {
+  const e = $("etoiles"); if (!e) return;
+  e.textContent = "⭐ " + n;
+  if (etoilesAff >= 0 && n > etoilesAff) { e.animate([{ transform: "scale(1)" }, { transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 700 }); }
+  etoilesAff = n;
+}
+function choisirTenue() {
+  const d = new Date(), m = d.getMonth() + 1, j = d.getDate();
+  let src = "marmotte.webp";
+  if (m === 6 && j === 4) src = "marmotte-anniv.webp";          // anniversaire d'Aaron
+  else if (m === 12 && j <= 26) src = "marmotte-noel.webp";     // Noël
+  if (!img.src.endsWith(src)) img.src = src;
+}
+choisirTenue(); setInterval(choisirTenue, 30 * 60000);
+
 /* ---------- réglages partagés entre les téléphones ---------- */
 function appliquerReglages(r) {
   jeuMin = r.jeu; siesteMin = r.sieste; maxJourMin = r.maxjour; nuitOn = r.nuit !== false; coucher = r.coucher; reveil = r.reveil;
@@ -186,6 +204,7 @@ async function synchroniserReglages() {
   try {
     const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reglages_lire" }) });
     const d = await r.json();
+    if (typeof d.etoiles === "number") afficherEtoiles(d.etoiles);
     if (d.reglages && d.reglages.maj > store.get("reglagesMaj", 0)) {
       appliquerReglages(d.reglages); store.set("reglagesMaj", d.reglages.maj);
       if (etat === "dodo" && !doitDormir()) { setEtat("repos"); bulle.classList.add("vide"); }
@@ -281,6 +300,7 @@ async function demander(phrase) {
     body: JSON.stringify({ texte: phrase, souvenirs: anciens.length ? anciens : undefined }) });
   const data = await r.json();
   if (anciens.length && data.reply) store.set("souvenirs", []); // rangés dans la mémoire partagée
+  if (typeof data.etoiles === "number") afficherEtoiles(data.etoiles);
   const reponse = (data.reply || "Oups, je n'ai pas bien compris. Tu peux répéter ?").replace(/\*[^*]*\*/g, "").replace(/\s+/g, " ").trim();
   return { texte: reponse, audio: data.audio || null };
 }
@@ -381,8 +401,18 @@ async function chargerMemoire(action = "lire", extra = {}) {
     <div style="max-height:25vh;overflow:auto;border:1px solid #eee;border-radius:10px;padding:6px;color:#333">
       ${(d.souvenirs || []).map((x) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #f3f3f3"><span style="flex:1">${echap(x.texte)}</span><button data-id="${x.id}" class="eff" style="flex:0;padding:4px 10px">✕</button></div>`).join("") || "Aucun souvenir pour l'instant."}
     </div>
-    <div class="ligne"><button id="toutef">Effacer toute la mémoire</button></div>`;
+    <div class="ligne"><button id="toutef">Effacer toute la mémoire</button></div>
+    <div style="margin-top:12px"><b>⭐ Étoiles d'Aaron : ${d.etoiles ?? 0}</b></div>
+    <div class="ligne"><button id="etzero">Remettre les étoiles à zéro</button></div>
+    <div style="margin-top:12px"><b>🔔 Notifications (ntfy)</b></div>
+    <div class="info">Alertes immédiates et résumé chaque soir à 20h45.</div>
+    <input id="ntfy" value="${echap(d.ntfy || "")}" placeholder="nom du sujet ntfy" autocapitalize="off" autocorrect="off">
+    <div class="ligne"><button id="ntfyok">Enregistrer</button><button id="ntfytest">🔔 Tester</button></div>`;
   zone.querySelectorAll(".eff").forEach((b) => b.onclick = () => chargerMemoire("effacer_souvenir", { id: +b.dataset.id }));
+  if (typeof d.etoiles === "number") afficherEtoiles(d.etoiles);
+  $("etzero").onclick = () => { const b = $("etzero"); if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Sûr ? Appuie encore"; return; } chargerMemoire("etoiles_zero"); };
+  $("ntfyok").onclick = () => chargerMemoire("ntfy_ecrire", { topic: $("ntfy").value.trim() });
+  $("ntfytest").onclick = async () => { await memoireServeur("ntfy_test"); $("ntfytest").textContent = "✓ Envoyé, regarde ton iPhone"; };
   $("jnow").onclick = () => chargerMemoire("journal_maintenant");
   $("toutef").onclick = () => {
     const b = $("toutef");
@@ -452,7 +482,7 @@ if (!verifierDodo()) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-06-nuit-synchro";
+const VERSION = "2026-12-06-fetes-etoiles";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
