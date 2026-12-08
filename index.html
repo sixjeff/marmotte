@@ -413,9 +413,9 @@ function jouer(audio64, texte) {
 const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
 let reco = null;
 // Journal du micro (sur ce téléphone, visible dans l'espace des grands) : sert à comprendre les ratés
-function micLog(ev) {
+var micLog = function (ev) {
   const l = store.get("micLog", []); l.push(new Date().toLocaleTimeString("fr-FR") + " · " + ev); store.set("micLog", l.slice(-30));
-}
+};
 let arretDemande = false; // Aaron a appuyé pour arrêter : pas de relance
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 // Avant d'écouter : on coupe la voix de Marmotte, on attend qu'elle se taise et on libère l'ancien micro
@@ -464,12 +464,96 @@ async function ecouter() {
   return t;
 }
 
+/* ---------- écoute par enregistrement : la voix est envoyée au serveur (plus fiable que Safari) ---------- */
+const PEUT_ENREGISTRER = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+let ctxAudio = null, enregistrement = null;
+function preparerAudio() { // à appeler pendant l'appui : l'iPhone l'exige
+  try {
+    if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctxAudio.state === "suspended") ctxAudio.resume();
+  } catch {}
+}
+function mimeEnregistrement() {
+  for (const m of ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"]) {
+    try { if (MediaRecorder.isTypeSupported(m)) return m; } catch {}
+  }
+  return "";
+}
+const enBase64 = (blob) => new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] || ""); f.onerror = ko; f.readAsDataURL(blob); });
+// Enregistre jusqu'à la fin de la phrase ; renvoie { blob, mime, parole } ou { code }
+function enregistrer() {
+  return new Promise(async (ok) => {
+    let flux;
+    try { flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) { micLog("micro refusé : " + (e && e.name)); return ok({ code: e && e.name === "NotAllowedError" ? "__micro__" : "__bloque__" }); }
+    const mime = mimeEnregistrement();
+    let rec;
+    try { rec = mime ? new MediaRecorder(flux, { mimeType: mime }) : new MediaRecorder(flux); }
+    catch { flux.getTracks().forEach((t) => t.stop()); micLog("enregistreur impossible"); return ok({ code: "__bloque__" }); }
+    const morceaux = [];
+    let parole = false, dernierSon = 0, fini = false, rendu = false, plancher = 0, src = null, timer = 0, tMax = 0;
+    const finir = () => {
+      if (rendu) return; rendu = true;
+      flux.getTracks().forEach((t) => t.stop()); // le micro est rendu tout de suite
+      try { src && src.disconnect(); } catch {}
+      try { ctxAudio && ctxAudio.suspend(); } catch {}
+      enregistrement = null;
+      const blob = new Blob(morceaux, { type: rec.mimeType || mime || "audio/mp4" });
+      ok({ blob, mime: blob.type || "audio/mp4", parole });
+    };
+    const arreter = (raison) => {
+      if (fini) return; fini = true; micLog("fin : " + raison);
+      clearInterval(timer); clearTimeout(tMax);
+      try { if (rec.state !== "inactive") rec.stop(); else finir(); } catch { finir(); }
+      setTimeout(finir, 1500); // sécurité si l'enregistreur ne répond pas
+    };
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) morceaux.push(e.data); };
+    rec.onstop = finir;
+    rec.onstart = () => { micLog("enregistrement démarré"); if (etat === "prepare") setEtat("ecoute"); };
+    enregistrement = { arreter };
+    // détection de la voix : fin automatique après ~1,3 s de silence
+    try {
+      preparerAudio();
+      src = ctxAudio.createMediaStreamSource(flux);
+      const an = ctxAudio.createAnalyser(); an.fftSize = 1024; src.connect(an);
+      const buf = new Float32Array(an.fftSize), t0 = Date.now();
+      timer = setInterval(() => {
+        an.getFloatTimeDomainData(buf);
+        let somme = 0; for (const v of buf) somme += v * v;
+        const rms = Math.sqrt(somme / buf.length), t = Date.now() - t0;
+        if (t < 300) { plancher = Math.max(plancher, rms); return; } // bruit de fond de la pièce
+        const seuil = Math.min(0.05, Math.max(0.012, plancher * 2.5));
+        if (rms > seuil) { if (!parole) { parole = true; micLog("voix détectée"); } dernierSon = Date.now(); }
+        if (parole && Date.now() - dernierSon > 1300) arreter("silence après la phrase");
+        else if (!parole && t > 7000) arreter("aucune voix en 7 s");
+      }, 60);
+    } catch (e) { micLog("détection de voix impossible"); parole = true; } // on enverra quand même
+    tMax = setTimeout(() => arreter("12 s maximum"), 12000);
+    try { rec.start(250); } catch { micLog("démarrage impossible"); fini = true; finir(); }
+  });
+}
+// Le journal du micro est aussi envoyé au serveur (aucune parole, seulement les événements)
+let micAEnvoyer = [];
+const _micLog = micLog;
+micLog = function (ev) { _micLog(ev); micAEnvoyer.push(new Date().toLocaleTimeString("fr-FR") + " · " + ev); };
+function envoyerMicLog() {
+  if (!micAEnvoyer.length) return;
+  let id = store.get("appareil", ""); if (!id) { id = "tel-" + Math.random().toString(36).slice(2, 6); store.set("appareil", id); }
+  const ios = (/OS (\d+_\d+)/.exec(navigator.userAgent) || [])[1] || "";
+  const log = micAEnvoyer.splice(0);
+  fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
+    body: JSON.stringify({ action: "micro_log", appareil: id + (ios ? " iOS" + ios.replace("_", ".") : ""), log }) }).catch(() => {});
+}
+
 /* ---------- discussion avec Marmotte ---------- */
-async function demander(phrase) {
+async function demander(entree) { // entree = texte, ou { audio, mime } (voix enregistrée)
   const anciens = store.get("souvenirs", []);
+  const corps = typeof entree === "string" ? { texte: entree } : entree;
   const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ texte: phrase, souvenirs: anciens.length ? anciens : undefined }) });
+    body: JSON.stringify({ ...corps, souvenirs: anciens.length ? anciens : undefined }) });
   const data = await r.json();
+  if (data.vide) return { vide: true };              // le serveur n'a entendu aucune phrase
+  if (data.erreur_ecoute) return { erreurEcoute: true }; // service de reconnaissance indisponible
   if (anciens.length && data.reply) store.set("souvenirs", []); // rangés dans la mémoire partagée
   if (typeof data.etoiles === "number") afficherEtoiles(data.etoiles);
   afficherBesoins(data.besoins);
@@ -479,24 +563,45 @@ async function demander(phrase) {
 
 bouton.addEventListener("click", async () => {
   derniereActivite = Date.now();
-  if (etat === "ecoute") { arretDemande = true; micLog("arrêt demandé"); try { reco && reco.stop(); } catch {} return; }
+  if (etat === "ecoute") { // Aaron réappuie : il a fini de parler
+    arretDemande = true; micLog("arrêt demandé");
+    if (enregistrement) enregistrement.arreter("appui sur le bouton"); else { try { reco && reco.stop(); } catch {} }
+    return;
+  }
   if (etat !== "repos" || verifierDodo()) return;
   if (!voixDebloquee) { reveiller(); return; }
-  if (!Reco) { dire("Oh ! Pour m'entendre, il faut m'ouvrir dans Safari."); return; }
+  preparerAudio(); // pendant l'appui, sinon l'iPhone refuse
+  if (!Reco && !PEUT_ENREGISTRER) { dire("Oh ! Pour m'entendre, il faut m'ouvrir dans Safari."); return; }
 
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
-  lecteur.pause();
   setEtat("prepare"); bulle.classList.add("vide");
-  const phrase = await ecouter();
+  let phrase = null, reponse = null;
+  if (PEUT_ENREGISTRER) {
+    arretDemande = false;
+    await libererSon();
+    const e = await enregistrer();
+    if (e.code) phrase = e.code;
+    else if (!e.parole || e.blob.size < 1500) phrase = "";
+    else {
+      setEtat("reflechit"); points();
+      try {
+        const d = await demander({ audio: await enBase64(e.blob), mime: e.mime });
+        if (d.erreurEcoute && Reco) { micLog("service de voix indisponible : reconnaissance de Safari"); setEtat("prepare"); phrase = await ecouter(); }
+        else if (d.erreurEcoute || d.vide) { micLog("rien compris par le serveur"); phrase = ""; }
+        else reponse = d;
+      } catch { reponse = { texte: "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !", audio: null }; }
+    }
+  } else phrase = await ecouter();
   derniereActivite = Date.now();
-  if (phrase === "__bloque__") { setEtat("repos"); dire("Je n'arrive pas à t'entendre… Demande à un grand de vérifier le micro et la dictée de l'iPhone."); return; }
-  if (phrase === "__micro__") { setEtat("repos"); dire("Un grand doit autoriser le micro dans Safari pour que je t'entende."); return; }
-  if (!phrase) { setEtat("repos"); dire("Je n'entends rien… Réappuie sur le bouton et parle-moi !"); return; }
-
-  setEtat("reflechit"); points();
-  let reponse;
-  try { reponse = await demander(phrase); }
-  catch { historique.pop(); reponse = { texte: "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !", audio: null }; }
+  envoyerMicLog();
+  if (!reponse) {
+    if (phrase === "__bloque__") { setEtat("repos"); dire("Je n'arrive pas à t'entendre… Demande à un grand de vérifier le micro de l'iPhone."); return; }
+    if (phrase === "__micro__") { setEtat("repos"); dire("Un grand doit autoriser le micro pour que je t'entende."); return; }
+    if (!phrase) { setEtat("repos"); dire("Je n'entends rien… Réappuie sur le bouton et parle-moi !"); return; }
+    setEtat("reflechit"); points();
+    try { reponse = await demander(phrase); }
+    catch { reponse = { texte: "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !", audio: null }; }
+    if (reponse.vide || reponse.erreurEcoute) reponse = { texte: "Oups, je n'ai pas bien compris. Tu peux répéter ?", audio: null };
+  }
   setEtat("parle"); dire(reponse.texte);
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
   await jouer(reponse.audio, reponse.texte);
@@ -658,7 +763,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-08-micro";
+const VERSION = "2026-12-08-voix-serveur";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
