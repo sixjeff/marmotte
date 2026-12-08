@@ -40,8 +40,13 @@
   .dodo #marmotte { animation:none; transform:rotate(-12deg) translateY(10px); filter:grayscale(.3) drop-shadow(0 10px 12px rgba(0,0,0,.18)); }
   #marmotte.hop { translate:0 -8px; transition:translate .08s; }
   #m3d { display:none; flex:0 1 auto; height:min(46vh, 420px); width:min(85vw, 420px); min-height:140px; touch-action:none; filter:drop-shadow(0 10px 12px rgba(0,0,0,.18)); }
+  #marmotte { visibility:hidden; }
+  .photo #marmotte { visibility:visible; }
   .a3d #marmotte { display:none; }
-  .a3d #m3d { display:block; }
+  .a3d #m3d { display:block; animation:apparait .6s ease-out; }
+  @keyframes apparait { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:none; } }
+  #charge { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); }
+  .a3d #charge, .photo #charge { display:none; }
   .coeur { position:absolute; left:60%; top:50%; font-size:54px; pointer-events:none; z-index:3; animation:coeur 2.4s ease-out forwards; }
   @keyframes coeur { 0%{opacity:0;transform:translate(-50%,0) scale(.4)} 20%{opacity:1;transform:translate(-50%,-10px) scale(1.25)} 70%{opacity:1;transform:translate(-30%,-70px) scale(1)} 100%{opacity:0;transform:translate(-20%,-110px) scale(.9)} }
   #zzz { position:absolute; top:22%; right:18%; font-size:34px; color:var(--bleu); display:none; animation:zz 2s infinite; }
@@ -88,6 +93,7 @@
   <div id="bulle" class="vide"></div>
   <img id="marmotte" src="marmotte.webp" alt="Marmotte">
   <canvas id="m3d" aria-label="Marmotte"></canvas>
+  <div id="charge" class="points"><span></span><span></span><span></span></div>
   <div id="zzz">Z z z</div>
 </div>
 
@@ -491,10 +497,11 @@ if (!verifierDodo()) {
   dire("Chut… Marmotte fait dodo. Appuie sur le bouton pour la réveiller !");
   libelle.textContent = "Réveiller"; bouton.querySelector(".ico").textContent = "🌙";
 }
+setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("photo"); }, 8000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-08-gestes";
+const VERSION = "2026-12-08-demarrage";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
@@ -507,7 +514,7 @@ verifierMiseAJour(); synchroniserReglages();
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { verifierMiseAJour(); synchroniserReglages(); } });
 </script>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three-0.170/three.module.min.js","three/addons/":"./lib/three-0.170/"}}</script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -593,7 +600,7 @@ try {
   window.marmotte3D = { etat, une, tenue, geste };
   tenue(window.tenueMarmotte || ""); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
-} catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); }
+} catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
 </script>
 
 </body>
