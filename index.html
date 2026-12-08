@@ -66,6 +66,17 @@
   #menu button small { display:block; font-size:15px; color:#7a5a3a; margin-top:2px; }
   .miam { position:absolute; z-index:4; font-size:48px; pointer-events:none; animation:miam 1.1s ease-in forwards; }
   @keyframes miam { 0%{left:8%;top:88%;opacity:0;transform:scale(1.2)} 15%{opacity:1} 85%{opacity:1} 100%{left:46%;top:44%;opacity:0;transform:scale(.4)} }
+  /* tutoriel raconté par Marmotte */
+  #aide { position:absolute; right:50px; top:10px; width:44px; height:52px; border:none; background:none; font-size:24px; opacity:.55; }
+  #tuto { position:fixed; inset:0; z-index:8; display:none; }
+  #tuto.ouvert { display:block; }
+  #tuto-halo { position:fixed; border-radius:22px; border:3px solid #ffd23f; box-shadow:0 0 0 9999px rgba(20,35,60,.55); transition:all .45s ease; pointer-events:none; }
+  #tuto-carte { position:fixed; left:50%; transform:translateX(-50%); width:min(92vw, 420px); background:#fff; border-radius:22px; padding:14px 18px 16px;
+                box-shadow:0 8px 24px rgba(0,0,0,.25); text-align:center; font-size:19px; line-height:1.25; color:#333; }
+  #tuto-carte .etape { font-size:13px; color:#999; margin-bottom:6px; }
+  #tuto-carte .ligne { display:flex; gap:10px; margin-top:14px; }
+  #tuto-carte button { flex:1; padding:12px; font-size:18px; font-family:inherit; border:none; border-radius:14px; background:#eee; color:#555; }
+  #tuto-carte button.ok { flex:2; background:var(--bleu); color:#fff; font-weight:bold; }
   #zzz { position:absolute; top:22%; right:18%; font-size:34px; color:var(--bleu); display:none; animation:zz 2s infinite; }
   .dodo #zzz { display:block; }
   @keyframes zz { 0%{opacity:0;transform:translate(0,10px)} 50%{opacity:1} 100%{opacity:0;transform:translate(14px,-24px)} }
@@ -103,6 +114,7 @@
 <header>
   <h1>Marmotte</h1>
   <div id="etoiles" style="position:absolute;left:0;top:14px;font-size:22px;font-weight:bold;color:#c98a00;background:#fff;border-radius:16px;padding:4px 10px;box-shadow:0 2px 6px rgba(0,0,0,.1)">⭐ 0</div>
+  <button id="aide" aria-label="Revoir comment jouer avec Marmotte">❓</button>
   <button id="reglages" aria-label="Réglages des grands">⚙️</button>
 </header>
 <div id="jauges" aria-label="Les besoins de Marmotte">
@@ -123,6 +135,7 @@
   <button data-a="pomme">🍎<small>pomme</small></button><button data-a="carotte">🥕<small>carotte</small></button><button data-a="patate">🥔<small>patate</small></button>
   <button data-a="gateau">🍰<small>gâteau</small></button><button data-a="noisettes">🌰<small>noisettes</small></button><button data-a="fromage">🧀<small>fromage</small></button>
 </div></div>
+<div id="tuto"><div id="tuto-halo"></div><div id="tuto-carte"></div></div>
 <button id="bouton"><span class="ico">🎤</span><span id="libelle">Parle-moi !</span></button>
 
 <div id="papi">
@@ -275,6 +288,53 @@ document.querySelectorAll("#menu [data-a]").forEach((btn) => btn.addEventListene
   }
   const t = d.phrase || "Miam !"; dire(t); if (voixDebloquee) parler(t);
 }));
+
+/* ---------- tutoriel raconté par Marmotte ---------- */
+const TUTO = [
+  { cible: "MARMOTTE", texte: "Coucou, c'est moi, Marmotte ! Je vais te montrer comment on joue ensemble.", geste: "coucou", bouton: "Commencer ▶" },
+  { cible: "#bouton", texte: "Appuie sur le gros bouton et parle-moi. Quand il devient rouge, je t'écoute !" },
+  { cible: "MARMOTTE", texte: "Tu peux me demander de danser, d'applaudir ou de faire un bisou !", geste: "danse" },
+  { cible: "MARMOTTE", texte: "Et tu peux me faire tourner avec ton doigt !", geste: "tourne" },
+  { cible: "#jauges", texte: "Ici, il y a mon ventre, mes câlins et mes jeux. Prends bien soin de moi !" },
+  { cible: "#repas", texte: "Avec l'assiette, tu peux me donner à manger. Miam !", geste: "mange" },
+  { cible: "#etoiles", texte: "Relève mes défis pour gagner des étoiles !", brille: true },
+  { cible: "MARMOTTE", texte: "Après avoir bien joué, je fais une petite sieste.", geste: "dodo" },
+  { cible: "#reglages", texte: "L'engrenage, c'est pour les grands ! À toi de jouer maintenant !", bouton: "C'est parti !" },
+];
+let tutoI = -1;
+function tutoEtape(i) {
+  const e = TUTO[i]; if (!e) return tutoFin();
+  tutoI = i;
+  const sel = e.cible === "MARMOTTE" ? (corps.classList.contains("a3d") ? "#m3d" : "#marmotte") : e.cible;
+  const halo = $("tuto-halo"), carte = $("tuto-carte"), r = document.querySelector(sel).getBoundingClientRect(), m = 8;
+  Object.assign(halo.style, { left: r.left - m + "px", top: r.top - m + "px", width: r.width + 2 * m + "px", height: r.height + 2 * m + "px" });
+  const enBas = e.cible !== "MARMOTTE" && r.top + r.height / 2 > innerHeight / 2; // la carte se met du côté libre (en bas quand on montre Marmotte)
+  carte.style.top = enBas ? "max(84px, 11vh)" : ""; carte.style.bottom = enBas ? "" : "14px";
+  carte.innerHTML = '<div class="etape">' + (i + 1) + " / " + TUTO.length + "</div><div>" + e.texte + '</div><div class="ligne">' +
+    (i < TUTO.length - 1 ? '<button id="tuto-passer">Passer</button>' : "") + '<button class="ok" id="tuto-suivant">' + (e.bouton || "Suivant ▶") + "</button></div>";
+  $("tuto-suivant").onclick = () => { debloquerVoix(); tutoEtape(i + 1); };
+  if ($("tuto-passer")) $("tuto-passer").onclick = tutoFin;
+  if (e.geste && window.marmotte3D) { if (e.geste === "mange") marmotte3D.une("mange"); else marmotte3D.geste(e.geste); }
+  if (e.brille) $("etoiles").animate([{ transform: "scale(1)" }, { transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 800, iterations: 2 });
+  if (voixDebloquee) parler(e.texte);
+}
+function tutoDebut() {
+  if (etat !== "repos" || doitDormir()) { dire("Chut… Marmotte fait dodo. On regardera ensemble plus tard !"); return; }
+  $("tuto").classList.add("ouvert"); tutoEtape(0);
+}
+function tutoFin() {
+  $("tuto").classList.remove("ouvert"); tutoI = -1; store.set("tutoVu", 1);
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if (voixDebloquee) { libelle.textContent = "Parle-moi !"; bouton.querySelector(".ico").textContent = "🎤"; dire("À toi de jouer ! Appuie sur le gros bouton et parle-moi !"); }
+}
+$("aide").addEventListener("click", tutoDebut);
+// la première fois, la visite se lance toute seule (quand Marmotte est prête et réveillée)
+const attenteTuto = setInterval(() => {
+  if (store.get("tutoVu", 0)) return clearInterval(attenteTuto);
+  if (!corps.classList.contains("a3d") && !corps.classList.contains("photo")) return;
+  clearInterval(attenteTuto);
+  if (etat === "repos" && !doitDormir()) tutoDebut();
+}, 400);
 
 async function synchroniserReglages() {
   try {
@@ -563,7 +623,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-08-tamagotchi";
+const VERSION = "2026-12-08-tutoriel";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
