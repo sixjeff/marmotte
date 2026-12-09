@@ -680,13 +680,16 @@ async function chargerMemoire(action = "lire", extra = {}) {
     </div>
     <div class="ligne"><button id="toutef">Effacer toute la mémoire</button></div>
     <div style="margin-top:12px"><b>⭐ Étoiles d'Aaron : ${d.etoiles ?? 0}</b></div>
-    <div class="ligne"><button id="etzero">Remettre les étoiles à zéro</button></div>
+    <div style="margin-top:6px">🦷 Brossage du jour : ${echap(d.dents || "—")}</div>
+    <div class="info" style="font-size:12px">✓ fait (+1 ⭐) · ✗ pas fait après la question (−1 ⭐) · … en attente · — pas demandé</div>
+    <div class="ligne"><button id="rendre">↩️ Rendre une étoile</button><button id="etzero">Remettre les étoiles à zéro</button></div>
     <div style="margin-top:12px"><b>🔔 Notifications (ntfy)</b></div>
     <div class="info">Alertes immédiates et résumé chaque soir à 20h45.</div>
     <input id="ntfy" value="${echap(d.ntfy || "")}" placeholder="nom du sujet ntfy" autocapitalize="off" autocorrect="off">
     <div class="ligne"><button id="ntfyok">Enregistrer</button><button id="ntfytest">🔔 Tester</button></div>`;
   zone.querySelectorAll(".eff").forEach((b) => b.onclick = () => chargerMemoire("effacer_souvenir", { id: +b.dataset.id }));
   if (typeof d.etoiles === "number") afficherEtoiles(d.etoiles);
+  $("rendre").onclick = () => chargerMemoire("rendre_etoile");
   $("etzero").onclick = () => { const b = $("etzero"); if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Sûr ? Appuie encore"; return; } chargerMemoire("etoiles_zero"); };
   $("ntfyok").onclick = () => chargerMemoire("ntfy_ecrire", { topic: $("ntfy").value.trim() });
   $("ntfytest").onclick = async () => { await memoireServeur("ntfy_test"); $("ntfytest").textContent = "✓ Envoyé, regarde ton iPhone"; };
@@ -763,7 +766,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-08-voix-serveur";
+const VERSION = "2026-12-09-dents";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
