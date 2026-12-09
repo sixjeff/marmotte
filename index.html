@@ -716,6 +716,7 @@ async function demander(entree) { // entree = texte, ou { audio, mime } (voix en
 
 bouton.addEventListener("click", async () => {
   derniereActivite = Date.now();
+  const auto = ecouteAuto; ecouteAuto = false; // appui simulé juste après le bonjour du réveil
   if (etat === "ecoute") { // Aaron réappuie : il a fini de parler
     arretDemande = true; micLog("arrêt demandé");
     if (enregistrement) enregistrement.arreter("appui sur le bouton"); else { try { reco && reco.stop(); } catch {} }
@@ -746,6 +747,9 @@ bouton.addEventListener("click", async () => {
   } else phrase = await ecouter();
   derniereActivite = Date.now();
   envoyerMicLog();
+  if (!reponse && auto && (phrase === "__bloque__" || phrase === "__micro__" || !phrase)) { // écoute automatique refusée ou silence : on attend l'appui
+    setEtat("repos"); dire("Appuie sur le bouton et parle-moi !"); return;
+  }
   if (!reponse) {
     if (phrase === "__bloque__") { setEtat("repos"); dire("Je n'arrive pas à t'entendre… Demande à un grand de vérifier le micro de l'iPhone."); return; }
     if (phrase === "__micro__") { setEtat("repos"); dire("Un grand doit autoriser le micro pour que je t'entende."); return; }
@@ -881,7 +885,7 @@ function afficherReglages() {
     finSieste = 0; session = 0; store.set("finsieste", 0); store.set("session", 0);
     jour = { j: aujourdhui(), sec: 0 }; store.set("jour", jour);
     if (enNuit()) { exceptionNuit = prochainReveil(); store.set("exceptionNuit", exceptionNuit); }
-    if (etat === "dodo") { setEtat("repos"); dire("Fiiiou ! Je suis réveillée ! Parle-moi !"); }
+    if (etat === "dodo") { setEtat("repos"); fermerPapi(); reveiller(); return; } // elle dit bonjour et écoute
     afficherReglages();
   };
   $("newcode").onclick = () => { store.set("code", null); ouvrirPapi(); };
@@ -904,11 +908,24 @@ function afficherReglages() {
 }
 
 /* ---------- réveil (premier appui : prépare le son, séparé du micro) ---------- */
-function reveiller() {
-  debloquerVoix();
+// Réveil : Marmotte parle la première (bonjour, question du matin), puis écoute tout de suite
+let reveilEnCours = false, ecouteAuto = false;
+async function reveiller() {
+  debloquerVoix(); try { preparerAudio(); } catch {} // pendant l'appui : l'iPhone l'exige
   if (window.marmotte3D) marmotte3D.une("salut");
   libelle.textContent = "Parle-moi !"; bouton.querySelector(".ico").textContent = "🎤";
-  dire("Fiiiou ! Je suis réveillée ! Appuie encore sur le bouton et parle-moi !");
+  if (reveilEnCours) return; reveilEnCours = true;
+  setEtat("reflechit"); points();
+  let reponse = null;
+  try { reponse = await demander({ reveil: true }); } catch {}
+  if (!reponse || reponse.vide || reponse.erreurEcoute) reponse = { texte: "Fiiiou ! Coucou mon copain, je suis réveillée ! Je t'écoute !", audio: null };
+  setEtat("parle"); dire(reponse.texte);
+  if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
+  await jouer(reponse.audio, reponse.texte);
+  reveilEnCours = false; derniereActivite = Date.now();
+  if (verifierDodo()) return;
+  setEtat("repos");
+  ecouteAuto = true; bouton.click(); // le micro s'ouvre tout seul (si l'iPhone refuse, Aaron réappuie)
 }
 
 /* ---------- démarrage ---------- */
@@ -920,7 +937,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-09-coffres-3d-v3";
+const VERSION = "2026-12-10-reveil-v1";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
