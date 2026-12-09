@@ -101,6 +101,41 @@
   .carte button { flex:1; padding:12px; font-size:16px; border:none; border-radius:10px; background:#eee; }
   .carte button.ok { background:var(--bleu); color:#fff; }
   .carte .info { font-size:14px; color:#666; margin-top:10px; }
+  /* coffres au trésor */
+  #coffre { position:fixed; z-index:3; right:16px; bottom:34px; width:70px; height:70px; border-radius:50%; border:5px solid #fff; font-size:34px;
+            background:radial-gradient(circle at 35% 30%, #d9b3ff, #9b59d0); box-shadow:0 6px 0 #6c3a99, 0 10px 18px rgba(0,0,0,.18); }
+  #coffre:active { transform:translateY(4px); box-shadow:0 2px 0 #6c3a99; }
+  #coffre small { position:absolute; left:50%; bottom:-25px; transform:translateX(-50%); font-size:13px; font-weight:bold; color:#6c3a99;
+                  background:#fff; border-radius:10px; padding:1px 7px; white-space:nowrap; font-family:inherit; }
+  #coffre small:empty { display:none; }
+  #coffre.pret { animation:brille 1.4s ease-in-out infinite; }
+  @keyframes brille { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12) rotate(-6deg)} }
+  .ecoute #coffre, .reflechit #coffre, .parle #coffre, .dodo #coffre, .prepare #coffre { opacity:.4; animation:none; }
+  #tresor { position:fixed; inset:0; z-index:9; background:rgba(0,0,0,.35); display:none; align-items:flex-end; justify-content:center; }
+  #tresor.ouvert { display:flex; }
+  #tresor .feuille { background:#fff; border-radius:26px 26px 0 0; padding:18px 16px 30px; width:100%; max-width:460px; max-height:82vh; overflow:auto; }
+  .feuille .titre { text-align:center; font-size:22px; color:var(--brun); margin:0 0 12px; }
+  .feuille .sous { font-size:17px; color:#7a5a3a; margin:18px 0 8px; }
+  #ouvrir-coffre { width:100%; padding:16px; font-size:21px; font-family:inherit; font-weight:bold; border:none; border-radius:18px; color:#fff;
+                   background:#9b59d0; box-shadow:0 5px 0 #6c3a99; }
+  #ouvrir-coffre:disabled { background:#ddd; box-shadow:0 5px 0 #bbb; color:#777; }
+  .grille { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .grille button, #liste-hist button { font-family:inherit; border:none; border-radius:16px; background:#fff6e5; padding:8px 4px; font-size:34px; }
+  .grille button small { display:block; font-size:13px; color:#7a5a3a; margin-top:2px; }
+  .grille button.porte { background:#ffe08a; outline:3px solid #f2b84b; }
+  #liste-hist button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; font-size:28px; margin-bottom:8px; padding:8px 12px; }
+  #liste-hist button span { font-size:16px; color:#5a4030; }
+  .vide-liste { font-size:15px; color:#999; grid-column:1/-1; }
+  #fabrication div { margin-top:10px; background:#f3e8ff; border-radius:12px; padding:8px 10px; font-size:15px; color:#6c3a99; }
+  #ouverture { position:fixed; inset:0; z-index:11; background:rgba(40,20,70,.55); display:none; flex-direction:column; align-items:center; justify-content:center; }
+  #ouverture.ouvert { display:flex; }
+  #ouverture .boite { font-size:130px; animation:tremble .18s infinite; }
+  @keyframes tremble { 0%{transform:rotate(-8deg)} 50%{transform:rotate(8deg) scale(1.08)} 100%{transform:rotate(-8deg)} }
+  #ouverture .eclat { position:absolute; font-size:220px; animation:eclat .9s ease-out forwards; pointer-events:none; }
+  @keyframes eclat { 0%{transform:scale(.2);opacity:1} 100%{transform:scale(2.4);opacity:0} }
+  #ouverture .contenu { font-size:130px; animation:sort .7s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes sort { 0%{transform:scale(0) translateY(60px)} 100%{transform:scale(1)} }
+  #ouverture .nom { margin-top:10px; font-size:26px; font-weight:bold; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.4); text-align:center; padding:0 20px; }
 </style>
 </head>
 <body>
@@ -136,6 +171,15 @@
   <button data-a="pomme">🍎<small>pomme</small></button><button data-a="carotte">🥕<small>carotte</small></button><button data-a="patate">🥔<small>patate</small></button>
   <button data-a="gateau">🍰<small>gâteau</small></button><button data-a="noisettes">🌰<small>noisettes</small></button><button data-a="fromage">🧀<small>fromage</small></button>
 </div></div>
+<button id="coffre" aria-label="Les coffres au trésor">🎁<small id="coffre-temps"></small></button>
+<div id="tresor"><div class="feuille">
+  <p class="titre">🎁 Les coffres de Marmotte</p>
+  <button id="ouvrir-coffre">Ouvrir un coffre · 10 ⭐</button>
+  <div id="fabrication"></div>
+  <p class="sous">👑 Mes accessoires</p><div id="liste-acc" class="grille"></div>
+  <p class="sous">📖 Mes histoires</p><div id="liste-hist"></div>
+</div></div>
+<div id="ouverture"></div>
 <div id="tuto"><div id="tuto-halo"></div><div id="tuto-carte"></div></div>
 <button id="bouton"><span class="ico">🎤</span><span id="libelle">Parle-moi !</span></button>
 
@@ -290,6 +334,97 @@ document.querySelectorAll("#menu [data-a]").forEach((btn) => btn.addEventListene
   const t = d.phrase || "Miam !"; dire(t); if (voixDebloquee) parler(t);
 }));
 
+/* ---------- coffres au trésor 🎁 (tirage fait par le serveur) ---------- */
+let coffres = null, decalage = 0, histoireEnCours = false;
+const appelCoffre = async (q) => (await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q) })).json();
+const attenteCoffre = () => (coffres ? Math.max(0, coffres.prochain + decalage - Date.now()) : 0);
+const hms = (ms) => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+function majCoffres(d) {
+  if (!d || typeof d.prix !== "number") return;
+  coffres = d; decalage = Date.now() - d.maintenant;
+  if (typeof d.etoiles === "number") afficherEtoiles(d.etoiles);
+  window.accessoiresMarmotte = d.accessoires.filter((a) => a.porte).map((a) => a.code);
+  if (window.marmotte3D && marmotte3D.accessoires) marmotte3D.accessoires(window.accessoiresMarmotte);
+  afficherCoffre(); if ($("tresor").classList.contains("ouvert")) remplirTresor();
+}
+function afficherCoffre() {
+  if (!coffres) return;
+  const att = attenteCoffre(), pret = !att && etoilesAff >= coffres.prix;
+  $("coffre-temps").textContent = att ? hms(att) : pret ? "Prêt !" : coffres.prix + " ⭐";
+  $("coffre").classList.toggle("pret", pret);
+  if (!$("tresor").classList.contains("ouvert")) return;
+  const b = $("ouvrir-coffre");
+  b.disabled = !!att || etoilesAff < coffres.prix;
+  b.textContent = att ? "Prochain coffre dans " + hms(att) : etoilesAff < coffres.prix ? "Il te faut " + coffres.prix + " ⭐ (tu en as " + Math.max(0, etoilesAff) + ")" : "Ouvrir un coffre · " + coffres.prix + " ⭐";
+  $("fabrication").innerHTML = coffres.recompenses.map((t) => { const r = Math.max(0, t + decalage - Date.now()), h = Math.floor(r / 3600000), m = Math.ceil((r % 3600000) / 60000);
+    return "<div>🎁 Ta vraie récompense est en fabrication… prête dans " + (h ? h + " h " : "") + m + " min</div>"; }).join("");
+}
+setInterval(afficherCoffre, 1000);
+function remplirTresor() {
+  const acc = coffres.accessoires, hist = coffres.histoires;
+  $("liste-acc").innerHTML = acc.length ? acc.map((a) => `<button data-acc="${echap(a.code)}" class="${a.porte ? "porte" : ""}">${echap(a.emoji)}<small>${a.porte ? "Enlever" : "Mettre"}</small></button>`).join("")
+    : '<div class="vide-liste">Ouvre des coffres pour en gagner !</div>';
+  $("liste-hist").innerHTML = hist.length ? hist.map((h) => `<button data-hist="${echap(h.code)}">${echap(h.emoji)}<span>${echap(h.nom)}</span></button>`).join("")
+    : '<div class="vide-liste">Pas encore d\'histoire spéciale.</div>';
+  afficherCoffre();
+}
+async function chargerCoffres() { try { majCoffres(await appelCoffre({ action: "coffre_etat" })); } catch {} }
+$("coffre").addEventListener("click", () => {
+  derniereActivite = Date.now();
+  if (histoireEnCours) { arreterHistoire(); return; }
+  if (etat !== "repos" || verifierDodo()) return;
+  if (!voixDebloquee) { reveiller(); return; }
+  if (!coffres) { chargerCoffres(); return; }
+  remplirTresor(); $("tresor").classList.add("ouvert"); chargerCoffres();
+});
+$("tresor").addEventListener("click", async (e) => {
+  if (e.target.id === "tresor") { $("tresor").classList.remove("ouvert"); return; }
+  const a = e.target.closest("[data-acc]"), h = e.target.closest("[data-hist]");
+  if (a) {
+    const code = a.dataset.acc, porte = !coffres.accessoires.find((x) => x.code === code)?.porte;
+    try { majCoffres(await appelCoffre({ action: "coffre_accessoire", code, porte })); } catch {}
+    if (porte && window.marmotte3D) marmotte3D.une("joie");
+  }
+  if (h) lireHistoire(h.dataset.hist);
+});
+$("ouvrir-coffre").addEventListener("click", async () => {
+  if (etat !== "repos" || $("ouvrir-coffre").disabled) return;
+  $("tresor").classList.remove("ouvert");
+  derniereActivite = Date.now();
+  const ov = $("ouverture"); ov.innerHTML = '<div class="boite">🎁</div>'; ov.classList.add("ouvert");
+  const debut = Date.now(); let d;
+  try { d = await appelCoffre({ action: "coffre_ouvrir" }); } catch { d = { refus: "reseau", phrase: "Oh, il faut Internet pour ouvrir un coffre !" }; }
+  await pause(Math.max(0, 1800 - (Date.now() - debut))); // le coffre tremble un peu
+  if (d.refus) ov.classList.remove("ouvert");
+  else {
+    const emo = d.resultat === "vide" ? "💨" : d.resultat === "rembourse" ? "⭐" : (d.objet && d.objet.emoji) || "🎁";
+    const nom = d.objet ? d.objet.nom : d.resultat === "vide" ? "Coffre vide !" : "Étoiles rendues";
+    ov.innerHTML = `<div class="eclat">✨</div><div class="contenu">${echap(emo)}</div><div class="nom">${echap(nom)}</div>`;
+    if (window.marmotte3D) marmotte3D.une(d.resultat === "vide" ? "non" : "joie");
+    setTimeout(() => ov.classList.remove("ouvert"), 4000);
+  }
+  majCoffres(d);
+  const t = d.phrase || "Fiiiou !"; dire(t); if (voixDebloquee) parler(t);
+});
+$("ouverture").addEventListener("click", () => $("ouverture").classList.remove("ouvert"));
+function arreterHistoire() { histoireEnCours = false; try { speechSynthesis.cancel(); } catch {} }
+async function lireHistoire(code) {
+  $("tresor").classList.remove("ouvert");
+  if (etat !== "repos") return;
+  let h = null;
+  try { h = (await appelCoffre({ action: "coffre_histoire", code })).histoire; } catch {}
+  if (!h || !h.texte) { dire("Oh, je n'arrive pas à retrouver mon histoire !"); return; }
+  histoireEnCours = true; setEtat("parle");
+  for (const p of h.texte.split(/\n+/).filter(Boolean)) {
+    if (!histoireEnCours) break;
+    derniereActivite = Date.now(); dire(p); await parler(p);
+  }
+  const finie = histoireEnCours; histoireEnCours = false; setEtat("repos");
+  dire(finie ? "Fin ! Tu as aimé mon histoire ?" : "D'accord, on arrête l'histoire.");
+}
+bulle.addEventListener("click", () => { if (histoireEnCours) arreterHistoire(); });
+
 /* ---------- tutoriel raconté par Marmotte ---------- */
 const TUTO = [
   { cible: "MARMOTTE", texte: "Coucou, c'est moi, Marmotte ! Je vais te montrer comment on joue ensemble.", geste: "coucou", bouton: "Commencer ▶" },
@@ -298,6 +433,7 @@ const TUTO = [
   { cible: "MARMOTTE", texte: "Et tu peux me faire tourner avec ton doigt !", geste: "tourne" },
   { cible: "#jauges", texte: "Ici, il y a mon ventre, mes câlins et mes jeux. Prends bien soin de moi !" },
   { cible: "#repas", texte: "Avec l'assiette, tu peux me donner à manger. Miam !", geste: "mange" },
+  { cible: "#coffre", texte: "Avec 10 étoiles, tu peux ouvrir un coffre au trésor ! Après, il faut attendre 2 heures pour le suivant." },
   { cible: "#etoiles", texte: "Relève mes défis pour gagner des étoiles !", brille: true },
   { cible: "MARMOTTE", texte: "Après avoir bien joué, je fais une petite sieste.", geste: "dodo" },
   { cible: "#reglages", texte: "L'engrenage, c'est pour les grands ! À toi de jouer maintenant !", bouton: "C'est parti !" },
@@ -767,7 +903,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-09-ecoute-v2";
+const VERSION = "2026-12-09-coffres-v1";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
@@ -776,8 +912,9 @@ async function verifierMiseAJour() {
     if (m && m[1] !== VERSION && etat === "repos") location.replace("./?v=" + Date.now());
   } catch {}
 }
-verifierMiseAJour(); synchroniserReglages();
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { verifierMiseAJour(); synchroniserReglages(); } });
+verifierMiseAJour(); synchroniserReglages(); chargerCoffres();
+setInterval(chargerCoffres, 5 * 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { verifierMiseAJour(); synchroniserReglages(); chargerCoffres(); } });
 </script>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->
 <script type="importmap">{"imports":{"three":"./lib/three-0.170/three.module.min.js","three/addons/":"./lib/three-0.170/"}}</script>
@@ -815,8 +952,52 @@ try {
     h.position.set(-.03, .84, .17); h.rotation.z = .18; h.rotation.x = -.12;
     sc.add(h); tete.attach(h); return h;
   }
-  let chap = null;
-  function tenue(t) { if (chap) { chap.parent.remove(chap); chap = null; } if (t && tete) chap = chapeau(t); }
+  let chap = null, tenueAct = null, portes = [];
+  function tenue(t) {
+    if (t === tenueAct) return; tenueAct = t; // ne refait le chapeau que s'il change
+    if (chap) { chap.parent.remove(chap); chap = null; } if (t && tete) chap = chapeau(t);
+    if (chap) chap.visible = !portes.includes("couronne");
+  }
+
+  // accessoires gagnés dans les coffres : fabriqués une fois en position de repos, puis montrés ou cachés
+  const dos = g.scene.getObjectByName("dos");
+  const or = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: .6, roughness: .35, side: THREE.DoubleSide });
+  const noir = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: .3, metalness: .3 });
+  function fabriquer(code) {
+    const a = new THREE.Group(); let os = tete;
+    if (code === "couronne") {
+      a.add(new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .09, 28, 1, true), or));
+      for (let i = 0; i < 7; i++) {
+        const ang = i / 7 * Math.PI * 2, x = Math.sin(ang), z = Math.cos(ang);
+        const pointe = new THREE.Mesh(new THREE.ConeGeometry(.04, .11, 10), or); pointe.position.set(x * .17, .095, z * .17); a.add(pointe);
+        const perle = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), mat(i % 2 ? 0xd62828 : 0x3b7dd8)); perle.position.set(x * .178, 0, z * .178); a.add(perle);
+      }
+      a.position.set(-.02, .86, .18); a.rotation.z = .12; a.rotation.x = -.12;
+    } else if (code === "lunettes") {
+      const verre = new THREE.MeshStandardMaterial({ color: 0x1b1b30, roughness: .1, metalness: .6 });
+      for (const s of [-1, 1]) {
+        const oeil = new THREE.Group(); oeil.position.set(s * .19, 0, 0); oeil.rotation.y = s * .35; a.add(oeil); // suit l'arrondi du visage
+        oeil.add(new THREE.Mesh(new THREE.CircleGeometry(.085, 24), verre));
+        oeil.add(new THREE.Mesh(new THREE.TorusGeometry(.085, .014, 8, 24), noir));
+        const branche = new THREE.Mesh(new THREE.BoxGeometry(.014, .014, .22), noir); branche.position.set(s * .28, 0, -.16); a.add(branche);
+      }
+      const pont = new THREE.Mesh(new THREE.BoxGeometry(.21, .018, .018), noir); pont.position.set(0, .035, .07); a.add(pont); // passe devant le museau
+      a.position.set(0, .6, .56); a.rotation.x = -.05;
+    } else if (code === "noeud") {
+      const rouge = mat(0xd62828);
+      for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(.075, .13, 4), rouge); c.rotation.z = s * Math.PI / 2; c.position.x = s * .068; a.add(c); }
+      a.add(new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 10), rouge));
+      a.position.set(0, .31, .5); os = dos || tete;
+    } else return null;
+    a.visible = false; sc.add(a); os.attach(a); return a;
+  }
+  const ACC = {};
+  if (tete) for (const c of ["couronne", "lunettes", "noeud"]) ACC[c] = fabriquer(c);
+  function accessoires(liste) {
+    portes = Array.isArray(liste) ? liste : [];
+    for (const [c, o] of Object.entries(ACC)) if (o) o.visible = portes.includes(c);
+    if (chap) chap.visible = !portes.includes("couronne"); // la couronne remplace le chapeau de fête
+  }
 
   // animations
   const mix = new THREE.AnimationMixer(g.scene), A = {};
@@ -863,8 +1044,8 @@ try {
     mix.update(Math.min(horloge.getDelta(), .1)); rd.render(sc, cam);
   })();
 
-  window.marmotte3D = { etat, une, tenue, geste };
-  tenue(window.tenueMarmotte || ""); etat(window.etatMarmotte || "repos");
+  window.marmotte3D = { etat, une, tenue, geste, accessoires };
+  tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
 </script>

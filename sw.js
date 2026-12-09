@@ -1,5 +1,5 @@
 // Garde l'app en cache pour qu'elle s'ouvre vite (les réponses de Marmotte demandent Internet).
-const CACHE = "marmotte-v3";
+const CACHE = "marmotte-v4";
 const LIB = ["lib/three-0.170/three.module.min.js", "lib/three-0.170/loaders/GLTFLoader.js", "lib/three-0.170/utils/BufferGeometryUtils.js", "marmotte3d.glb?v=3"];
 const FICHIERS = ["./", "index.html", "marmotte.webp", "manifest.json", "apple-touch-icon.png", "icon-512.png", ...LIB];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS))); self.skipWaiting(); });
