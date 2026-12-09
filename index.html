@@ -552,7 +552,7 @@ async function demander(entree) { // entree = texte, ou { audio, mime } (voix en
   const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...corps, souvenirs: anciens.length ? anciens : undefined }) });
   const data = await r.json();
-  if (data.vide) return { vide: true };              // le serveur n'a entendu aucune phrase
+  if (data.vide) return { vide: true, incompris: !!data.incompris };              // le serveur n'a entendu aucune phrase
   if (data.erreur_ecoute) return { erreurEcoute: true }; // service de reconnaissance indisponible
   if (anciens.length && data.reply) store.set("souvenirs", []); // rangés dans la mémoire partagée
   if (typeof data.etoiles === "number") afficherEtoiles(data.etoiles);
@@ -586,7 +586,7 @@ bouton.addEventListener("click", async () => {
       try {
         const d = await demander({ audio: await enBase64(e.blob), mime: e.mime });
         if (d.erreurEcoute && Reco) { micLog("service de voix indisponible : reconnaissance de Safari"); setEtat("prepare"); phrase = await ecouter(); }
-        else if (d.erreurEcoute || d.vide) { micLog("rien compris par le serveur"); phrase = ""; }
+        else if (d.erreurEcoute || d.vide) { micLog(d.incompris ? "phrase pas comprise" : "rien compris par le serveur"); phrase = d.incompris ? "__incompris__" : ""; }
         else reponse = d;
       } catch { reponse = { texte: "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !", audio: null }; }
     }
@@ -596,6 +596,7 @@ bouton.addEventListener("click", async () => {
   if (!reponse) {
     if (phrase === "__bloque__") { setEtat("repos"); dire("Je n'arrive pas à t'entendre… Demande à un grand de vérifier le micro de l'iPhone."); return; }
     if (phrase === "__micro__") { setEtat("repos"); dire("Un grand doit autoriser le micro pour que je t'entende."); return; }
+    if (phrase === "__incompris__") { setEtat("repos"); dire("Oups, je n'ai pas bien entendu. Tu peux répéter ?"); return; }
     if (!phrase) { setEtat("repos"); dire("Je n'entends rien… Réappuie sur le bouton et parle-moi !"); return; }
     setEtat("reflechit"); points();
     try { reponse = await demander(phrase); }
@@ -766,7 +767,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-09-dents";
+const VERSION = "2026-12-09-ecoute-v2";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
