@@ -135,6 +135,8 @@
   @keyframes eclat { 0%{transform:scale(.2);opacity:1} 100%{transform:scale(2.4);opacity:0} }
   #ouverture .contenu { font-size:130px; animation:sort .7s cubic-bezier(.3,1.6,.5,1) both; }
   @keyframes sort { 0%{transform:scale(0) translateY(60px)} 100%{transform:scale(1)} }
+  #ouverture .scene-coffre { position:absolute; inset:0; width:100%; height:100%; }
+  #ouverture .sortie { position:absolute; left:0; right:0; top:8%; display:flex; flex-direction:column; align-items:center; pointer-events:none; }
   #ouverture .nom { margin-top:10px; font-size:26px; font-weight:bold; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.4); text-align:center; padding:0 20px; }
 </style>
 </head>
@@ -392,20 +394,35 @@ $("ouvrir-coffre").addEventListener("click", async () => {
   if (etat !== "repos" || $("ouvrir-coffre").disabled) return;
   $("tresor").classList.remove("ouvert");
   derniereActivite = Date.now();
-  const ov = $("ouverture"); ov.innerHTML = '<div class="boite">🎁</div>'; ov.classList.add("ouvert");
-  const debut = Date.now(); let d;
-  try { d = await appelCoffre({ action: "coffre_ouvrir" }); } catch { d = { refus: "reseau", phrase: "Oh, il faut Internet pour ouvrir un coffre !" }; }
-  await pause(Math.max(0, 1800 - (Date.now() - debut))); // le coffre tremble un peu
-  if (d.refus) ov.classList.remove("ouvert");
-  else {
-    const emo = d.resultat === "vide" ? "💨" : d.resultat === "rembourse" ? "⭐" : (d.objet && d.objet.emoji) || "🎁";
-    const nom = d.objet ? d.objet.nom : d.resultat === "vide" ? "Coffre vide !" : "Étoiles rendues";
-    ov.innerHTML = `<div class="eclat">✨</div><div class="contenu">${echap(emo)}</div><div class="nom">${echap(nom)}</div>`;
-    if (window.marmotte3D) marmotte3D.une(d.resultat === "vide" ? "non" : "joie");
-    setTimeout(() => ov.classList.remove("ouvert"), 4000);
+  const ov = $("ouverture"); ov.innerHTML = ""; ov.classList.add("ouvert");
+  const req = appelCoffre({ action: "coffre_ouvrir" }).catch(() => ({ refus: "reseau", phrase: "Oh, il faut Internet pour ouvrir un coffre !" }));
+  let montre = false;
+  const montrer = (d) => { // le contenu sort du coffre, Marmotte l'annonce
+    if (montre) return; montre = true;
+    majCoffres(d);
+    if (!d.refus) {
+      const emo = d.resultat === "vide" ? "" : d.resultat === "rembourse" ? "⭐" : (d.objet && d.objet.emoji) || "🎁";
+      const nom = d.objet ? d.objet.nom : d.resultat === "vide" ? "Un lutin farceur ! Hihihi !" : "Étoiles rendues";
+      ov.insertAdjacentHTML("beforeend", `<div class="sortie">${emo ? `<div class="eclat">✨</div><div class="contenu">${echap(emo)}</div>` : ""}<div class="nom">${echap(nom)}</div></div>`);
+      if (window.marmotte3D) marmotte3D.une(d.resultat === "vide" ? "non" : "joie");
+    }
+    const t = d.phrase || "Fiiiou !"; dire(t); if (voixDebloquee) parler(t);
+  };
+  try {
+    if (!window.marmotte3D || !marmotte3D.coffre) throw new Error("pas de 3D");
+    await marmotte3D.coffre(ov, req, montrer);
+  } catch (e) { // sans 3D (ou modèles trop lents) : l'ancien cadeau dessiné
+    console.warn("coffre 3D", e);
+    if (!montre) {
+      ov.querySelectorAll("canvas").forEach((c) => c.remove());
+      ov.insertAdjacentHTML("afterbegin", '<div class="boite">🎁</div>');
+      const debut = Date.now(), d = await req;
+      await pause(Math.max(0, 1800 - (Date.now() - debut)));
+      ov.querySelector(".boite")?.remove(); montrer(d);
+      if (!d.refus) await pause(3500);
+    }
   }
-  majCoffres(d);
-  const t = d.phrase || "Fiiiou !"; dire(t); if (voixDebloquee) parler(t);
+  ov.classList.remove("ouvert");
 });
 $("ouverture").addEventListener("click", () => $("ouverture").classList.remove("ouvert"));
 function arreterHistoire() { histoireEnCours = false; try { speechSynthesis.cancel(); } catch {} }
@@ -903,7 +920,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-09-coffres-v1";
+const VERSION = "2026-12-09-coffres-3d-v2";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
@@ -993,9 +1010,25 @@ try {
   }
   const ACC = {};
   if (tete) for (const c of ["couronne", "lunettes", "noeud"]) ACC[c] = fabriquer(c);
+  // versions Meshy des accessoires : chargées seulement quand Marmotte les porte, posées dans le repère déjà accroché
+  const chargeur = new GLTFLoader();
+  const REGLAGE = { couronne: { l: .42, bas: true, dy: -.045 }, lunettes: { l: .52, avant: true, dz: .02, dy: .035 }, noeud: { l: .34 } };
+  const charges = {};
+  function versionMeshy(code) {
+    if (charges[code] || !ACC[code] || !REGLAGE[code]) return; charges[code] = true;
+    chargeur.loadAsync("modeles/" + code + ".glb?v=1").then((m) => {
+      const o = m.scene, r = REGLAGE[code], b = new THREE.Box3().setFromObject(o);
+      const t = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = r.l / t.x;
+      o.scale.setScalar(k);
+      o.position.set(-c.x * k, (r.bas ? -b.min.y : -c.y) * k + (r.dy || 0), (r.avant ? -b.max.z : -c.z) * k + (r.dz || 0));
+      const a = ACC[code]; for (const x of [...a.children]) x.visible = false; // la version dessinée laisse sa place
+      a.add(o);
+    }).catch(() => { charges[code] = false; });
+  }
   function accessoires(liste) {
     portes = Array.isArray(liste) ? liste : [];
     for (const [c, o] of Object.entries(ACC)) if (o) o.visible = portes.includes(c);
+    portes.forEach(versionMeshy);
     if (chap) chap.visible = !portes.includes("couronne"); // la couronne remplace le chapeau de fête
   }
 
@@ -1044,7 +1077,59 @@ try {
     mix.update(Math.min(horloge.getDelta(), .1)); rd.render(sc, cam);
   })();
 
-  window.marmotte3D = { etat, une, tenue, geste, accessoires };
+  // ---------- ouverture d'un coffre en 3D : la boîte tremble, le couvercle saute, le lutin farceur sort si c'est vide ----------
+  let kit = null;
+  const chargerKit = () => (kit = kit || Promise.all(["coffre_boite", "coffre_couvercle", "lutin"].map((n) => chargeur.loadAsync("modeles/" + n + ".glb?v=1")))
+    .catch((e) => { kit = null; throw e; }));
+  setTimeout(() => chargerKit().catch(() => {}), 8000); // préchargé tranquillement après le démarrage
+  async function coffre(ov, promesse, quandOuvert) {
+    const [b, c, l] = await Promise.race([chargerKit(), new Promise((_, non) => setTimeout(() => non("lent"), 6000))]);
+    const cv2 = document.createElement("canvas"); cv2.className = "scene-coffre"; ov.prepend(cv2);
+    const r2 = new THREE.WebGLRenderer({ canvas: cv2, antialias: true, alpha: true });
+    r2.setPixelRatio(Math.min(devicePixelRatio, 2)); r2.outputColorSpace = THREE.SRGBColorSpace;
+    const W = ov.clientWidth || innerWidth, H = ov.clientHeight || innerHeight; r2.setSize(W, H, false);
+    const s2 = new THREE.Scene();
+    s2.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.6));
+    const l2 = new THREE.DirectionalLight(0xffffff, 2.4); l2.position.set(2, 4, 3); s2.add(l2);
+    const c2 = new THREE.PerspectiveCamera(35, W / H, .1, 50); c2.position.set(0, 1.5, 9); c2.lookAt(0, 1, 0);
+    const cadeau = new THREE.Group(); s2.add(cadeau); cadeau.rotation.y = -.5;
+    const boite = b.scene, couv = c.scene, lutin = l.scene;
+    boite.position.set(0, .7, 0); boite.rotation.set(0, 0, 0); cadeau.add(boite);
+    if (!couv.userData.l) { couv.scale.setScalar(1); couv.position.set(0, 0, 0); couv.updateMatrixWorld(true); couv.userData.l = new THREE.Box3().setFromObject(couv).getSize(new THREE.Vector3()).x; }
+    const k = 1.98 / couv.userData.l; // le couvercle coiffe la boîte (1,9 de large) avec un petit débord
+    couv.scale.set(k, k * .8, k); couv.rotation.set(0, 0, 0);
+    const baseCouv = 1.4 - .02 * k * .8; couv.position.set(0, baseCouv, 0); cadeau.add(couv);
+    const kl = 1.15 / 1.9; lutin.scale.setScalar(kl); lutin.position.set(0, .2, 0); lutin.rotation.set(0, .5, 0); lutin.visible = false; cadeau.add(lutin);
+    const mixL = new THREE.AnimationMixer(lutin);
+    if (l.animations[0]) mixL.clipAction(l.animations[0]).play();
+    let d = null, t0 = 0, montre = false; promesse.then((x) => { d = x; });
+    const debut = performance.now(), horl = new THREE.Clock();
+    await new Promise((fini) => {
+      (function anim() {
+        const t = (performance.now() - debut) / 1000, dt = Math.min(horl.getDelta(), .1);
+        if (!t0) { // le cadeau tremble pendant le tirage
+          cadeau.rotation.z = Math.sin(t * 38) * .06; cadeau.position.y = Math.abs(Math.sin(t * 19)) * .05;
+          if (d && (d.refus || t > 1.4)) { t0 = t; cadeau.rotation.z = 0; cadeau.position.y = 0; }
+        }
+        if (t0) {
+          const u = t - t0;
+          if (d.refus) { if (!montre) { montre = true; quandOuvert(d); } return fini(); }
+          couv.position.set(2.4 * u, baseCouv + 4.2 * u - 2.2 * u * u, 0); couv.rotation.z = -1.6 * u; // le couvercle saute
+          if (u > .15 && !montre) { montre = true; quandOuvert(d); }
+          if (d.resultat === "vide" && u > .1) { // le lutin farceur sort de la boîte en sautant
+            lutin.visible = true; const v = Math.min(1, (u - .1) / .5);
+            lutin.position.y = .2 + 1.2 * (1 - Math.pow(1 - v, 3)); mixL.update(dt);
+          }
+          if (u > 3.8) return fini();
+        }
+        r2.render(s2, c2); requestAnimationFrame(anim);
+      })();
+    });
+    cadeau.remove(boite, couv, lutin); r2.dispose(); r2.forceContextLoss(); cv2.remove();
+    return d;
+  }
+
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
