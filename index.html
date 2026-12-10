@@ -467,7 +467,15 @@ async function essayerLutin(force) {
   dernierLutin = Date.now(); c.n++; store.set("lutin", c);
   const t = "Oh ! Le lutin farceur ! Attrape-le vite !"; dire(t); if (voixDebloquee) parler(t);
 }
-setInterval(() => essayerLutin(false), 60000); // chaque minute, une petite chance qu'il surgisse
+// chaque minute : Papy a-t-il appelé le lutin depuis la base ? sinon, une petite chance qu'il surgisse
+setInterval(async () => {
+  let appel = false;
+  if (avent() && voixDebloquee) try {
+    appel = await (await fetch(FONCTION.replace(/\/functions\/v1\/.*$/, "") + "/rest/v1/rpc/lutin_appel",
+      { method: "POST", headers: { apikey: CLE_PUBLIQUE, "content-type": "application/json" }, body: "{}" })).json() === true;
+  } catch {}
+  essayerLutin(appel);
+}, 60000);
 
 /* ---------- tutoriel raconté par Marmotte ---------- */
 const TUTO = [
@@ -964,7 +972,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-10-lutin-v1";
+const VERSION = "2026-12-10-lutin-v2";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
