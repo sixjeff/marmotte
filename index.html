@@ -401,8 +401,8 @@ $("ouvrir-coffre").addEventListener("click", async () => {
     if (montre) return; montre = true;
     majCoffres(d);
     if (!d.refus) {
-      const emo = d.resultat === "vide" ? "" : d.resultat === "rembourse" ? "⭐" : (d.objet && d.objet.emoji) || "🎁";
-      const nom = d.objet ? d.objet.nom : d.resultat === "vide" ? "Un lutin farceur ! Hihihi !" : "Étoiles rendues";
+      const emo = d.resultat === "vide" ? (avent() ? "" : "💨") : d.resultat === "rembourse" ? "⭐" : (d.objet && d.objet.emoji) || "🎁";
+      const nom = d.objet ? d.objet.nom : d.resultat === "vide" ? (avent() ? "Un lutin farceur ! Hihihi !" : "Coffre vide !") : "Étoiles rendues";
       ov.insertAdjacentHTML("beforeend", `<div class="sortie">${emo ? `<div class="eclat">✨</div><div class="contenu">${echap(emo)}</div>` : ""}<div class="nom">${echap(nom)}</div></div>`);
       if (window.marmotte3D) marmotte3D.une(d.resultat === "vide" ? "non" : "joie");
     }
@@ -441,6 +441,33 @@ async function lireHistoire(code) {
   dire(finie ? "Fin ! Tu as aimé mon histoire ?" : "D'accord, on arrête l'histoire.");
 }
 bulle.addEventListener("click", () => { if (histoireEnCours) arreterHistoire(); });
+
+/* ---------- le lutin farceur dans la journée (Avent) : 3 fois par jour au plus, le toucher = 1 étoile (3 par jour) ---------- */
+const avent = () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() <= 24; };
+const CLE_PUBLIQUE = "sb_publishable_Gcgi07bzVLOJwQnWcnnc3Q_Xoe6r4Xj"; // clé publique Supabase (faite pour être dans l'app)
+let dernierLutin = 0;
+async function lutinAttrape() {
+  let d = null;
+  try {
+    d = await (await fetch(FONCTION.replace(/\/functions\/v1\/.*$/, "") + "/rest/v1/rpc/lutin_attrape",
+      { method: "POST", headers: { apikey: CLE_PUBLIQUE, "content-type": "application/json" }, body: "{}" })).json();
+  } catch {}
+  if (d && d.ok) afficherEtoiles(d.etoiles);
+  const t = d && d.ok ? "Bravo, tu as attrapé le lutin farceur ! Une étoile pour toi !" : "Hihihi, tu l'as attrapé ! Il reviendra avec d'autres étoiles demain.";
+  if (window.marmotte3D) marmotte3D.une("joie");
+  dire(t); if (voixDebloquee) parler(t);
+}
+async function essayerLutin(force) {
+  if (!avent() || !voixDebloquee || enSieste() || !window.marmotte3D || !marmotte3D.lutin || etat !== "repos" || document.hidden || histoireEnCours) return;
+  if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert")) return;
+  const jour = new Date().toDateString(), c = store.get("lutin", { jour: "", n: 0 });
+  if (c.jour !== jour) { c.jour = jour; c.n = 0; }
+  if (!force && (c.n >= 3 || Date.now() - dernierLutin < 20 * 60000 || Math.random() > 1 / 8)) return;
+  if (!(await marmotte3D.lutin(lutinAttrape))) return;
+  dernierLutin = Date.now(); c.n++; store.set("lutin", c);
+  const t = "Oh ! Le lutin farceur ! Attrape-le vite !"; dire(t); if (voixDebloquee) parler(t);
+}
+setInterval(() => essayerLutin(false), 60000); // chaque minute, une petite chance qu'il surgisse
 
 /* ---------- tutoriel raconté par Marmotte ---------- */
 const TUTO = [
@@ -937,7 +964,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-10-reveil-v1";
+const VERSION = "2026-12-10-lutin-v1";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
@@ -1091,8 +1118,56 @@ try {
     let spin = 0;
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
     pivot.rotation.y = rot + spin;
-    mix.update(Math.min(horloge.getDelta(), .1)); rd.render(sc, cam);
+    const dt = Math.min(horloge.getDelta(), .1);
+    mix.update(dt); majLutin(dt); rd.render(sc, cam);
   })();
+
+  // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
+  const estAvent = () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() <= 24; };
+  const TAILLE_LUTIN = .45;
+  var lutinJour = null, lutinActif = null; // var : la boucle 3D démarre avant cette ligne
+  async function lutinSurgit(quandAttrape) {
+    if (lutinActif || !estAvent()) return false;
+    if (!lutinJour) {
+      const g = await chargeur.loadAsync("modeles/lutin.glb?v=1");
+      lutinJour = { o: g.scene, mix: new THREE.AnimationMixer(g.scene), clip: g.animations[0] };
+      lutinJour.o.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
+    }
+    const o = lutinJour.o, cote = Math.random() < .5 ? -1 : 1;
+    o.position.set(cote * .62, -.78, .7); // à côté de Marmotte, à gauche ou à droite
+    o.rotation.set(0, -cote * .5, 0); o.scale.setScalar(.001); sc.add(o);
+    if (lutinJour.clip) lutinJour.mix.clipAction(lutinJour.clip).reset().play();
+    lutinActif = { debut: performance.now(), duree: 7000, attrape: 0, quandAttrape, cote };
+    return true;
+  }
+  function finLutin() { sc.remove(lutinJour.o); lutinActif = null; }
+  function majLutin(dt) {
+    const a = lutinActif; if (!a) return;
+    const o = lutinJour.o, t = performance.now() - a.debut;
+    lutinJour.mix.update(dt);
+    let s = TAILLE_LUTIN;
+    if (a.attrape) { // attrapé : il tourne sur lui-même et disparaît
+      const u = (performance.now() - a.attrape) / 600; s = TAILLE_LUTIN * Math.max(0, 1 - u); o.rotation.y += dt * 18;
+      if (u >= 1) return finLutin();
+    } else if (t < 400) s = TAILLE_LUTIN * (1 - Math.pow(1 - t / 400, 3)) * (1 + .15 * Math.sin(t / 400 * Math.PI)); // il surgit
+    else if (t > a.duree - 500) { // il s'enfuit en courant
+      const u = (t - (a.duree - 500)) / 500; s = TAILLE_LUTIN * (1 - u); o.position.x += a.cote * dt * 2.5;
+      if (u >= 1) return finLutin();
+    }
+    o.scale.setScalar(Math.max(s, .001));
+  }
+  // toucher le lutin : zone large autour de lui (plus facile pour un enfant)
+  const lutinEcran = () => {
+    if (!lutinActif) return null;
+    const p = lutinJour.o.position.clone(); p.y += .4; p.project(cam);
+    const b = cv.getBoundingClientRect();
+    return { x: b.left + (p.x + 1) / 2 * b.width, y: b.top + (1 - p.y) / 2 * b.height };
+  };
+  cv.addEventListener("pointerdown", (e) => {
+    if (!lutinActif || lutinActif.attrape) return;
+    const p = lutinEcran(); if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 70) return;
+    lutinActif.attrape = performance.now(); if (lutinActif.quandAttrape) lutinActif.quandAttrape();
+  });
 
   // ---------- ouverture d'un coffre en 3D : la boîte tremble, le couvercle saute, le lutin farceur sort si c'est vide ----------
   let kit = null;
@@ -1133,7 +1208,7 @@ try {
           if (d.refus) { if (!montre) { montre = true; quandOuvert(d); } return fini(); }
           couv.position.set(2.4 * u, baseCouv + 4.2 * u - 2.2 * u * u, 0); couv.rotation.z = -1.6 * u; // le couvercle saute
           if (u > .15 && !montre) { montre = true; quandOuvert(d); }
-          if (d.resultat === "vide" && u > .1) { // le lutin farceur sort de la boîte en sautant
+          if (d.resultat === "vide" && estAvent() && u > .1) { // le lutin farceur sort de la boîte en sautant
             lutin.visible = true; const v = Math.min(1, (u - .1) / .5);
             lutin.position.y = .2 + 1.2 * (1 - Math.pow(1 - v, 3)); mixL.update(dt);
           }
@@ -1146,7 +1221,7 @@ try {
     return d;
   }
 
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
