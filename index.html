@@ -102,6 +102,11 @@
   .carte button.ok { background:var(--bleu); color:#fff; }
   .carte .info { font-size:14px; color:#666; margin-top:10px; }
   /* coffres au trésor */
+  #photo-lettre { display:none; position:fixed; z-index:3; left:50%; transform:translateX(-50%); bottom:200px; padding:12px 22px; border-radius:30px; border:4px solid #fff;
+    font:700 18px system-ui; white-space:nowrap; color:#fff; background:linear-gradient(#e8453c, #b8241c); box-shadow:0 6px 0 #861a14; animation:lettreHop 1.6s ease-in-out infinite; }
+  @keyframes lettreHop { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.07); } }
+  .lettre-ouverte #photo-lettre { display:block; }
+  .ecoute #photo-lettre, .reflechit #photo-lettre, .parle #photo-lettre, .prepare #photo-lettre, .dodo #photo-lettre { opacity:.4; pointer-events:none; }
   #coffre { position:fixed; z-index:3; right:16px; bottom:34px; width:70px; height:70px; border-radius:50%; border:5px solid #fff; font-size:34px;
             background:radial-gradient(circle at 35% 30%, #d9b3ff, #9b59d0); box-shadow:0 6px 0 #6c3a99, 0 10px 18px rgba(0,0,0,.18); }
   #coffre:active { transform:translateY(4px); box-shadow:0 2px 0 #6c3a99; }
@@ -173,6 +178,7 @@
   <button data-a="pomme">🍎<small>pomme</small></button><button data-a="carotte">🥕<small>carotte</small></button><button data-a="patate">🥔<small>patate</small></button>
   <button data-a="gateau">🍰<small>gâteau</small></button><button data-a="noisettes">🌰<small>noisettes</small></button><button data-a="fromage">🧀<small>fromage</small></button>
 </div></div>
+<button id="photo-lettre">📷 Montre au Père Noël</button><input id="photo-fichier" type="file" accept="image/*" capture="environment" hidden>
 <button id="coffre" aria-label="Les coffres au trésor">🎁<small id="coffre-temps"></small></button>
 <div id="tresor"><div class="feuille">
   <p class="titre">🎁 Les coffres de Marmotte</p>
@@ -442,6 +448,29 @@ async function lireHistoire(code) {
 }
 bulle.addEventListener("click", () => { if (histoireEnCours) arreterHistoire(); });
 
+/* ---------- lettre au Père Noël : Aaron montre en photo ce qu'il veut ---------- */
+function lettreEtat(e) { if (typeof e === "string") document.body.classList.toggle("lettre-ouverte", e === "proposee" || e === "en_cours"); }
+$("photo-lettre").addEventListener("click", () => { if (etat === "repos") { preparerAudio(); $("photo-fichier").click(); } });
+$("photo-fichier").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f || etat !== "repos") return;
+  derniereActivite = Date.now(); setEtat("reflechit"); points();
+  let texte = "Oh, je n'arrive pas à voir ta photo. On réessaie ?", geste = null;
+  try {
+    const img = await createImageBitmap(f), k = Math.min(1, 1024 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const photo = c.toDataURL("image/jpeg", .8).split(",")[1];
+    const d = await (await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "lettre_photo", photo }) })).json();
+    if (d.reply) { texte = d.reply; geste = d.geste || null; lettreEtat(d.lettre); }
+  } catch {}
+  setEtat("parle"); dire(texte);
+  if (geste && window.marmotte3D) marmotte3D.geste(geste);
+  await jouer(null, texte);
+  derniereActivite = Date.now();
+  if (!verifierDodo()) setEtat("repos");
+});
+
 /* ---------- le lutin farceur dans la journée (Avent) : 3 fois par jour au plus, le toucher = 1 étoile (3 par jour) ---------- */
 const avent = () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() <= 24; };
 const CLE_PUBLIQUE = "sb_publishable_Gcgi07bzVLOJwQnWcnnc3Q_Xoe6r4Xj"; // clé publique Supabase (faite pour être dans l'app)
@@ -530,6 +559,7 @@ async function synchroniserReglages() {
     const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reglages_lire" }) });
     const d = await r.json();
     if (typeof d.etoiles === "number") afficherEtoiles(d.etoiles);
+    lettreEtat(d.lettre);
     afficherBesoins(d.besoins);
     if (d.reglages && d.reglages.maj > store.get("reglagesMaj", 0)) {
       appliquerReglages(d.reglages); store.set("reglagesMaj", d.reglages.maj);
@@ -740,11 +770,12 @@ async function demander(entree) { // entree = texte, ou { audio, mime } (voix en
   const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...corps, souvenirs: anciens.length ? anciens : undefined }) });
   const data = await r.json();
+  if (data.adulte) return { vide: true, adulte: true };                            // les grands parlaient entre eux : Marmotte ne répond pas
   if (data.vide) return { vide: true, incompris: !!data.incompris };              // le serveur n'a entendu aucune phrase
   if (data.erreur_ecoute) return { erreurEcoute: true }; // service de reconnaissance indisponible
   if (anciens.length && data.reply) store.set("souvenirs", []); // rangés dans la mémoire partagée
   if (typeof data.etoiles === "number") afficherEtoiles(data.etoiles);
-  afficherBesoins(data.besoins);
+  afficherBesoins(data.besoins); lettreEtat(data.lettre);
   const reponse = (data.reply || "Oups, je n'ai pas bien compris. Tu peux répéter ?").replace(/\*[^*]*\*/g, "").replace(/\s+/g, " ").trim();
   return { texte: reponse, audio: data.audio || null, geste: data.geste || null };
 }
@@ -775,6 +806,7 @@ bouton.addEventListener("click", async () => {
       try {
         const d = await demander({ audio: await enBase64(e.blob), mime: e.mime });
         if (d.erreurEcoute && Reco) { micLog("service de voix indisponible : reconnaissance de Safari"); setEtat("prepare"); phrase = await ecouter(); }
+        else if (d.adulte) phrase = "__adulte__";
         else if (d.erreurEcoute || d.vide) { micLog(d.incompris ? "phrase pas comprise" : "rien compris par le serveur"); phrase = d.incompris ? "__incompris__" : ""; }
         else reponse = d;
       } catch { reponse = { texte: "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !", audio: null }; }
@@ -788,11 +820,13 @@ bouton.addEventListener("click", async () => {
   if (!reponse) {
     if (phrase === "__bloque__") { setEtat("repos"); dire("Je n'arrive pas à t'entendre… Demande à un grand de vérifier le micro de l'iPhone."); return; }
     if (phrase === "__micro__") { setEtat("repos"); dire("Un grand doit autoriser le micro pour que je t'entende."); return; }
+    if (phrase === "__adulte__") { setEtat("repos"); bulle.classList.add("vide"); return; }
     if (phrase === "__incompris__") { setEtat("repos"); dire("Oups, je n'ai pas bien entendu. Tu peux répéter ?"); return; }
     if (!phrase) { setEtat("repos"); dire("Je n'entends rien… Réappuie sur le bouton et parle-moi !"); return; }
     setEtat("reflechit"); points();
     try { reponse = await demander(phrase); }
     catch { reponse = { texte: "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !", audio: null }; }
+    if (reponse.adulte) { setEtat("repos"); bulle.classList.add("vide"); return; }
     if (reponse.vide || reponse.erreurEcoute) reponse = { texte: "Oups, je n'ai pas bien compris. Tu peux répéter ?", audio: null };
   }
   setEtat("parle"); dire(reponse.texte);
@@ -872,6 +906,11 @@ async function chargerMemoire(action = "lire", extra = {}) {
       ${(d.souvenirs || []).map((x) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #f3f3f3"><span style="flex:1">${echap(x.texte)}</span><button data-id="${x.id}" class="eff" style="flex:0;padding:4px 10px">✕</button></div>`).join("") || "Aucun souvenir pour l'instant."}
     </div>
     <div class="ligne"><button id="toutef">Effacer toute la mémoire</button></div>
+    <div style="margin-top:10px"><b>🧠 Ce que Marmotte a appris d'Aaron</b></div>
+    <div class="info" style="font-size:12px">Mis à jour chaque soir ; Marmotte s'en sert pour s'adapter à lui.</div>
+    <div style="max-height:25vh;overflow:auto;border:1px solid #eee;border-radius:10px;padding:6px;color:#333">
+      ${(d.apprentissages || []).map((x, i) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #f3f3f3"><span style="flex:1">${echap(x)}</span><button data-i="${i}" class="effa" style="flex:0;padding:4px 10px">✕</button></div>`).join("") || "Rien pour l'instant (premier bilan ce soir)."}
+    </div>
     <div style="margin-top:12px"><b>⭐ Étoiles d'Aaron : ${d.etoiles ?? 0}</b></div>
     <div style="margin-top:6px">🦷 Brossage du jour : ${echap(d.dents || "—")}</div>
     <div class="info" style="font-size:12px">✓ fait (+1 ⭐) · ✗ pas fait après la question (−1 ⭐) · … en attente · — pas demandé</div>
@@ -881,6 +920,7 @@ async function chargerMemoire(action = "lire", extra = {}) {
     <input id="ntfy" value="${echap(d.ntfy || "")}" placeholder="nom du sujet ntfy" autocapitalize="off" autocorrect="off">
     <div class="ligne"><button id="ntfyok">Enregistrer</button><button id="ntfytest">🔔 Tester</button></div>`;
   zone.querySelectorAll(".eff").forEach((b) => b.onclick = () => chargerMemoire("effacer_souvenir", { id: +b.dataset.id }));
+  zone.querySelectorAll(".effa").forEach((b) => b.onclick = () => chargerMemoire("effacer_apprentissage", { index: +b.dataset.i }));
   if (typeof d.etoiles === "number") afficherEtoiles(d.etoiles);
   $("rendre").onclick = () => chargerMemoire("rendre_etoile");
   $("etzero").onclick = () => { const b = $("etzero"); if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Sûr ? Appuie encore"; return; } chargerMemoire("etoiles_zero"); };
@@ -972,7 +1012,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-10-lutin-v2";
+const VERSION = "2026-12-11-lettre-v1";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html", { cache: "no-store" });
