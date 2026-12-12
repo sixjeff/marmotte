@@ -10,6 +10,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || !e.request.url.startsWith(self.location.origin)) return;
   const url = new URL(e.request.url);
+  if (url.searchParams.has("maj")) return; // vérification de mise à jour : toujours en direct
   // Moteur 3D et marmotte 3D : ne changent jamais (le numéro de version est dans l'adresse) -> pris directement dans le téléphone
   if (url.pathname.includes("/lib/") || url.pathname.endsWith(".glb")) {
     e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then((r) => { const copie = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copie)); return r; })));
