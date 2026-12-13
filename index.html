@@ -107,6 +107,24 @@
   @keyframes lettreHop { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.07); } }
   .lettre-ouverte #photo-lettre { display:block; }
   .ecoute #photo-lettre, .reflechit #photo-lettre, .parle #photo-lettre, .prepare #photo-lettre, .dodo #photo-lettre { opacity:.4; pointer-events:none; }
+  #sage { display:none; margin:4px auto 0; width:max-content; align-items:center; gap:6px; padding:4px 10px; border-radius:20px; background:rgba(255,255,255,.88);
+    font:700 13px system-ui; color:#7a1d16; box-shadow:0 2px 6px rgba(0,0,0,.12); position:relative; z-index:2; }
+  #sage.actif { display:flex; }
+  #sage .barre { display:flex; gap:2px; }
+  #sage .barre i { width:12px; height:10px; border-radius:3px; background:#e6d6d3; }
+  #sage .barre i.plein { background:linear-gradient(#ff6b5e, #d22d22); }
+  #sage .barre i:nth-child(4) { margin-right:5px; }
+  #enveloppe { display:none; position:fixed; z-index:4; left:50%; transform:translateX(-50%); bottom:200px; padding:12px 20px; border-radius:22px; border:4px solid #fff;
+    background:linear-gradient(#ffe9a8, #f3c14b); font:800 18px system-ui; color:#8a1c12; box-shadow:0 6px 0 #b8872a; animation:lettreHop 1.4s ease-in-out infinite; white-space:nowrap; }
+  .enveloppe #enveloppe { display:block; }
+  .enveloppe #photo-lettre { display:none !important; }
+  .ecoute #enveloppe, .reflechit #enveloppe, .parle #enveloppe, .prepare #enveloppe { opacity:.4; pointer-events:none; }
+  #video-pn { position:fixed; inset:0; z-index:20; background:#000; display:none; align-items:center; justify-content:center; }
+  #video-pn.ouvert { display:flex; }
+  #video-pn video { width:100%; max-height:100%; }
+  #video-pn .fermer { position:absolute; top:max(14px, env(safe-area-inset-top)); right:14px; z-index:2; width:44px; height:44px; border-radius:50%; border:none;
+    background:rgba(255,255,255,.85); font:700 22px system-ui; }
+  #revoir-pn { width:100%; margin-top:12px; padding:12px; border-radius:16px; border:none; background:linear-gradient(#ffe9a8, #f3c14b); font:700 16px system-ui; color:#8a1c12; }
   #coffre { position:fixed; z-index:3; right:16px; bottom:34px; width:70px; height:70px; border-radius:50%; border:5px solid #fff; font-size:34px;
             background:radial-gradient(circle at 35% 30%, #d9b3ff, #9b59d0); box-shadow:0 6px 0 #6c3a99, 0 10px 18px rgba(0,0,0,.18); }
   #coffre:active { transform:translateY(4px); box-shadow:0 2px 0 #6c3a99; }
@@ -164,6 +182,8 @@
   <span>🍎<i><b id="j-ventre"></b></i></span><span>❤️<i><b id="j-calins"></b></i></span><span>🎲<i><b id="j-jeu"></b></i></span>
 </div>
 
+<div id="sage" aria-label="La jauge du Père Noël"><span id="sage-ic">😜</span><span class="barre"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sage-txt">Polisson</span><span>😇</span></div>
+
 <div id="scene">
   <div id="bulle" class="vide"></div>
   <img id="marmotte" src="marmotte.webp" alt="Marmotte">
@@ -178,6 +198,8 @@
   <button data-a="pomme">🍎<small>pomme</small></button><button data-a="carotte">🥕<small>carotte</small></button><button data-a="patate">🥔<small>patate</small></button>
   <button data-a="gateau">🍰<small>gâteau</small></button><button data-a="noisettes">🌰<small>noisettes</small></button><button data-a="fromage">🧀<small>fromage</small></button>
 </div></div>
+<button id="enveloppe">✉️ Un message du Père Noël !</button>
+<div id="video-pn"><button class="fermer" aria-label="Fermer">✕</button><video playsinline controls preload="none"></video></div>
 <button id="photo-lettre">📷 Montre au Père Noël</button><input id="photo-fichier" type="file" accept="image/*" capture="environment" hidden>
 <button id="coffre" aria-label="Les coffres au trésor">🎁<small id="coffre-temps"></small></button>
 <div id="tresor"><div class="feuille">
@@ -186,6 +208,7 @@
   <div id="fabrication"></div>
   <p class="sous">👑 Mes accessoires</p><div id="liste-acc" class="grille"></div>
   <p class="sous">📖 Mes histoires</p><div id="liste-hist"></div>
+  <button id="revoir-pn" hidden>🎅 Revoir le message du Père Noël</button>
 </div></div>
 <div id="ouverture"></div>
 <div id="tuto"><div id="tuto-halo"></div><div id="tuto-carte"></div></div>
@@ -474,6 +497,66 @@ $("photo-fichier").addEventListener("change", async (e) => {
 });
 
 /* ---------- le lutin farceur dans la journée (Avent) : 3 fois par jour au plus, le toucher = 1 étoile (3 par jour) ---------- */
+/* ---------- message vidéo du Père Noël ---------- */
+let lienPN = null, videoEnCours = false;
+function etatPN(url, revoir) {
+  if (url !== undefined) { lienPN = url || null; document.body.classList.toggle("enveloppe", !!lienPN); }
+  if (revoir !== undefined) $("revoir-pn").hidden = !revoir;
+}
+async function jouerPN(url, premiere) {
+  try { speechSynthesis.cancel(); } catch {}
+  const ov = $("video-pn"), v = ov.querySelector("video");
+  videoEnCours = true; v.src = url; ov.classList.add("ouvert");
+  try { await v.play(); } catch {}
+  const fin = async (complete) => {
+    v.onended = null; v.onerror = null; ov.querySelector(".fermer").onclick = null;
+    const vu = complete || v.currentTime > 30; // fermée tout au début : l'enveloppe reste
+    v.pause(); v.removeAttribute("src"); v.load(); ov.classList.remove("ouvert"); videoEnCours = false;
+    derniereActivite = Date.now();
+    if (premiere && vu) { etatPN(null, true); await apresPN(); }
+  };
+  v.onended = () => fin(true);
+  v.onerror = () => fin(false); // vidéo introuvable : on ferme, l'enveloppe reste
+  ov.querySelector(".fermer").onclick = () => fin(false);
+}
+async function apresPN() { // Marmotte réagit au message et explique la jauge
+  setEtat("reflechit"); points();
+  let r = null;
+  try { r = await demander({ evenement: "video_pn" }); } catch {}
+  if (!r || r.vide || r.erreurEcoute) r = { texte: "Waouh, un message du Père Noël rien que pour toi ! Je suis trop contente !", audio: null };
+  setEtat("parle"); dire(r.texte);
+  if (r.geste && window.marmotte3D) marmotte3D.geste(r.geste);
+  await jouer(r.audio, r.texte);
+  derniereActivite = Date.now();
+  if (!verifierDodo()) setEtat("repos");
+}
+$("enveloppe").addEventListener("click", () => { if (lienPN && etat === "repos") { debloquerVoix(); jouerPN(lienPN, true); } });
+$("revoir-pn").addEventListener("click", async () => {
+  try {
+    const d = await (await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "message_pn_lien" }) })).json();
+    if (d.url) { $("tresor").classList.remove("ouvert"); jouerPN(d.url, false); }
+  } catch {}
+});
+/* ---------- la jauge du Père Noël (liste des enfants sages) ---------- */
+let sageEtat = null;
+function afficherSage(s) {
+  if (!s) return;
+  sageEtat = s;
+  $("sage").classList.toggle("actif", !!s.active);
+  $("sage").querySelectorAll(".barre i").forEach((x, k) => x.classList.toggle("plein", k < s.n));
+  $("sage-txt").textContent = s.niveau === "sage" ? "Sage !" : s.niveau === "presque sage" ? "Presque sage" : "Polisson";
+  $("sage-ic").textContent = s.niveau === "sage" ? "😇" : s.niveau === "presque sage" ? "🙂" : "😜";
+}
+$("sage").addEventListener("click", () => {
+  if (!sageEtat || etat !== "repos") return;
+  const r = sageEtat.max - sageEtat.n;
+  const t = r <= 0 ? "Ta jauge est pleine : tu es sur la liste des enfants sages ! Bravo mon copain !"
+    : varie("sageInfo", ["C'est ta jauge du Père Noël ! Elle monte d'un cran chaque soir où tu te brosses les dents.",
+      "Encore " + r + " soir" + (r > 1 ? "s" : "") + " de dents toutes propres, et tu passes sur la liste des enfants sages !",
+      "Chaque soir où tu te brosses les dents, ta jauge monte. Quand elle est pleine, le Père Noël te met sur la liste des sages !"]);
+  dire(t); if (voixDebloquee) parler(t);
+});
+
 /* ---------- phrases variées : jamais la même deux fois de suite ---------- */
 function varie(cle, liste) {
   const deja = store.get("varie." + cle, []), libres = liste.filter((x) => !deja.includes(x));
@@ -493,7 +576,7 @@ async function chargerEnnui() {
   } catch {}
 }
 function ennui() {
-  if (etat !== "repos" || document.hidden || histoireEnCours || (window.marmotte3D && marmotte3D.lutinEcran && marmotte3D.lutinEcran())) return;
+  if (videoEnCours || etat !== "repos" || document.hidden || histoireEnCours || (window.marmotte3D && marmotte3D.lutinEcran && marmotte3D.lutinEcran())) return;
   if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert")) return;
   const jeuBas = derniersBesoins && derniersBesoins.jeu < 35; // plus elle a envie de jouer, plus elle s'ennuie vite
   if (Date.now() - Math.max(derniereActivite, ouvertureApp) < (jeuBas ? 5 : 10) * 60000 || Date.now() - dernierEnnui < (jeuBas ? 3 : 6) * 60000) return;
@@ -527,7 +610,7 @@ async function lutinAttrape() {
   dire(t); if (voixDebloquee) parler(t);
 }
 async function essayerLutin(force) {
-  if (!avent() || !voixDebloquee || enSieste() || !window.marmotte3D || !marmotte3D.lutin || etat !== "repos" || document.hidden || histoireEnCours) return;
+  if (videoEnCours || !avent() || !voixDebloquee || enSieste() || !window.marmotte3D || !marmotte3D.lutin || etat !== "repos" || document.hidden || histoireEnCours) return;
   if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert")) return;
   const jour = new Date().toDateString(), c = store.get("lutin", { jour: "", n: 0 });
   if (c.jour !== jour) { c.jour = jour; c.n = 0; }
@@ -601,7 +684,7 @@ async function synchroniserReglages() {
     const r = await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reglages_lire" }) });
     const d = await r.json();
     if (typeof d.etoiles === "number") afficherEtoiles(d.etoiles);
-    lettreEtat(d.lettre);
+    lettreEtat(d.lettre); afficherSage(d.sage); etatPN(d.message_pn || null, !!d.revoir_pn);
     afficherBesoins(d.besoins);
     if (d.reglages && d.reglages.maj > store.get("reglagesMaj", 0)) {
       appliquerReglages(d.reglages); store.set("reglagesMaj", d.reglages.maj);
@@ -817,7 +900,8 @@ async function demander(entree) { // entree = texte, ou { audio, mime } (voix en
   if (data.erreur_ecoute) return { erreurEcoute: true }; // service de reconnaissance indisponible
   if (anciens.length && data.reply) store.set("souvenirs", []); // rangés dans la mémoire partagée
   if (typeof data.etoiles === "number") afficherEtoiles(data.etoiles);
-  afficherBesoins(data.besoins); lettreEtat(data.lettre);
+  afficherBesoins(data.besoins); lettreEtat(data.lettre); afficherSage(data.sage);
+  if (data.message_pn) etatPN(data.message_pn);
   const reponse = (data.reply || "Oups, je n'ai pas bien compris. Tu peux répéter ?").replace(/\*[^*]*\*/g, "").replace(/\s+/g, " ").trim();
   return { texte: reponse, audio: data.audio || null, geste: data.geste || null };
 }
@@ -1054,13 +1138,13 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-12-ennui-v1";
+const VERSION = "2026-12-13-pere-noel-v1";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
     const html = await r.text();
     const m = html.match(/const VERSION = "([^"]+)"/);
-    const calme = (etat === "repos" || etat === "dodo") && !histoireEnCours && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
+    const calme = (etat === "repos" || etat === "dodo") && !histoireEnCours && !videoEnCours && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
     if (m && m[1] !== VERSION && calme) location.replace("./?v=" + Date.now());
   } catch {}
 }
