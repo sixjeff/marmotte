@@ -114,6 +114,16 @@
   #sage .barre i { width:12px; height:10px; border-radius:3px; background:#e6d6d3; }
   #sage .barre i.plein { background:linear-gradient(#ff6b5e, #d22d22); }
   #sage .barre i:nth-child(4) { margin-right:5px; }
+  #chrono { display:none; position:fixed; z-index:6; left:12px; bottom:200px; width:124px; height:124px; border-radius:50%;
+    background:rgba(255,255,255,.93); box-shadow:0 6px 18px rgba(0,0,0,.18); }
+  #chrono.ouvert { display:block; }
+  #chrono svg { position:absolute; inset:0; transform:rotate(-90deg); }
+  #chrono circle { fill:none; stroke-width:9; }
+  #chrono .fond { stroke:#e7e1f6; }
+  #chrono .arc { stroke:#3bb3e6; stroke-linecap:round; stroke-dasharray:276.5; stroke-dashoffset:0; transition:stroke-dashoffset .25s linear; }
+  #chrono-temps { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:800 32px system-ui; color:#2b4a7a; }
+  #chrono .brosse { position:absolute; left:0; right:0; bottom:18px; text-align:center; font-size:22px; animation:lettreHop 1s ease-in-out infinite; }
+  #chrono-stop { position:absolute; right:-6px; top:-6px; width:34px; height:34px; border-radius:50%; border:none; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.2); font:700 16px system-ui; }
   #enveloppe { display:none; position:fixed; z-index:4; left:50%; transform:translateX(-50%); bottom:200px; padding:12px 20px; border-radius:22px; border:4px solid #fff;
     background:linear-gradient(#ffe9a8, #f3c14b); font:800 18px system-ui; color:#8a1c12; box-shadow:0 6px 0 #b8872a; animation:lettreHop 1.4s ease-in-out infinite; white-space:nowrap; }
   .enveloppe #enveloppe { display:block; }
@@ -199,6 +209,7 @@
   <button data-a="pomme">🍎<small>pomme</small></button><button data-a="carotte">🥕<small>carotte</small></button><button data-a="patate">🥔<small>patate</small></button>
   <button data-a="gateau">🍰<small>gâteau</small></button><button data-a="noisettes">🌰<small>noisettes</small></button><button data-a="fromage">🧀<small>fromage</small></button>
 </div></div>
+<div id="chrono"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="fond"/><circle id="chrono-arc" cx="50" cy="50" r="44" class="arc"/></svg><div id="chrono-temps">3:00</div><div class="brosse">🪥</div><button id="chrono-stop" aria-label="Arrêter">✕</button></div>
 <button id="enveloppe">✉️ Un message du Père Noël !</button>
 <div id="video-pn"><button class="fermer" aria-label="Fermer">✕</button><video playsinline controls preload="none"></video></div>
 <button id="photo-lettre">📷 Montre au Père Noël</button><input id="photo-fichier" type="file" accept="image/*" capture="environment" hidden>
@@ -363,7 +374,7 @@ document.querySelectorAll("#menu [data-a]").forEach((btn) => btn.addEventListene
   if (d.plein) { if (window.marmotte3D) marmotte3D.geste("non"); }
   else {
     const f = document.createElement("div"); f.className = "miam"; f.textContent = ALIMENTS[btn.dataset.a]; $("scene").appendChild(f); setTimeout(() => f.remove(), 1200);
-    if (window.marmotte3D) setTimeout(() => marmotte3D.une("mange"), 500);
+    if (window.marmotte3D) setTimeout(() => { marmotte3D.une("mange"); if (marmotte3D.dino) marmotte3D.dino.mange(); }, 500);
   }
   const t = d.phrase || "Miam !"; dire(t); if (voixDebloquee) parler(t);
 }));
@@ -581,7 +592,7 @@ async function chargerEnnui() {
   } catch {}
 }
 function ennui() {
-  if (videoEnCours || etat !== "repos" || document.hidden || histoireEnCours || (window.marmotte3D && marmotte3D.lutinEcran && marmotte3D.lutinEcran())) return;
+  if (oeufEnCours || chronoEnCours || videoEnCours || etat !== "repos" || document.hidden || histoireEnCours || (window.marmotte3D && marmotte3D.lutinEcran && marmotte3D.lutinEcran())) return;
   if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert")) return;
   const jeuBas = derniersBesoins && derniersBesoins.jeu < 35; // plus elle a envie de jouer, plus elle s'ennuie vite
   if (Date.now() - Math.max(derniereActivite, ouvertureApp) < (jeuBas ? 5 : 10) * 60000 || Date.now() - dernierEnnui < (jeuBas ? 3 : 6) * 60000) return;
@@ -615,7 +626,7 @@ async function lutinAttrape() {
   dire(t); if (voixDebloquee) parler(t);
 }
 async function essayerLutin(force) {
-  if (videoEnCours || !avent() || !voixDebloquee || enSieste() || !window.marmotte3D || !marmotte3D.lutin || etat !== "repos" || document.hidden || histoireEnCours) return;
+  if (oeufEnCours || chronoEnCours || videoEnCours || !avent() || !voixDebloquee || enSieste() || !window.marmotte3D || !marmotte3D.lutin || etat !== "repos" || document.hidden || histoireEnCours) return;
   if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert")) return;
   const jour = new Date().toDateString(), c = store.get("lutin", { jour: "", n: 0 });
   if (c.jour !== jour) { c.jour = jour; c.n = 0; }
@@ -635,6 +646,78 @@ setInterval(async () => {
   } catch {}
   essayerLutin(appel);
 }, 60000);
+
+
+/* ---------- l'œuf de dinosaure : la vraie récompense du coffre ---------- */
+const BASE_SB = FONCTION.replace(/\/functions\/v1\/.*$/, "");
+const rpc = async (nom) => (await fetch(BASE_SB + "/rest/v1/rpc/" + nom, { method: "POST", headers: { apikey: CLE_PUBLIQUE, "content-type": "application/json" }, body: "{}" })).json();
+var oeufEnCours = false; // var : lue par d'autres fonctions avant cette ligne
+const direHaut = (t) => { dire(t); if (voixDebloquee) parler(t); };
+async function verifierDino() {
+  if (!window.marmotte3D || !marmotte3D.dino || oeufEnCours) return;
+  let d; try { d = await rpc("dino_etat"); } catch { return; }
+  if (d.etat === "ne") return marmotte3D.dino.ne();
+  if (d.etat !== "oeuf") return;
+  // l'œuf attend qu'Aaron soit là et que Marmotte soit calme
+  if (!voixDebloquee || etat !== "repos" || videoEnCours || histoireEnCours || chronoEnCours || document.hidden || enSieste()) return;
+  if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert") || $("menu").classList.contains("ouvert")) return;
+  oeufEnCours = true;
+  const ok = await marmotte3D.dino.oeuf(window.DUREE_OEUF || 180,
+    () => { marmotte3D.une("joie"); if (etat === "repos") direHaut(varie("oeufBouge", ["Oh ! L'œuf bouge de plus en plus ! Il va bientôt sortir !", "Regarde ! Ça tremble ! Le bébé va sortir !", "Tu as vu ? L'œuf remue ! Ça va être le moment !"])); },
+    async () => {
+      marmotte3D.une("joie"); derniereActivite = Date.now();
+      direHaut(varie("dinoNe", ["Craaac ! Il est né ! C'est ton bébé dinosaure ! Touche-le, il adore courir !", "Ouah ! Le bébé dinosaure est sorti ! Il est trop mignon ! Touche-le pour jouer avec lui !"]));
+      try { await rpc("dino_eclore"); } catch {}
+      oeufEnCours = false;
+    });
+  if (!ok) { oeufEnCours = false; return; }
+  marmotte3D.une("joie"); derniereActivite = Date.now();
+  direHaut("Ding ! Ta vraie récompense est arrivée ! Regarde à côté de moi : c'est un œuf de dinosaure ! Il va bientôt éclore, regarde bien !");
+}
+setTimeout(verifierDino, 4000); setInterval(verifierDino, 30000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(verifierDino, 1500); });
+
+/* ---------- le chronomètre du brossage des dents (« Marmotte, mets-moi un chronomètre de 3 minutes ») ---------- */
+var chronoEnCours = false, chrono = null; // var : lue par d'autres fonctions avant cette ligne
+const MOTS_MIN = { une: 1, un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5 };
+function demandeChrono(t) {
+  if (!t || !/chrono|minuteur|minuterie|sablier|compte à rebours/i.test(t)) return 0;
+  const m = t.toLowerCase().match(/(\d+|une|un|deux|trois|quatre|cinq)\s+minutes?\b/); // « un minuteur » n'est pas une durée
+  const n = m ? (Number(m[1]) || MOTS_MIN[m[1]] || 3) : 3;
+  return Math.max(1, Math.min(5, n));
+}
+const affTemps = (ms) => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+function lancerChrono(min) {
+  arreterChrono(true);
+  chrono = { debut: Date.now(), total: min * 60000, moitie: false, fin30: false };
+  chronoEnCours = true; $("chrono").classList.add("ouvert"); majChrono();
+  chrono.tic = setInterval(majChrono, 250);
+}
+function arreterChrono(silence) {
+  if (chrono) clearInterval(chrono.tic);
+  chrono = null; chronoEnCours = false; $("chrono").classList.remove("ouvert");
+}
+function majChrono() {
+  if (!chrono) return;
+  const reste = Math.max(0, chrono.total - (Date.now() - chrono.debut));
+  $("chrono-temps").textContent = affTemps(reste);
+  $("chrono-arc").style.strokeDashoffset = String(276.5 * (1 - reste / chrono.total));
+  derniereActivite = Date.now();
+  if (!chrono.moitie && reste <= chrono.total / 2) { chrono.moitie = true; if (etat === "repos") direHaut(varie("chronoMoitie", ["Change de côté ! Les dents du fond aussi !", "C'est la moitié ! Maintenant l'autre côté !", "Super ! On passe à l'autre côté !"])); }
+  if (!chrono.fin30 && reste <= 30000 && chrono.total > 60000) { chrono.fin30 = true; if (etat === "repos") direHaut(varie("chrono30", ["Encore un petit peu, tu y es presque !", "Plus que quelques secondes, champion !"])); }
+  if (reste <= 0) finChrono();
+}
+async function finChrono() {
+  arreterChrono(); if (window.marmotte3D) marmotte3D.une("joie");
+  const ding = "Ding ! Tes dents sont propres ! Bravo !";
+  setEtat("reflechit"); dire(ding); if (voixDebloquee) await parler(ding);
+  // le chrono terminé compte comme dents brossées : Marmotte le dit au serveur (étoile, et jauge du Père Noël le soir)
+  let r = null;
+  try { r = await demander("Ça y est, le chronomètre est fini, je me suis bien brossé les dents pendant tout le chrono !"); } catch {}
+  if (r && r.texte && !r.vide) { setEtat("parle"); dire(r.texte); if (r.geste && window.marmotte3D) marmotte3D.geste(r.geste); await jouer(r.audio, r.texte); }
+  derniereActivite = Date.now(); if (!verifierDodo()) setEtat("repos");
+}
+$("chrono-stop").addEventListener("click", () => { arreterChrono(); direHaut("D'accord, j'arrête le chrono."); });
 
 /* ---------- tutoriel raconté par Marmotte ---------- */
 const TUTO = [
@@ -908,7 +991,7 @@ async function demander(entree) { // entree = texte, ou { audio, mime } (voix en
   afficherBesoins(data.besoins); lettreEtat(data.lettre); afficherSage(data.sage);
   if (data.message_pn) etatPN(data.message_pn);
   const reponse = (data.reply || "Oups, je n'ai pas bien compris. Tu peux répéter ?").replace(/\*[^*]*\*/g, "").replace(/\s+/g, " ").trim();
-  return { texte: reponse, audio: data.audio || null, geste: data.geste || null };
+  return { texte: reponse, audio: data.audio || null, geste: data.geste || null, entendu: data.entendu || "" };
 }
 
 bouton.addEventListener("click", async () => {
@@ -959,6 +1042,12 @@ bouton.addEventListener("click", async () => {
     catch { reponse = { texte: "Oh, je n'arrive pas à te parler. Il faut peut-être Internet !", audio: null }; }
     if (reponse.adulte) { setEtat("repos"); bulle.classList.add("vide"); return; }
     if (reponse.vide || reponse.erreurEcoute) reponse = { texte: "Oups, je n'ai pas bien compris. Tu peux répéter ?", audio: null };
+  }
+  const minChrono = demandeChrono(reponse.entendu || (typeof phrase === "string" ? phrase : ""));
+  if (minChrono) { // « mets-moi un chronomètre » : c'est Marmotte qui lance le chrono de brossage
+    reponse = { texte: varie("chronoGo", ["C'est parti pour " + minChrono + " minute" + (minChrono > 1 ? "s" : "") + " ! Brosse bien partout, je compte pour toi !",
+      "Top départ ! Je surveille le chrono, toi tu brosses bien tes dents !", "D'accord ! Le chrono démarre : brosse en haut, en bas, et sur les côtés !"]), audio: null, geste: "applaudit" };
+    lancerChrono(minChrono);
   }
   setEtat("parle"); dire(reponse.texte);
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
@@ -1143,13 +1232,13 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-14-pere-noel-v2";
+const VERSION = "2026-12-15-dino-chrono-v1";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
     const html = await r.text();
     const m = html.match(/const VERSION = "([^"]+)"/);
-    const calme = (etat === "repos" || etat === "dodo") && !histoireEnCours && !videoEnCours && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
+    const calme = (etat === "repos" || etat === "dodo") && !histoireEnCours && !videoEnCours && !oeufEnCours && !chronoEnCours && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
     if (m && m[1] !== VERSION && calme) location.replace("./?v=" + Date.now());
   } catch {}
 }
@@ -1267,7 +1356,7 @@ try {
     a.reset(); a.setEffectiveWeight(1); a.play();
     if (cur) cur.crossFadeTo(a, fondu, false); cur = a;
   }
-  function etat(e) { base = BASE[e] || "repos"; if (!unique) vers(base); }
+  function etat(e) { base = BASE[e] || "repos"; if (!unique) vers(base); if (typeof dino !== "undefined") dino.dodo(e === "dodo"); }
   function une(nom) {
     const a = A[nom]; if (!a || etatMarmotte === "dodo") return;
     a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; cur = null;
@@ -1300,7 +1389,7 @@ try {
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
     pivot.rotation.y = rot + spin;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); majLutin(dt); rd.render(sc, cam);
+    mix.update(dt); majLutin(dt); majDino(dt); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -1314,7 +1403,7 @@ try {
       lutinJour = { o: g.scene, mix: new THREE.AnimationMixer(g.scene), clip: g.animations[0] };
       lutinJour.o.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
     }
-    const o = lutinJour.o, cote = Math.random() < .5 ? -1 : 1;
+    const o = lutinJour.o, cote = dinoObj && dinoObj.o.parent ? -1 : Math.random() < .5 ? -1 : 1; // le dino est à droite : le lutin surgit à gauche
     o.position.set(cote * .62, -.78, .7); // à côté de Marmotte, à gauche ou à droite
     o.rotation.set(0, -cote * .5, 0); o.scale.setScalar(.001); sc.add(o);
     if (lutinJour.clip) lutinJour.mix.clipAction(lutinJour.clip).reset().play();
@@ -1402,7 +1491,128 @@ try {
     return d;
   }
 
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran };
+
+  // ---------- le bébé dinosaure (récompense du coffre) : l'œuf arrive, tremble, éclot, puis le dino vit à côté de Marmotte ----------
+  const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.66, -.78, .62);
+  const DN = { marche: "cattle_Fwalk", alerte: "cattle_alert", marche2: "dog_walk", court: "dog_run", couche: "dog_beifumo", repos: "dog_idle1",
+    sprint: "horse_Sprint", mange: "dog_chigouliang", regarde: "rabbit_ANIM_Rabbit_IdleAlertLookAround", assis: "rabbit_ANIM_Rabbit_IdleAlertBreathe" };
+  var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false; // var : la boucle 3D démarre avant ces lignes
+  function poserSol(o, h) { // met le modèle à la bonne taille, posé au sol, centré
+    const b = new THREE.Box3().setFromObject(o), k = h / b.getSize(new THREE.Vector3()).y; o.scale.setScalar(k);
+    const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b2.min.y, -c.z);
+    o.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
+    const gr = new THREE.Group(); gr.add(o); return gr;
+  }
+  async function chargerDino() {
+    if (dinoObj) return dinoObj;
+    const m = await chargeur.loadAsync("modeles/dino.glb?v=1");
+    for (const c of m.animations) for (const t of c.tracks) if (t.name === "spine_01.position") { // il reste sur place : c'est nous qui le déplaçons
+      const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }
+    }
+    const o = poserSol(m.scene, TAILLE_DINO), mx = new THREE.AnimationMixer(m.scene), A = {};
+    for (const [k, n] of Object.entries(DN)) { const c = m.animations.find((x) => x.name === n); if (c) A[k] = mx.clipAction(c); }
+    for (const k of ["alerte", "mange", "regarde"]) if (A[k]) { A[k].setLoop(THREE.LoopOnce, 1); A[k].clampWhenFinished = true; }
+    dinoObj = { o, mx, A, cur: null, plan: null, fin: 0, cible: null, vitesse: 0 };
+    mx.addEventListener("finished", (ev) => { if (ev.action === dinoObj.cur) dinoObj.fin = 0; });
+    return dinoObj;
+  }
+  function dinoJoue(nom, fondu = .35) {
+    const d = dinoObj, a = d.A[nom]; if (!a || a === d.cur) return;
+    a.reset(); a.setEffectiveWeight(1); a.play(); if (d.cur) d.cur.crossFadeTo(a, fondu, false); d.cur = a;
+  }
+  function dinoFait(nom, ms, extra = {}) { dinoJoue(nom); Object.assign(dinoObj, { plan: nom, fin: performance.now() + ms, cible: null, vitesse: 0 }, extra); }
+  function dinoAuSol(gr) { gr.position.copy(MAISON); gr.rotation.y = -.45; sc.add(gr); }
+  async function dinoNe() { // le dino est là pour de bon (après l'éclosion, ou dès l'ouverture de l'app)
+    const d = await chargerDino(); if (d.o.parent) return;
+    dinoAuSol(d.o); d.o.scale.setScalar(1); dinoFait(dinoDort ? "couche" : "repos", 8000);
+  }
+  // l'œuf : il apparaît, se balance, tremble de plus en plus, puis éclot (duree en secondes)
+  async function oeuf(duree, quandMoitie, quandEclos) {
+    if (oeufCycle || (dinoObj && dinoObj.o.parent)) return false;
+    const [m] = await Promise.all([chargeur.loadAsync("modeles/oeuf_dino.glb?v=1"), chargerDino()]);
+    oeufObj = poserSol(m.scene, TAILLE_OEUF); dinoAuSol(oeufObj); oeufObj.scale.setScalar(.001);
+    let mat = null; m.scene.traverse((x) => { if (x.isMesh && !mat) mat = x.material; });
+    oeufCycle = { debut: performance.now(), duree: duree * 1000, quandMoitie, quandEclos, moitie: false, mat };
+    return true;
+  }
+  function eclore() {
+    const c = oeufCycle, p = MAISON.clone(); p.y += TAILLE_OEUF * .5; sc.remove(oeufObj); oeufCycle = null;
+    const morceaux = [], N = 50, pos = new Float32Array(N * 3), vit = [];
+    for (let i = 0; i < 12; i++) { const ph = Math.random() * 6.28, th = .3 + Math.random() * 2.4;
+      const mm = new THREE.Mesh(new THREE.SphereGeometry(TAILLE_OEUF * .42, 6, 6, ph, .9, th, .7), c.mat); mm.position.copy(p); sc.add(mm);
+      morceaux.push({ m: mm, v: new THREE.Vector3(Math.cos(ph) * (.4 + Math.random() * .5), .9 + Math.random() * .8, Math.sin(ph) * (.4 + Math.random() * .5)), r: new THREE.Vector3(Math.random() * 6, Math.random() * 6, 0) }); }
+    for (let i = 0; i < N; i++) { pos.set([p.x, p.y, p.z], i * 3); vit.push(new THREE.Vector3((Math.random() - .5) * 1.4, Math.random() * 1.5 + .3, (Math.random() - .5) * 1.4)); }
+    const gp = new THREE.BufferGeometry(); gp.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(gp, new THREE.PointsMaterial({ color: 0xffd24a, size: .05, transparent: true })); sc.add(pts);
+    const lum = new THREE.PointLight(0xfff2b0, 6, 2.5); lum.position.copy(p).add(new THREE.Vector3(0, 0, .4)); sc.add(lum);
+    eclats = { debut: performance.now(), morceaux, pts, vit, lum };
+    const d = dinoObj; dinoAuSol(d.o); d.o.scale.setScalar(.2); d.naissance = performance.now(); dinoFait("alerte", 3500);
+    if (c.quandEclos) c.quandEclos();
+  }
+  function majDino(dt) {
+    const t = performance.now();
+    if (oeufCycle) { // l'œuf vit sa vie
+      const c = oeufCycle, e = (t - c.debut) / 1000, u = (t - c.debut) / c.duree, o = oeufObj;
+      const app = Math.min(1, e / .6); o.scale.setScalar(app < 1 ? Math.max(.001, Math.sin(app * Math.PI * .5) * (1 + .25 * Math.sin(app * Math.PI))) : 1);
+      const fort = u < .55 ? .05 : .05 + (u - .55) / .45 * .28, vite = u < .55 ? 3 : 3 + (u - .55) / .45 * 14;
+      o.rotation.z = Math.sin(e * vite * 2) * fort; o.rotation.x = Math.sin(e * vite * 1.3) * fort * .5;
+      o.position.y = MAISON.y + (u > .85 ? Math.abs(Math.sin(e * vite * 1.6)) * .05 * (u - .85) / .15 : 0);
+      if (!c.moitie && u > .55) { c.moitie = true; if (c.quandMoitie) c.quandMoitie(); }
+      if (u >= 1) eclore();
+    }
+    if (eclats) { // morceaux de coquille et étincelles
+      const e = (t - eclats.debut) / 1000, p = eclats.pts.geometry.attributes.position;
+      for (const k of eclats.morceaux) { k.v.y -= 3 * dt; k.m.position.addScaledVector(k.v, dt); if (k.m.position.y < MAISON.y) { k.m.position.y = MAISON.y; k.v.multiplyScalar(.4); } k.m.rotation.x += k.r.x * dt; k.m.rotation.y += k.r.y * dt; }
+      for (let i = 0; i < eclats.vit.length; i++) { eclats.vit[i].y -= dt; p.array[i * 3] += eclats.vit[i].x * dt; p.array[i * 3 + 1] += eclats.vit[i].y * dt; p.array[i * 3 + 2] += eclats.vit[i].z * dt; }
+      p.needsUpdate = true; eclats.pts.material.opacity = Math.max(0, 1 - e / 1.6); eclats.lum.intensity = Math.max(0, 6 - e * 6);
+      if (e > 4) { for (const k of eclats.morceaux) { sc.remove(k.m); k.m.geometry.dispose(); } sc.remove(eclats.pts); sc.remove(eclats.lum); eclats = null; }
+    }
+    const d = dinoObj; if (!d || !d.o.parent) return;
+    d.mx.update(dt);
+    if (d.naissance) { const u = Math.min(1, (t - d.naissance) / 500); d.o.scale.setScalar(.2 + .8 * Math.sin(u * Math.PI * .5) * (1 + .2 * Math.sin(u * Math.PI))); if (u >= 1) { d.naissance = 0; d.o.scale.setScalar(1); } }
+    if (d.cible) { // il marche ou court vers un point, puis s'arrête
+      const v = d.cible.clone().sub(d.o.position); v.y = 0; const dist = v.length();
+      if (dist < .03) { d.cible = d.suite ? d.suite.shift() : null; if (!d.cible) dinoFait("repos", 4000 + Math.random() * 4000); }
+      else { const a = Math.atan2(v.x, v.z); let da = a - d.o.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); d.o.rotation.y += da * Math.min(1, dt * 8);
+        d.o.position.addScaledVector(v.normalize(), Math.min(dist, d.vitesse * dt)); }
+      return;
+    }
+    // il revient doucement face à Aaron quand il ne bouge pas
+    if (!d.cible) { let da = -.45 - d.o.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); d.o.rotation.y += da * Math.min(1, dt * 3); }
+    if (dinoDort) { if (d.plan !== "couche") dinoFait("couche", 1e9); return; }
+    if (d.fin && t < d.fin) return;
+    // choisir la suite : surtout du repos, parfois il regarde, s'assoit ou fait un petit tour
+    const r = Math.random();
+    if (d.plan !== "repos" && r < .55) dinoFait("repos", 6000 + Math.random() * 6000);
+    else if (r < .7) dinoFait("regarde", 2700);
+    else if (r < .85) dinoFait("assis", 5000 + Math.random() * 4000);
+    else { // petite promenade puis retour à la maison
+      const ici = MAISON.clone(), loin = MAISON.clone().add(new THREE.Vector3((Math.random() - .5) * .5, 0, (Math.random() - .3) * .35));
+      dinoFait(Math.random() < .5 ? "marche" : "marche2", 1e9, { cible: loin, suite: [ici], vitesse: .22 });
+    }
+  }
+  const dinoEcran = () => {
+    if (!dinoObj || !dinoObj.o.parent) return null;
+    const p = dinoObj.o.position.clone(); p.y += TAILLE_DINO * .45; p.project(cam); const b = cv.getBoundingClientRect();
+    return { x: b.left + (p.x + 1) / 2 * b.width, y: b.top + (1 - p.y) / 2 * b.height };
+  };
+  function dinoCourt() { // touché : il fait un grand tour en courant autour de Marmotte, puis revient
+    const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort) return;
+    const tour = [new THREE.Vector3(1.15, MAISON.y, .75), new THREE.Vector3(.45, MAISON.y, 1.0), new THREE.Vector3(1.0, MAISON.y, .35), MAISON.clone()]; // toujours devant Marmotte
+    const vite = Math.random() < .5; dinoFait(vite ? "sprint" : "court", 1e9, { cible: tour.shift(), suite: tour, vitesse: vite ? 1.6 : 1.1 });
+  }
+  cv.addEventListener("pointerdown", (e) => {
+    const p = dinoEcran(); if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 75) return;
+    if (drag) drag.bouge = true; // ce n'est pas un coucou à Marmotte
+    dinoCourt();
+  });
+  const dino = {
+    oeuf, ne: dinoNe, ecran: dinoEcran, present: () => !!((dinoObj && dinoObj.o.parent) || oeufCycle),
+    mange: () => { if (dinoObj && dinoObj.o.parent && !dinoObj.cible && !dinoDort) dinoFait("mange", 4200); },
+    dodo: (oui) => { dinoDort = oui; if (!oui && dinoObj && dinoObj.plan === "couche") dinoObj.fin = 0; },
+  };
+
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
