@@ -124,6 +124,7 @@
   #video-pn video { width:100%; max-height:100%; }
   #video-pn .fermer { position:absolute; top:max(14px, env(safe-area-inset-top)); right:14px; z-index:2; width:44px; height:44px; border-radius:50%; border:none;
     background:rgba(255,255,255,.85); font:700 22px system-ui; }
+  #revoir-liste button { width:100%; margin-top:8px; padding:10px; border-radius:14px; border:2px solid #f3c14b; background:#fff8e1; font:700 15px system-ui; color:#8a1c12; }
   #revoir-pn { width:100%; margin-top:12px; padding:12px; border-radius:16px; border:none; background:linear-gradient(#ffe9a8, #f3c14b); font:700 16px system-ui; color:#8a1c12; }
   #coffre { position:fixed; z-index:3; right:16px; bottom:34px; width:70px; height:70px; border-radius:50%; border:5px solid #fff; font-size:34px;
             background:radial-gradient(circle at 35% 30%, #d9b3ff, #9b59d0); box-shadow:0 6px 0 #6c3a99, 0 10px 18px rgba(0,0,0,.18); }
@@ -208,7 +209,7 @@
   <div id="fabrication"></div>
   <p class="sous">👑 Mes accessoires</p><div id="liste-acc" class="grille"></div>
   <p class="sous">📖 Mes histoires</p><div id="liste-hist"></div>
-  <button id="revoir-pn" hidden>🎅 Revoir le message du Père Noël</button>
+  <button id="revoir-pn" hidden>🎅 Revoir les messages du Père Noël</button><div id="revoir-liste"></div>
 </div></div>
 <div id="ouverture"></div>
 <div id="tuto"><div id="tuto-halo"></div><div id="tuto-carte"></div></div>
@@ -532,9 +533,13 @@ async function apresPN() { // Marmotte réagit au message et explique la jauge
 }
 $("enveloppe").addEventListener("click", () => { if (lienPN && etat === "repos") { debloquerVoix(); jouerPN(lienPN, true); } });
 $("revoir-pn").addEventListener("click", async () => {
+  const liste = $("revoir-liste"); liste.innerHTML = "";
   try {
-    const d = await (await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "message_pn_lien" }) })).json();
-    if (d.url) { $("tresor").classList.remove("ouvert"); jouerPN(d.url, false); }
+    const d = await (await fetch(FONCTION, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "message_pn_liens" }) })).json();
+    const liens = d.liens || [];
+    const voir = (url) => { liste.innerHTML = ""; $("tresor").classList.remove("ouvert"); jouerPN(url, false); };
+    if (liens.length === 1) return voir(liens[0].url);
+    for (const l of liens) { const b = document.createElement("button"); b.textContent = "🎅 " + l.titre; b.onclick = () => voir(l.url); liste.appendChild(b); }
   } catch {}
 });
 /* ---------- la jauge du Père Noël (liste des enfants sages) ---------- */
@@ -1138,7 +1143,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-13-pere-noel-v1";
+const VERSION = "2026-12-14-pere-noel-v2";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
