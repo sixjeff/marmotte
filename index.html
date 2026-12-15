@@ -678,7 +678,27 @@ setTimeout(verifierDino, 4000); setInterval(verifierDino, 30000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(verifierDino, 1500); });
 
 /* ---------- le chronomètre du brossage des dents (« Marmotte, mets-moi un chronomètre de 3 minutes ») ---------- */
-var chronoEnCours = false, chrono = null; // var : lue par d'autres fonctions avant cette ligne
+var chronoEnCours = false, chrono = null;
+// Annonce unique du chrono : Marmotte l'explique au réveil, vérifie qu'Aaron a compris, puis ne le redit plus (sauf s'il demande)
+var attenteCompris = 0; // 0 : rien en attente ; 1, 2, 3… : nombre d'explications déjà données
+const rpcAvec = async (nom, args) => (await fetch(BASE_SB + "/rest/v1/rpc/" + nom, { method: "POST", headers: { apikey: CLE_PUBLIQUE, "content-type": "application/json" }, body: JSON.stringify(args) })).json();
+const CHRONO_EXPLIQUE = "Dis donc, mon copain… j'ai entendu dire que tu t'étais fait un peu gronder pour les dents. Alors cette nuit, j'ai fabriqué un chronomètre magique rien que pour toi ! Quand tu te brosses les dents, dis-moi : « Mets-moi un chronomètre de 3 minutes », et je compte pour toi ! Tu as bien compris comment ça marche ?";
+const CHRONO_REDIT = ["Je t'explique encore : quand tu vas te brosser les dents, tu me dis « Mets-moi un chronomètre de 3 minutes ». Un chrono apparaît, et quand il arrive à zéro, tes dents sont toutes propres ! Tu as compris ?",
+  "Pas de souci, je recommence : avant de te brosser les dents, tu me dis « Mets-moi un chronomètre de 3 minutes », et moi je compte pour toi ! C'est bon, tu as compris ?"];
+async function annonceChrono() { // au réveil : vrai si Marmotte vient d'expliquer le chrono
+  let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "chrono" })) === true; } catch {}
+  if (!afaire) return false;
+  attenteCompris = 1; if (window.marmotte3D) marmotte3D.une("joie");
+  setEtat("parle"); dire(CHRONO_EXPLIQUE); await jouer(null, CHRONO_EXPLIQUE);
+  return true;
+}
+function reponseCompris(t) { // Aaron répond à « tu as compris ? »
+  t = (t || "").toLowerCase();
+  const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
+  if (oui && !non) { attenteCompris = 0; rpcAvec("annonce_faite", { nom: "chrono" }).catch(() => {}); return { texte: "D'accord ! Alors je ne te le redirai plus, sauf si tu me le demandes.", audio: null, geste: "oui", relancer: false }; }
+  if (non) { const r = CHRONO_REDIT[(attenteCompris - 1) % CHRONO_REDIT.length]; attenteCompris++; return { texte: r, audio: null, geste: "penche", relancer: true }; }
+  attenteCompris = 0; return null; // il parle d'autre chose : on lui reposera la question au prochain réveil
+} // var : lue par d'autres fonctions avant cette ligne
 const MOTS_MIN = { une: 1, un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5 };
 function demandeChrono(t) {
   if (!t || !/chrono|minuteur|minuterie|sablier|compte à rebours/i.test(t)) return 0;
@@ -1043,7 +1063,9 @@ bouton.addEventListener("click", async () => {
     if (reponse.adulte) { setEtat("repos"); bulle.classList.add("vide"); return; }
     if (reponse.vide || reponse.erreurEcoute) reponse = { texte: "Oups, je n'ai pas bien compris. Tu peux répéter ?", audio: null };
   }
+  let relancerMicro = false;
   const minChrono = demandeChrono(reponse.entendu || (typeof phrase === "string" ? phrase : ""));
+  if (attenteCompris && !minChrono) { const c = reponseCompris(reponse.entendu || (typeof phrase === "string" ? phrase : "")); if (c) { reponse = c; relancerMicro = c.relancer; } }
   if (minChrono) { // « mets-moi un chronomètre » : c'est Marmotte qui lance le chrono de brossage
     reponse = { texte: varie("chronoGo", ["C'est parti pour " + minChrono + " minute" + (minChrono > 1 ? "s" : "") + " ! Brosse bien partout, je compte pour toi !",
       "Top départ ! Je surveille le chrono, toi tu brosses bien tes dents !", "D'accord ! Le chrono démarre : brosse en haut, en bas, et sur les côtés !"]), audio: null, geste: "applaudit" };
@@ -1054,6 +1076,7 @@ bouton.addEventListener("click", async () => {
   await jouer(reponse.audio, reponse.texte);
   derniereActivite = Date.now();
   if (!verifierDodo()) setEtat("repos");
+  if (relancerMicro && etat === "repos") { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
 });
 
 /* ---------- espace des grands (appui sur ⚙️, code, blocage après 3 erreurs) ---------- */
@@ -1217,6 +1240,7 @@ async function reveiller() {
   setEtat("parle"); dire(reponse.texte);
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
   await jouer(reponse.audio, reponse.texte);
+  if (!verifierDodo()) await annonceChrono(); // une seule fois : le chronomètre magique
   reveilEnCours = false; derniereActivite = Date.now();
   if (verifierDodo()) return;
   setEtat("repos");
@@ -1232,7 +1256,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-15-dino-chrono-v1";
+const VERSION = "2026-12-15-dino-chrono-v2";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
