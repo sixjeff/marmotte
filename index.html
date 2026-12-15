@@ -685,11 +685,15 @@ const rpcAvec = async (nom, args) => (await fetch(BASE_SB + "/rest/v1/rpc/" + no
 const CHRONO_EXPLIQUE = "Dis donc, mon copain… j'ai entendu dire que tu t'étais fait un peu gronder pour les dents. Alors cette nuit, j'ai fabriqué un chronomètre magique rien que pour toi ! Quand tu te brosses les dents, dis-moi : « Mets-moi un chronomètre de 3 minutes », et je compte pour toi ! Tu as bien compris comment ça marche ?";
 const CHRONO_REDIT = ["Je t'explique encore : quand tu vas te brosser les dents, tu me dis « Mets-moi un chronomètre de 3 minutes ». Un chrono apparaît, et quand il arrive à zéro, tes dents sont toutes propres ! Tu as compris ?",
   "Pas de souci, je recommence : avant de te brosser les dents, tu me dis « Mets-moi un chronomètre de 3 minutes », et moi je compte pour toi ! C'est bon, tu as compris ?"];
-async function annonceChrono() { // au réveil : vrai si Marmotte vient d'expliquer le chrono
-  let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "chrono" })) === true; } catch {}
+const CHRONO_PAPOUME = "Oh, j'allais oublier ! J'ai fabriqué un chronomètre magique pour tes dents. Demande à Papoume de t'expliquer comment il marche : je lui ai envoyé un email !";
+var annonceChronoVue = false;
+async function annonceChrono() { // une seule fois : Marmotte annonce le chrono et renvoie vers Papoume (qui a reçu l'explication)
+  if (annonceChronoVue) return false; annonceChronoVue = true;
+  let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "chrono" })) === true; } catch { annonceChronoVue = false; }
   if (!afaire) return false;
-  attenteCompris = 1; if (window.marmotte3D) marmotte3D.une("joie");
-  setEtat("parle"); dire(CHRONO_EXPLIQUE); await jouer(null, CHRONO_EXPLIQUE);
+  rpcAvec("annonce_faite", { nom: "chrono" }).catch(() => {});
+  if (window.marmotte3D) marmotte3D.une("joie");
+  setEtat("parle"); dire(CHRONO_PAPOUME); await jouer(null, CHRONO_PAPOUME);
   return true;
 }
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
@@ -1075,6 +1079,7 @@ bouton.addEventListener("click", async () => {
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
   await jouer(reponse.audio, reponse.texte);
   derniereActivite = Date.now();
+  if (!verifierDodo() && !chronoEnCours) await annonceChrono(); // une seule fois : le chronomètre magique (Papoume explique)
   if (!verifierDodo()) setEtat("repos");
   if (relancerMicro && etat === "repos") { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
 });
@@ -1256,7 +1261,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-15-dino-chrono-v2";
+const VERSION = "2026-12-15-dino-chrono-v3";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
