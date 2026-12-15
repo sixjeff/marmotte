@@ -208,6 +208,8 @@
   <p>Qu'est-ce que tu donnes à Marmotte ?</p>
   <button data-a="pomme">🍎<small>pomme</small></button><button data-a="carotte">🥕<small>carotte</small></button><button data-a="patate">🥔<small>patate</small></button>
   <button data-a="gateau">🍰<small>gâteau</small></button><button data-a="noisettes">🌰<small>noisettes</small></button><button data-a="fromage">🧀<small>fromage</small></button>
+  <p class="pour-dino" hidden>Et pour Arthur ?</p>
+  <button class="pour-dino" data-dino="cuisse" hidden>🍖<small>cuisse géante</small></button><button class="pour-dino" data-dino="fougere" hidden>🌿<small>fougère croquante</small></button><button class="pour-dino" data-dino="baies" hidden>🫐<small>baies du volcan</small></button>
 </div></div>
 <div id="chrono"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="fond"/><circle id="chrono-arc" cx="50" cy="50" r="44" class="arc"/></svg><div id="chrono-temps">3:00</div><div class="brosse">🪥</div><button id="chrono-stop" aria-label="Arrêter">✕</button></div>
 <button id="enveloppe">✉️ Un message du Père Noël !</button>
@@ -358,8 +360,24 @@ $("repas").addEventListener("click", () => {
   derniereActivite = Date.now();
   if (etat !== "repos" || verifierDodo()) return;
   if (!voixDebloquee) { reveiller(); return; } // d'abord la réveiller
+  const avecDino = !!(window.marmotte3D && marmotte3D.dino && marmotte3D.dino.present()); // le dino a sa propre nourriture
+  document.querySelectorAll("#menu .pour-dino").forEach((x) => { x.hidden = !avecDino; });
   $("menu").classList.add("ouvert");
 });
+const REPAS_DINO = {
+  cuisse: { e: "🍖", p: ["Croc croc ! Une cuisse géante, le plat préféré d'Arthur !", "Waouh, Arthur croque la cuisse géante d'un seul coup ! Quel appétit !", "Miam ! Avec une cuisse géante, Arthur va devenir grand et fort !"] },
+  fougere: { e: "🌿", p: ["Scrountch ! La fougère croquante, c'est le légume des dinosaures !", "Arthur adore les fougères croquantes, comme les dinosaures d'il y a très longtemps !", "Miam, de la fougère toute fraîche ! Arthur en remue la queue !"] },
+  baies: { e: "🫐", p: ["Oh, les baies du volcan ! Ça pétille dans la bouche d'Arthur, il adore !", "Pop pop pop ! Arthur gobe les baies du volcan une par une !", "Les baies du volcan, c'est sucré et magique ! Regarde comme Arthur est content !"] },
+};
+document.querySelectorAll("#menu [data-dino]").forEach((btn) => btn.addEventListener("click", () => { // nourrir le bébé dino : il mange à chaque fois, même si Marmotte n'a plus faim
+  $("menu").classList.remove("ouvert");
+  if (etat !== "repos") return;
+  derniereActivite = Date.now();
+  const r = REPAS_DINO[btn.dataset.dino], ok = window.marmotte3D && marmotte3D.dino && marmotte3D.dino.mange(true);
+  if (ok) { const f = document.createElement("div"); f.className = "miam"; f.textContent = r.e; $("scene").appendChild(f); setTimeout(() => f.remove(), 1200); }
+  const t = ok ? varie("dino_" + btn.dataset.dino, r.p) : "Chut… Arthur fait un gros dodo. Il mangera plus tard !";
+  dire(t); if (voixDebloquee) parler(t);
+}));
 $("menu").addEventListener("click", (e) => { if (e.target.id === "menu") $("menu").classList.remove("ouvert"); });
 document.querySelectorAll("#menu [data-a]").forEach((btn) => btn.addEventListener("click", async () => {
   $("menu").classList.remove("ouvert");
@@ -694,6 +712,18 @@ async function annonceChrono() { // une seule fois : Marmotte annonce le chrono 
   rpcAvec("annonce_faite", { nom: "chrono" }).catch(() => {});
   if (window.marmotte3D) marmotte3D.une("joie");
   setEtat("parle"); dire(CHRONO_PAPOUME); await jouer(null, CHRONO_PAPOUME);
+  return true;
+}
+const ALIMENTS_ARTHUR = "Aaron, regarde ce que j'ai trouvé comme aliments pour Arthur ! Appuie sur l'assiette : il y a une cuisse géante, de la fougère croquante et des baies du volcan !";
+var annonceAlimentsVue = false;
+async function annonceAliments() { // une seule fois, quand Arthur est là : Marmotte présente ses aliments
+  if (annonceAlimentsVue || !(window.marmotte3D && marmotte3D.dino && marmotte3D.dino.present())) return false;
+  annonceAlimentsVue = true;
+  let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "aliments_dino" })) === true; } catch { annonceAlimentsVue = false; }
+  if (!afaire) return false;
+  rpcAvec("annonce_faite", { nom: "aliments_dino" }).catch(() => {});
+  if (window.marmotte3D) marmotte3D.une("joie");
+  setEtat("parle"); dire(ALIMENTS_ARTHUR); await jouer(null, ALIMENTS_ARTHUR);
   return true;
 }
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
@@ -1079,7 +1109,7 @@ bouton.addEventListener("click", async () => {
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
   await jouer(reponse.audio, reponse.texte);
   derniereActivite = Date.now();
-  if (!verifierDodo() && !chronoEnCours) await annonceChrono(); // une seule fois : le chronomètre magique (Papoume explique)
+  if (!verifierDodo() && !chronoEnCours) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques : chrono, puis aliments d'Arthur
   if (!verifierDodo()) setEtat("repos");
   if (relancerMicro && etat === "repos") { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
 });
@@ -1245,7 +1275,7 @@ async function reveiller() {
   setEtat("parle"); dire(reponse.texte);
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
   await jouer(reponse.audio, reponse.texte);
-  if (!verifierDodo()) await annonceChrono(); // une seule fois : le chronomètre magique
+  if (!verifierDodo()) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques
   reveilEnCours = false; derniereActivite = Date.now();
   if (verifierDodo()) return;
   setEtat("repos");
@@ -1261,7 +1291,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-15-dino-chrono-v3";
+const VERSION = "2026-12-15-arthur-v6";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -1288,7 +1318,7 @@ try {
   const sc = new THREE.Scene();
   sc.add(new THREE.HemisphereLight(0xfff6ea, 0xb89a7a, 3.2));
   const sol = new THREE.DirectionalLight(0xffffff, 2.2); sol.position.set(1.5, 2.5, 3); sc.add(sol);
-  const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50); cam.position.set(0, 0.15, 5.2); cam.lookAt(0, 0.12, 0);
+  const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50); cam.position.set(0, 0.15, 6.2); cam.lookAt(0, 0.12, 0);
   const g = await new GLTFLoader().loadAsync("marmotte3d.glb?v=3");
   const pivot = new THREE.Group(); pivot.add(g.scene); sc.add(pivot);
   g.scene.updateMatrixWorld(true);
@@ -1522,7 +1552,7 @@ try {
 
 
   // ---------- le bébé dinosaure (récompense du coffre) : l'œuf arrive, tremble, éclot, puis le dino vit à côté de Marmotte ----------
-  const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.66, -.78, .62);
+  const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.8, -.8, .7);
   const DN = { marche: "cattle_Fwalk", alerte: "cattle_alert", marche2: "dog_walk", court: "dog_run", couche: "dog_beifumo", repos: "dog_idle1",
     sprint: "horse_Sprint", mange: "dog_chigouliang", regarde: "rabbit_ANIM_Rabbit_IdleAlertLookAround", assis: "rabbit_ANIM_Rabbit_IdleAlertBreathe" };
   var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false; // var : la boucle 3D démarre avant ces lignes
@@ -1598,6 +1628,11 @@ try {
     }
     const d = dinoObj; if (!d || !d.o.parent) return;
     d.mx.update(dt);
+    if (d.saut) { // trois petits rebonds
+      const e = (t - d.saut) / 1000;
+      if (e < 1.5) d.o.position.y = MAISON.y + Math.abs(Math.sin(e / .5 * Math.PI)) * .22 * (1 - e / 2);
+      else { d.o.position.y = MAISON.y; d.saut = 0; }
+    }
     if (d.naissance) { const u = Math.min(1, (t - d.naissance) / 500); d.o.scale.setScalar(.2 + .8 * Math.sin(u * Math.PI * .5) * (1 + .2 * Math.sin(u * Math.PI))); if (u >= 1) { d.naissance = 0; d.o.scale.setScalar(1); } }
     if (d.cible) { // il marche ou court vers un point, puis s'arrête
       const v = d.cible.clone().sub(d.o.position); v.y = 0; const dist = v.length();
@@ -1628,6 +1663,8 @@ try {
   function dinoCourt() { // touché : il fait un grand tour en courant autour de Marmotte, puis revient
     const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort) return;
     const tour = [new THREE.Vector3(1.15, MAISON.y, .75), new THREE.Vector3(.45, MAISON.y, 1.0), new THREE.Vector3(1.0, MAISON.y, .35), MAISON.clone()]; // toujours devant Marmotte
+    d.tapes = (d.tapes || 0) + 1;
+    if (d.tapes % 2 === 1) { dinoFait("court", 1700, { saut: performance.now() }); return; } // un coup sur deux : il saute de joie
     const vite = Math.random() < .5; dinoFait(vite ? "sprint" : "court", 1e9, { cible: tour.shift(), suite: tour, vitesse: vite ? 1.6 : 1.1 });
   }
   cv.addEventListener("pointerdown", (e) => {
@@ -1637,7 +1674,9 @@ try {
   });
   const dino = {
     oeuf, ne: dinoNe, ecran: dinoEcran, present: () => !!((dinoObj && dinoObj.o.parent) || oeufCycle),
-    mange: () => { if (dinoObj && dinoObj.o.parent && !dinoObj.cible && !dinoDort) dinoFait("mange", 4200); },
+    mange: (force) => { // force : on lui donne sa nourriture, il arrête de se promener pour manger
+      if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance || (dinoObj.cible && !force)) return false;
+      dinoObj.cible = null; dinoObj.suite = null; dinoFait("mange", 4200); return true; },
     dodo: (oui) => { dinoDort = oui; if (!oui && dinoObj && dinoObj.plan === "couche") dinoObj.fin = 0; },
   };
 
