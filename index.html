@@ -700,6 +700,11 @@ async function verifierDino() {
   direHaut("Ding ! Ta vraie récompense est arrivée ! Regarde à côté de moi : c'est un œuf de dinosaure ! Il va bientôt éclore, regarde bien !");
 }
 setTimeout(verifierDino, 4000); setInterval(verifierDino, 30000);
+// Toutes les 30 s : si une phrase attend dans la base, Marmotte la dit toute seule (seulement si elle est réveillée, au calme, et que la voix est débloquée)
+setInterval(async () => {
+  if (etat !== "repos" || !voixDebloquee || document.hidden || oeufEnCours || chronoEnCours || videoEnCours || reveilEnCours) return;
+  if (await annonceLibre()) { derniereActivite = Date.now(); if (!verifierDodo()) setEtat("repos"); }
+}, 30000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(verifierDino, 1500); });
 
 /* ---------- le chronomètre du brossage des dents (« Marmotte, mets-moi un chronomètre de 3 minutes ») ---------- */
@@ -738,7 +743,7 @@ var annonceLibreVue = false;
 async function annonceLibre() { // phrase posée par Papoume dans la base : dite une seule fois, puis effacée
   if (annonceLibreVue) return false; annonceLibreVue = true;
   let t = null; try { t = await rpcAvec("annonce_libre", {}); } catch { annonceLibreVue = false; }
-  if (typeof t !== "string" || !t.trim()) { setTimeout(() => { annonceLibreVue = false; }, 60000); return false; } // on revérifie au plus une fois par minute
+  if (typeof t !== "string" || !t.trim()) { annonceLibreVue = false; return false; } // rien à dire
   if (window.marmotte3D) marmotte3D.une("joie");
   setEtat("parle"); dire(t); await jouer(null, t);
   annonceLibreVue = false;
@@ -1310,7 +1315,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-16-libre-v10";
+const VERSION = "2026-12-16-libre-v11";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
