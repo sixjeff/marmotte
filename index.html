@@ -66,8 +66,8 @@
   #menu button small { display:block; font-size:15px; color:#7a5a3a; margin-top:2px; }
   .miam { position:absolute; z-index:4; font-size:48px; pointer-events:none; animation:miam 1.1s ease-in forwards; }
   @keyframes miam { 0%{left:8%;top:88%;opacity:0;transform:scale(1.2)} 15%{opacity:1} 85%{opacity:1} 100%{left:46%;top:44%;opacity:0;transform:scale(.4)} }
-  .miam.pour-arthur { animation-name:miamArthur; }
-  @keyframes miamArthur { 0%{left:8%;top:88%;opacity:0;transform:scale(1.2)} 15%{opacity:1} 85%{opacity:1} 100%{left:var(--x);top:var(--y);opacity:0;transform:scale(.4)} }
+  .miam.pour-arthur { animation-name:miamHector; }
+  @keyframes miamHector { 0%{left:8%;top:88%;opacity:0;transform:scale(1.2)} 15%{opacity:1} 85%{opacity:1} 100%{left:var(--x);top:var(--y);opacity:0;transform:scale(.4)} }
   /* tutoriel raconté par Marmotte */
   #aide { position:absolute; right:50px; top:10px; width:44px; height:52px; border:none; background:none; font-size:24px; opacity:.55; }
   #tuto { position:fixed; inset:0; z-index:8; display:none; }
@@ -210,7 +210,7 @@
   <p>Qu'est-ce que tu donnes à Marmotte ?</p>
   <button data-a="pomme">🍎<small>pomme</small></button><button data-a="carotte">🥕<small>carotte</small></button><button data-a="patate">🥔<small>patate</small></button>
   <button data-a="gateau">🍰<small>gâteau</small></button><button data-a="noisettes">🌰<small>noisettes</small></button><button data-a="fromage">🧀<small>fromage</small></button>
-  <p class="pour-dino" hidden>Et pour Arthur ?</p>
+  <p class="pour-dino" hidden>Et pour Hector ?</p>
   <button class="pour-dino" data-dino="cuisse" hidden>🍖<small>cuisse géante</small></button><button class="pour-dino" data-dino="fougere" hidden>🌿<small>fougère croquante</small></button><button class="pour-dino" data-dino="baies" hidden>🫐<small>baies du volcan</small></button>
 </div></div>
 <div id="chrono"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="fond"/><circle id="chrono-arc" cx="50" cy="50" r="44" class="arc"/></svg><div id="chrono-temps">3:00</div><div class="brosse">🪥</div><button id="chrono-stop" aria-label="Arrêter">✕</button></div>
@@ -367,22 +367,22 @@ $("repas").addEventListener("click", () => {
   $("menu").classList.add("ouvert");
 });
 const REPAS_DINO = {
-  cuisse: { e: "🍖", p: ["Croc croc ! Une cuisse géante, le plat préféré d'Arthur !", "Waouh, Arthur croque la cuisse géante d'un seul coup ! Quel appétit !", "Miam ! Avec une cuisse géante, Arthur va devenir grand et fort !"] },
-  fougere: { e: "🌿", p: ["Scrountch ! La fougère croquante, c'est le légume des dinosaures !", "Arthur adore les fougères croquantes, comme les dinosaures d'il y a très longtemps !", "Miam, de la fougère toute fraîche ! Arthur en remue la queue !"] },
-  baies: { e: "🫐", p: ["Oh, les baies du volcan ! Ça pétille dans la bouche d'Arthur, il adore !", "Pop pop pop ! Arthur gobe les baies du volcan une par une !", "Les baies du volcan, c'est sucré et magique ! Regarde comme Arthur est content !"] },
+  cuisse: { e: "🍖", p: ["Croc croc ! Une cuisse géante, le plat préféré d'Hector !", "Waouh, Hector croque la cuisse géante d'un seul coup ! Quel appétit !", "Miam ! Avec une cuisse géante, Hector va devenir grand et fort !"] },
+  fougere: { e: "🌿", p: ["Scrountch ! La fougère croquante, c'est le légume des dinosaures !", "Hector adore les fougères croquantes, comme les dinosaures d'il y a très longtemps !", "Miam, de la fougère toute fraîche ! Hector en remue la queue !"] },
+  baies: { e: "🫐", p: ["Oh, les baies du volcan ! Ça pétille dans la bouche d'Hector, il adore !", "Pop pop pop ! Hector gobe les baies du volcan une par une !", "Les baies du volcan, c'est sucré et magique ! Regarde comme Hector est content !"] },
 };
 document.querySelectorAll("#menu [data-dino]").forEach((btn) => btn.addEventListener("click", () => { // nourrir le bébé dino : il mange à chaque fois, même si Marmotte n'a plus faim
   $("menu").classList.remove("ouvert");
   if (etat !== "repos") return;
   derniereActivite = Date.now();
   const r = REPAS_DINO[btn.dataset.dino], ok = window.marmotte3D && marmotte3D.dino && marmotte3D.dino.mange(true);
-  if (ok) { // la nourriture vole jusqu'à la bouche d'Arthur
+  if (ok) { // la nourriture vole jusqu'à la bouche d'Hector
     const f = document.createElement("div"); f.className = "miam pour-arthur"; f.textContent = r.e;
     const d = marmotte3D.dino.ecran(), sc = $("scene").getBoundingClientRect();
     if (d) { f.style.setProperty("--x", (d.x - sc.left - 24) + "px"); f.style.setProperty("--y", (d.y - sc.top - 30) + "px"); } else f.className = "miam";
     $("scene").appendChild(f); setTimeout(() => f.remove(), 1200);
   }
-  const t = ok ? varie("dino_" + btn.dataset.dino, r.p) : "Chut… Arthur fait un gros dodo. Il mangera plus tard !";
+  const t = ok ? varie("dino_" + btn.dataset.dino, r.p) : "Chut… Hector fait un gros dodo. Il mangera plus tard !";
   dire(t); if (voixDebloquee) parler(t);
 }));
 $("menu").addEventListener("click", (e) => { if (e.target.id === "menu") $("menu").classList.remove("ouvert"); });
@@ -721,18 +721,20 @@ async function annonceChrono() { // une seule fois : Marmotte annonce le chrono 
   setEtat("parle"); dire(CHRONO_PAPOUME); await jouer(null, CHRONO_PAPOUME);
   return true;
 }
-const ALIMENTS_ARTHUR = "Aaron, regarde ce que j'ai trouvé comme aliments pour Arthur ! Appuie sur l'assiette : il y a une cuisse géante, de la fougère croquante et des baies du volcan !";
-var annonceAlimentsVue = false;
-async function annonceAliments() { // une seule fois, quand Arthur est là : Marmotte présente ses aliments
-  if (annonceAlimentsVue || !(window.marmotte3D && marmotte3D.dino && marmotte3D.dino.present())) return false;
-  annonceAlimentsVue = true;
-  let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "aliments_dino" })) === true; } catch { annonceAlimentsVue = false; }
+const ALIMENTS_ARTHUR = "Aaron, regarde ce que j'ai trouvé comme aliments pour Hector ! Appuie sur l'assiette : il y a une cuisse géante, de la fougère croquante et des baies du volcan !";
+const BLAGUE_HECTOR = "Hihihi ! Tu as remarqué ? J'appelais ton bébé dino Arthur… c'était pour te faire une blague ! Je sais très bien qu'il s'appelle Hector ! Pas vrai, Hector ?";
+const annoncesDinoVues = {};
+async function annonceDino(nom, texte) { // une seule fois, quand Hector est là
+  if (annoncesDinoVues[nom] || !(window.marmotte3D && marmotte3D.dino && marmotte3D.dino.present())) return false;
+  annoncesDinoVues[nom] = true;
+  let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom })) === true; } catch { annoncesDinoVues[nom] = false; }
   if (!afaire) return false;
-  rpcAvec("annonce_faite", { nom: "aliments_dino" }).catch(() => {});
+  rpcAvec("annonce_faite", { nom }).catch(() => {});
   if (window.marmotte3D) marmotte3D.une("joie");
-  setEtat("parle"); dire(ALIMENTS_ARTHUR); await jouer(null, ALIMENTS_ARTHUR);
+  setEtat("parle"); dire(texte); await jouer(null, texte);
   return true;
 }
+const annonceAliments = async () => (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1116,7 +1118,7 @@ bouton.addEventListener("click", async () => {
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
   await jouer(reponse.audio, reponse.texte);
   derniereActivite = Date.now();
-  if (!verifierDodo() && !chronoEnCours) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques : chrono, puis aliments d'Arthur
+  if (!verifierDodo() && !chronoEnCours) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques : chrono, puis aliments d'Hector
   if (!verifierDodo()) setEtat("repos");
   if (relancerMicro && etat === "repos") { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
 });
@@ -1298,7 +1300,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-15-arthur-v7";
+const VERSION = "2026-12-16-hector-v9";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
