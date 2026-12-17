@@ -174,6 +174,37 @@
   #ouverture .scene-coffre { position:absolute; inset:0; width:100%; height:100%; }
   #ouverture .sortie { position:absolute; left:0; right:0; top:32%; display:flex; flex-direction:column; align-items:center; pointer-events:none; }
   #ouverture .nom { margin-top:10px; font-size:26px; font-weight:bold; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.4); text-align:center; padding:0 20px; }
+
+  /* ===== Jeu de dames magique ===== */
+  #dames { position:fixed; z-index:3; right:21px; bottom:128px; width:60px; height:60px; border-radius:50%; border:4px solid #fff; font-size:30px; padding:0;
+           background:radial-gradient(circle at 35% 30%, #b8f0c8, #3aa76d); box-shadow:0 5px 0 #237a4c, 0 8px 14px rgba(0,0,0,.18); }
+  #dames:active { transform:translateY(4px); box-shadow:0 1px 0 #237a4c; }
+  .ecoute #dames, .reflechit #dames, .parle #dames, .dodo #dames, .prepare #dames { opacity:.4; }
+  #dames-jeu { display:none; position:fixed; inset:0; z-index:20; background:linear-gradient(#cfe9ff, #f6e7c8); flex-direction:column; align-items:center;
+               padding:max(12px, env(safe-area-inset-top)) 8px max(12px, env(safe-area-inset-bottom)); gap:10px; }
+  #dames-jeu.ouvert { display:flex; }
+  #dames-jeu .haut { width:100%; max-width:560px; display:flex; justify-content:space-between; align-items:center; font-weight:bold; font-size:21px; color:#5a3e1b; }
+  #dames-jeu .fermer { width:46px; height:46px; border-radius:50%; border:3px solid #fff; background:#e86a5a; color:#fff; font-size:22px; padding:0; }
+  #dames-jeu .parole { display:flex; align-items:center; gap:8px; width:100%; max-width:560px; }
+  #dames-jeu .parole img { width:66px; height:66px; object-fit:contain; flex:none; }
+  #dames-bulle { flex:1; margin:0; background:#fff; border-radius:16px; padding:10px 12px; font-size:17px; line-height:1.3; min-height:46px; box-shadow:0 3px 8px rgba(0,0,0,.12); }
+  #damier { display:grid; grid-template-columns:repeat(10, 1fr); width:min(96vw, 62vh, 560px); aspect-ratio:1; border:6px solid #7a4a1f; border-radius:8px;
+            box-shadow:0 8px 18px rgba(0,0,0,.25); touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  #damier .c { position:relative; background:#f3dcb0; }
+  #damier .c.f { background:#a8703a; }
+  #damier .c.dernier { box-shadow:inset 0 0 0 3px rgba(255,213,74,.95); }
+  #damier .p { position:absolute; inset:9%; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:min(4.4vw, 2.7vh, 25px);
+               box-shadow:inset 0 -3px 0 rgba(0,0,0,.22), 0 2px 3px rgba(0,0,0,.4); transition:transform .15s; }
+  #damier .p.b { background:radial-gradient(circle at 35% 30%, #fff, #e2d8c6); }
+  #damier .p.n { background:radial-gradient(circle at 35% 30%, #74625a, #241b16); }
+  #damier .c.peut .p { box-shadow:0 0 0 3px #7fe0ff, 0 0 10px 2px #7fe0ff; animation:damesBrille 1.2s ease-in-out infinite; }
+  @keyframes damesBrille { 50% { transform:scale(1.07); } }
+  #damier .c.choisi .p { transform:scale(1.14); box-shadow:0 0 0 4px #ffd54a, 0 4px 8px rgba(0,0,0,.4); animation:none; }
+  #damier .c.cible::before { content:""; position:absolute; inset:30%; border-radius:50%; background:rgba(127,224,255,.85); box-shadow:0 0 8px #7fe0ff; }
+  #damier .c.prise .p { opacity:.35; }
+  #dames-jeu .bas { display:flex; gap:14px; align-items:center; }
+  #dames-score { font-weight:bold; font-size:18px; color:#5a3e1b; background:#fff; border-radius:14px; padding:6px 12px; }
+  #dames-nouvelle { padding:10px 16px; border-radius:22px; border:3px solid #fff; background:#3aa76d; color:#fff; font-size:16px; font-weight:bold; }
 </style>
 </head>
 <body>
@@ -217,6 +248,13 @@
 <button id="enveloppe">✉️ Un message du Père Noël !</button>
 <div id="video-pn"><button class="fermer" aria-label="Fermer">✕</button><video playsinline controls preload="none"></video></div>
 <button id="photo-lettre">📷 Montre au Père Noël</button><input id="photo-fichier" type="file" accept="image/*" capture="environment" hidden>
+<button id="dames" aria-label="Jouer aux dames avec Marmotte">♟️</button>
+<div id="dames-jeu" aria-label="Jeu de dames magique">
+  <div class="haut"><span>♟️ Les dames magiques</span><button class="fermer" aria-label="Fermer le jeu de dames">✕</button></div>
+  <div class="parole"><img src="marmotte.webp" alt="Marmotte"><p id="dames-bulle"></p></div>
+  <div id="damier"></div>
+  <div class="bas"><span id="dames-score"></span><button id="dames-nouvelle">🔄 Nouvelle partie</button></div>
+</div>
 <button id="coffre" aria-label="Les coffres au trésor">🎁<small id="coffre-temps"></small></button>
 <div id="tresor"><div class="feuille">
   <p class="titre">🎁 Les coffres de Marmotte</p>
@@ -617,7 +655,7 @@ async function chargerEnnui() {
   } catch {}
 }
 function ennui() {
-  if (oeufEnCours || chronoEnCours || videoEnCours || etat !== "repos" || document.hidden || histoireEnCours || (window.marmotte3D && marmotte3D.lutinEcran && marmotte3D.lutinEcran())) return;
+  if (oeufEnCours || chronoEnCours || damesEnCours || videoEnCours || etat !== "repos" || document.hidden || histoireEnCours || (window.marmotte3D && marmotte3D.lutinEcran && marmotte3D.lutinEcran())) return;
   if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert")) return;
   const jeuBas = derniersBesoins && derniersBesoins.jeu < 35; // plus elle a envie de jouer, plus elle s'ennuie vite
   if (Date.now() - Math.max(derniereActivite, ouvertureApp) < (jeuBas ? 5 : 10) * 60000 || Date.now() - dernierEnnui < (jeuBas ? 3 : 6) * 60000) return;
@@ -651,7 +689,7 @@ async function lutinAttrape() {
   dire(t); if (voixDebloquee) parler(t);
 }
 async function essayerLutin(force) {
-  if (oeufEnCours || chronoEnCours || videoEnCours || !avent() || !voixDebloquee || enSieste() || !window.marmotte3D || !marmotte3D.lutin || etat !== "repos" || document.hidden || histoireEnCours) return;
+  if (oeufEnCours || chronoEnCours || damesEnCours || videoEnCours || !avent() || !voixDebloquee || enSieste() || !window.marmotte3D || !marmotte3D.lutin || etat !== "repos" || document.hidden || histoireEnCours) return;
   if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert")) return;
   const jour = new Date().toDateString(), c = store.get("lutin", { jour: "", n: 0 });
   if (c.jour !== jour) { c.jour = jour; c.n = 0; }
@@ -684,7 +722,7 @@ async function verifierDino() {
   if (d.etat === "ne") return marmotte3D.dino.ne();
   if (d.etat !== "oeuf") return;
   // l'œuf attend qu'Aaron soit là et que Marmotte soit calme
-  if (!voixDebloquee || etat !== "repos" || videoEnCours || histoireEnCours || chronoEnCours || document.hidden || enSieste()) return;
+  if (!voixDebloquee || etat !== "repos" || videoEnCours || histoireEnCours || chronoEnCours || damesEnCours || document.hidden || enSieste()) return;
   if ($("tresor").classList.contains("ouvert") || $("ouverture").classList.contains("ouvert") || $("menu").classList.contains("ouvert")) return;
   oeufEnCours = true;
   const ok = await marmotte3D.dino.oeuf(window.DUREE_OEUF || 180,
@@ -702,7 +740,7 @@ async function verifierDino() {
 setTimeout(verifierDino, 4000); setInterval(verifierDino, 30000);
 // Toutes les 30 s : si une phrase attend dans la base, Marmotte la dit toute seule (seulement si elle est réveillée, au calme, et que la voix est débloquée)
 setInterval(async () => {
-  if (etat !== "repos" || !voixDebloquee || document.hidden || oeufEnCours || chronoEnCours || videoEnCours || reveilEnCours) return;
+  if (etat !== "repos" || !voixDebloquee || document.hidden || oeufEnCours || chronoEnCours || damesEnCours || videoEnCours || reveilEnCours) return;
   if (await annonceLibre()) { derniereActivite = Date.now(); if (!verifierDodo()) setEtat("repos"); }
 }, 30000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(verifierDino, 1500); });
@@ -1315,13 +1353,13 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-16-libre-v11";
+const VERSION = "2026-12-17-dames-v12";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
     const html = await r.text();
     const m = html.match(/const VERSION = "([^"]+)"/);
-    const calme = (etat === "repos" || etat === "dodo") && !histoireEnCours && !videoEnCours && !oeufEnCours && !chronoEnCours && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
+    const calme = (etat === "repos" || etat === "dodo") && !histoireEnCours && !videoEnCours && !oeufEnCours && !chronoEnCours && !damesEnCours && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
     if (m && m[1] !== VERSION && calme) location.replace("./?v=" + Date.now());
   } catch {}
 }
@@ -1329,6 +1367,186 @@ verifierMiseAJour(); synchroniserReglages(); chargerCoffres();
 setInterval(chargerCoffres, 5 * 60000);
 setInterval(verifierMiseAJour, 5 * 60000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { verifierMiseAJour(); synchroniserReglages(); chargerCoffres(); } });
+</script>
+<script>
+// ===== Jeu de dames magique (10×10, prise obligatoire, rafles, dames volantes) : Marmotte joue dans le téléphone, sans serveur =====
+var damesEnCours = false;
+(() => {
+  const N = 10, DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+  let plateau = null, tour = "b", choix = null, prefixe = [], coups = [], fini = true, sansPrise = 0, dernier = [], partie = 0;
+  const dans = (r, c) => r >= 0 && r < N && c >= 0 && c < N;
+  const meme = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+  function nouveau() {
+    plateau = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => (r + c) % 2 === 1 ? (r < 4 ? { c: "n", k: false } : r > 5 ? { c: "b", k: false } : null) : null));
+    tour = "b"; choix = null; prefixe = []; fini = false; sansPrise = 0; dernier = []; partie++;
+  }
+  // toutes les rafles complètes d'une pièce (les pions pris restent sur le damier jusqu'à la fin de la rafle)
+  function rafles(p, r, c, pris, chemin, out) {
+    let encore = false;
+    for (const [dr, dc] of DIRS) {
+      let r1 = r + dr, c1 = c + dc;
+      if (p.k) while (dans(r1, c1) && !plateau[r1][c1]) { r1 += dr; c1 += dc; } // la dame vole jusqu'à la première pièce
+      if (!dans(r1, c1)) continue;
+      const v = plateau[r1][c1];
+      if (!v || v.c === p.c || pris.some((x) => meme(x, [r1, c1]))) continue;
+      let r2 = r1 + dr, c2 = c1 + dc;
+      while (dans(r2, c2) && !plateau[r2][c2]) {
+        encore = true; rafles(p, r2, c2, [...pris, [r1, c1]], [...chemin, [r2, c2]], out);
+        if (!p.k) break; // un pion atterrit juste derrière ; une dame peut atterrir plus loin
+        r2 += dr; c2 += dc;
+      }
+    }
+    if (!encore && pris.length) out.push({ chemin, pris });
+  }
+  function coupsDe(coul) {
+    const prises = [], simples = [], sens = coul === "b" ? -1 : 1;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const p = plateau[r][c]; if (!p || p.c !== coul) continue;
+      plateau[r][c] = null; const out = []; rafles(p, r, c, [], [], out); plateau[r][c] = p;
+      for (const o of out) prises.push({ de: [r, c], chemin: o.chemin, pris: o.pris });
+      for (const [dr, dc] of DIRS) {
+        if (!p.k && dr !== sens) continue;
+        let r1 = r + dr, c1 = c + dc;
+        while (dans(r1, c1) && !plateau[r1][c1]) { simples.push({ de: [r, c], chemin: [[r1, c1]], pris: [] }); if (!p.k) break; r1 += dr; c1 += dc; }
+      }
+    }
+    return prises.length ? prises : simples; // prise obligatoire
+  }
+  function appliquer(m) {
+    const p = plateau[m.de[0]][m.de[1]]; plateau[m.de[0]][m.de[1]] = null;
+    for (const [a, b] of m.pris) plateau[a][b] = null;
+    const [rf, cf] = m.chemin[m.chemin.length - 1];
+    const etaitDame = p.k;
+    let promu = false;
+    if (!p.k && ((p.c === "b" && rf === 0) || (p.c === "n" && rf === N - 1))) { p.k = true; promu = true; }
+    plateau[rf][cf] = p;
+    sansPrise = m.pris.length || !etaitDame ? 0 : sansPrise + 1;
+    dernier = [m.de, ...m.chemin];
+    return promu;
+  }
+  const compter = (coul) => plateau.flat().filter((x) => x && x.c === coul).length;
+  // ---------- Marmotte joue (niveau facile : elle se trompe souvent) ----------
+  function choisir(ms) {
+    if (Math.random() < 0.35) return ms[Math.floor(Math.random() * ms.length)];
+    let meilleur = ms[0], score = -1e9;
+    for (const m of ms) {
+      const avant = plateau.map((l) => l.map((x) => x && { ...x })), sp = sansPrise, dn = dernier;
+      const promu = appliquer(m), rep = coupsDe("b");
+      const menace = rep.length && rep[0].pris.length ? Math.max(...rep.map((x) => x.pris.length)) : 0;
+      plateau = avant; sansPrise = sp; dernier = dn;
+      const s = m.pris.length * 10 + (promu ? 6 : 0) - menace * 7 + Math.random() * 5;
+      if (s > score) { score = s; meilleur = m; }
+    }
+    return meilleur;
+  }
+  // ---------- Ce que dit Marmotte ----------
+  const PH = {
+    debut: ["C'est parti ! Tu as les blancs, c'est toi qui commences !", "Une partie de dames magique ! À toi de commencer, avec les blancs !", "Les lutins ont tout préparé ! Tu commences avec les blancs !"],
+    jePrends: ["Hihi, je t'ai pris un pion !", "Croc ! Un pion pour moi !", "Oups, je t'ai attrapé un pion !"],
+    jeRafle: ["Hihi, une rafle ! Je t'ai pris {n} pions !", "Oh là là, {n} pions d'un coup pour moi !"],
+    tuPrends: ["Oh non, tu m'as pris un pion !", "Aïe, mon pion ! Bien joué !", "Bravo, tu m'as attrapé un pion !"],
+    rafle: ["Waouh, une rafle ! Tu m'as pris {n} pions d'un coup !", "Incroyable, {n} pions d'un coup ! Quel champion !"],
+    taDame: ["Dame ! Ton pion devient une dame, elle peut glisser très loin !", "Bravo, tu as une dame ! Elle va sur toute la diagonale !"],
+    maDame: ["Oh, j'ai une dame moi aussi ! Attention !", "Hihi, mon pion est devenu une dame !"],
+    oblige: ["Attention, tu dois prendre un pion ! Regarde les pions qui brillent.", "N'oublie pas : quand on peut prendre, on doit prendre ! Touche un pion qui brille."],
+    bloque: ["Ce pion ne peut pas bouger. Touche un pion qui brille !", "Celui-là est coincé ! Essaie un pion qui brille."],
+    gagne: ["Bravo champion, tu m'as battue !", "Tu as gagné ! Tu es trop fort aux dames !"],
+    perdu: ["J'ai gagné… mais tu as super bien joué ! On refait une partie ?", "Hihi, cette fois c'est moi ! Tu prendras ta revanche ?"],
+    nul: ["Match nul ! On est aussi forts l'un que l'autre !"],
+  };
+  const tours = {};
+  const ph = (k, n) => { const l = PH[k]; tours[k] = ((tours[k] ?? Math.floor(Math.random() * l.length)) + 1) % l.length; return l[tours[k]].replace("{n}", n); };
+  function parle(t, voix = true) { $("dames-bulle").textContent = t; if (voix && voixDebloquee) { try { parler(t); } catch {} } }
+  // ---------- Affichage ----------
+  const damier = $("damier"), cases = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const d = document.createElement("div"); d.dataset.r = r; d.dataset.c = c; damier.appendChild(d); cases.push(d); }
+  const enCours = () => coups.filter((m) => meme(m.de, choix) && prefixe.every((s, i) => meme(m.chemin[i], s)));
+  function dessiner() {
+    coups = fini || tour !== "b" ? [] : coupsDe("b");
+    const possibles = choix ? enCours() : [];
+    const cibles = possibles.map((m) => m.chemin[prefixe.length]).filter(Boolean);
+    const prisEnCours = possibles.length ? possibles[0].pris.slice(0, prefixe.length) : [];
+    const ici = prefixe.length ? prefixe[prefixe.length - 1] : choix;
+    for (const d of cases) {
+      const r = +d.dataset.r, c = +d.dataset.c, rc = [r, c];
+      let p = plateau[r][c];
+      if (choix && prefixe.length) { if (meme(rc, choix)) p = null; if (meme(rc, ici)) p = plateau[choix[0]][choix[1]]; } // pendant une rafle, le pion avance case par case
+      d.className = "c" + ((r + c) % 2 ? " f" : "") + (dernier.some((x) => meme(x, rc)) ? " dernier" : "") +
+        (!choix && coups.some((m) => meme(m.de, rc)) ? " peut" : "") + (meme(rc, ici) ? " choisi" : "") +
+        (cibles.some((x) => meme(x, rc)) ? " cible" : "") + (prisEnCours.some((x) => meme(x, rc)) ? " prise" : "");
+      d.innerHTML = p ? '<div class="p ' + p.c + '">' + (p.k ? "👑" : "") + "</div>" : "";
+    }
+    $("dames-score").textContent = "⚪ " + compter("b") + "   ⚫ " + compter("n");
+  }
+  async function finPartie(gagne, nul) {
+    fini = true; dessiner();
+    if (nul) { parle(ph("nul")); return; }
+    if (!gagne) { parle(ph("perdu")); try { await rpcAvec("dames_fin", { gagne: false }); } catch {} return; }
+    let t = ph("gagne");
+    try { const r = await rpcAvec("dames_fin", { gagne: true }); if (r && r.etoile) { t += " Voilà une étoile pour toi !"; afficherEtoiles(r.etoiles); } } catch {}
+    if (window.marmotte3D) marmotte3D.une("joie");
+    parle(t);
+  }
+  function apresCoup(joueur, m, promu) {
+    const moi = joueur === "n", n = m.pris.length;
+    let t = "";
+    if (n >= 2) t = ph(moi ? "jeRafle" : "rafle", n); else if (n === 1) t = ph(moi ? "jePrends" : "tuPrends");
+    if (promu) t = (t ? t + " " : "") + ph(moi ? "maDame" : "taDame");
+    if (!coupsDe(moi ? "b" : "n").length) { finPartie(!moi); return true; }
+    if (sansPrise >= 50) { finPartie(false, true); return true; }
+    if (t) parle(t); else if (moi) { const ms = coupsDe("b"); parle(ms.length && ms[0].pris.length ? "À toi ! Tu peux prendre un pion !" : "À toi !", false); }
+    return false;
+  }
+  function jouerAaron(m) {
+    const promu = appliquer(m); choix = null; prefixe = [];
+    if (apresCoup("b", m, promu)) return;
+    tour = "n"; dessiner(); if (!(m.pris.length || promu)) parle("Hmm… je réfléchis…", false);
+    const id = partie; setTimeout(() => jouerMarmotte(id), 900 + Math.random() * 700);
+  }
+  function jouerMarmotte(id) {
+    if (id !== partie || fini || tour !== "n") return;
+    const ms = coupsDe("n"); if (!ms.length) { finPartie(true); return; }
+    const m = choisir(ms), promu = appliquer(m);
+    tour = "b";
+    if (apresCoup("n", m, promu)) return;
+    dessiner();
+  }
+  damier.addEventListener("click", (ev) => {
+    const d = ev.target.closest("[data-r]"); if (!d || fini || tour !== "b") return;
+    derniereActivite = Date.now();
+    const rc = [+d.dataset.r, +d.dataset.c], p = plateau[rc[0]][rc[1]];
+    if (!prefixe.length && p && p.c === "b") { // choisir un pion
+      if (coups.some((m) => meme(m.de, rc))) { choix = rc; dessiner(); }
+      else parle(ph(coups.length && coups[0].pris.length ? "oblige" : "bloque"));
+      return;
+    }
+    if (!choix) return;
+    const suite = enCours().filter((m) => meme(m.chemin[prefixe.length], rc));
+    if (!suite.length) { if (!prefixe.length) { choix = null; dessiner(); } return; }
+    prefixe.push(rc);
+    const finie = suite.find((m) => m.chemin.length === prefixe.length);
+    if (finie) jouerAaron(finie); else dessiner(); // rafle : il continue de case en case
+  });
+  $("dames").addEventListener("click", () => {
+    derniereActivite = Date.now();
+    if (etat !== "repos" || verifierDodo()) return;
+    if (!voixDebloquee) { reveiller(); return; } // d'abord la réveiller
+    damesEnCours = true; $("dames-jeu").classList.add("ouvert");
+    if (fini) { nouveau(); parle(ph("debut")); } else parle(tour === "b" ? "On continue notre partie ! À toi !" : "On continue notre partie !");
+    dessiner();
+    if (tour === "n") { const id = partie; setTimeout(() => jouerMarmotte(id), 900); }
+  });
+  $("dames-jeu").querySelector(".fermer").addEventListener("click", () => {
+    $("dames-jeu").classList.remove("ouvert"); damesEnCours = false; derniereActivite = Date.now();
+    try { speechSynthesis.cancel(); } catch {}
+    if (!fini) dire("On finira notre partie de dames plus tard !");
+  });
+  $("dames-nouvelle").addEventListener("click", () => { derniereActivite = Date.now(); nouveau(); parle(ph("debut")); dessiner(); });
+  window.damesTest = { // pour les essais automatiques
+    etat: () => ({ plateau, tour, fini, choix, prefixe }), coups: (c) => coupsDe(c),
+    poser: (pl, t = "b") => { plateau = pl; tour = t; fini = false; choix = null; prefixe = []; sansPrise = 0; dernier = []; partie++; dessiner(); },
+  };
+})();
 </script>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->
 <script type="importmap">{"imports":{"three":"./lib/three-0.170/three.module.min.js","three/addons/":"./lib/three-0.170/"}}</script>
