@@ -1364,7 +1364,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-17-hector-grandit-v13";
+const VERSION = "2026-12-17-portrait-v15";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -1542,6 +1542,8 @@ var damesEnCours = false;
     derniereActivite = Date.now();
     if (etat !== "repos" || verifierDodo()) return;
     if (!voixDebloquee) { reveiller(); return; } // d'abord la réveiller
+    const portrait = window.marmotte3D && marmotte3D.photo && marmotte3D.photo(); // la vraie Marmotte 3D, pas l'ancienne photo
+    if (portrait) document.querySelector("#dames-jeu .parole img").src = portrait;
     damesEnCours = true; $("dames-jeu").classList.add("ouvert");
     if (fini) { nouveau(); parle(ph("debut")); } else parle(tour === "b" ? "On continue notre partie ! À toi !" : "On continue notre partie !");
     dessiner();
@@ -1943,7 +1945,18 @@ try {
     dodo: (oui) => { dinoDort = oui; if (!oui && dinoObj && dinoObj.plan === "couche") dinoObj.fin = 0; },
   };
 
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino };
+  function photo(cx = 0, cy = .32, taille = .8) { // portrait de Marmotte telle qu'elle est maintenant (bonnet, accessoires…), pour le jeu de dames
+    try {
+      const dv = dinoObj && dinoObj.o.parent ? dinoObj.o.visible : null; if (dv !== null) dinoObj.o.visible = false; // sans Hector
+      rd.render(sc, cam);
+      const W = cv.width, H = cv.height, t = Math.min(W, H) * taille, c = new THREE.Vector3(cx, cy, 0).project(cam);
+      const x = (c.x + 1) / 2 * W, y = (1 - c.y) / 2 * H, k = document.createElement("canvas"); k.width = k.height = 220;
+      k.getContext("2d").drawImage(cv, x - t / 2, y - t / 2, t, t, 0, 0, 220, 220);
+      if (dv !== null) dinoObj.o.visible = dv;
+      return k.toDataURL("image/png");
+    } catch { return null; }
+  }
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
