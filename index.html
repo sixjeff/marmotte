@@ -1364,7 +1364,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-17-portrait-v15";
+const VERSION = "2026-12-17-dames3-v16";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -1494,7 +1494,11 @@ var damesEnCours = false;
     if (nul) { parle(ph("nul")); return; }
     if (!gagne) { parle(ph("perdu")); try { await rpcAvec("dames_fin", { gagne: false }); } catch {} return; }
     let t = ph("gagne");
-    try { const r = await rpcAvec("dames_fin", { gagne: true }); if (r && r.etoile) { t += " Voilà une étoile pour toi !"; afficherEtoiles(r.etoiles); } } catch {}
+    try {
+      const r = await rpcAvec("dames_fin", { gagne: true });
+      if (r && r.etoile) { t += r.du_jour >= (r.max || 3) ? " Voilà une étoile pour toi ! C'était ta dernière étoile de dames pour aujourd'hui, on en regagne demain !" : " Voilà une étoile pour toi !"; afficherEtoiles(r.etoiles); }
+      else if (r) t += " Tu as déjà gagné tes " + (r.max || 3) + " étoiles de dames aujourd'hui, mais bravo quand même ! Demain, tu pourras en regagner.";
+    } catch {}
     if (window.marmotte3D) marmotte3D.une("joie");
     parle(t);
   }
@@ -1545,7 +1549,7 @@ var damesEnCours = false;
     const portrait = window.marmotte3D && marmotte3D.photo && marmotte3D.photo(); // la vraie Marmotte 3D, pas l'ancienne photo
     if (portrait) document.querySelector("#dames-jeu .parole img").src = portrait;
     damesEnCours = true; $("dames-jeu").classList.add("ouvert");
-    if (fini) { nouveau(); parle(ph("debut")); } else parle(tour === "b" ? "On continue notre partie ! À toi !" : "On continue notre partie !");
+    if (fini) { nouveau(); parle(ph("debut")); expliquerEtoiles(); } else parle(tour === "b" ? "On continue notre partie ! À toi !" : "On continue notre partie !");
     dessiner();
     if (tour === "n") { const id = partie; setTimeout(() => jouerMarmotte(id), 900); }
   });
@@ -1554,7 +1558,13 @@ var damesEnCours = false;
     try { speechSynthesis.cancel(); } catch {}
     if (!fini) dire("On finira notre partie de dames plus tard !");
   });
-  $("dames-nouvelle").addEventListener("click", () => { derniereActivite = Date.now(); nouveau(); parle(ph("debut")); dessiner(); });
+  $("dames-nouvelle").addEventListener("click", () => { derniereActivite = Date.now(); nouveau(); parle(ph("debut")); dessiner(); expliquerEtoiles(); });
+  async function expliquerEtoiles() { // une seule fois : la règle des étoiles aux dames
+    let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "dames_etoiles" })) === true; } catch {}
+    if (!afaire || !damesEnCours) return;
+    rpcAvec("annonce_faite", { nom: "dames_etoiles" }).catch(() => {});
+    parle("C'est parti ! Et écoute bien : chaque fois que tu me bats aux dames, tu gagnes une étoile, jusqu'à 3 étoiles par jour ! Tu as les blancs, à toi de commencer !");
+  }
   window.damesTest = { // pour les essais automatiques
     etat: () => ({ plateau, tour, fini, choix, prefixe }), coups: (c) => coupsDe(c),
     poser: (pl, t = "b") => { plateau = pl; tour = t; fini = false; choix = null; prefixe = []; sansPrise = 0; dernier = []; partie++; dessiner(); },
