@@ -421,7 +421,18 @@ document.querySelectorAll("#menu [data-dino]").forEach((btn) => btn.addEventList
     $("scene").appendChild(f); setTimeout(() => f.remove(), 1200);
   }
   const t = ok ? varie("dino_" + btn.dataset.dino, r.p) : "Chut… Hector fait un gros dodo. Il mangera plus tard !";
-  dire(t); if (voixDebloquee) parler(t);
+  dire(t); const parole = voixDebloquee ? parler(t) : new Promise((f) => setTimeout(f, 2500));
+  if (!ok) return;
+  // Hector grandit un petit peu, une fois par jour au maximum (c'est la base qui décide)
+  rpc("dino_nourri").then(async (g) => {
+    if (!g || !g.grandi) return;
+    await parole; await new Promise((f) => setTimeout(f, 600));
+    marmotte3D.dino.taille(g.taille, true); if (window.marmotte3D) marmotte3D.une("joie");
+    const t2 = g.max ? "Waouh ! Regarde ! Hector est devenu un grand dinosaure ! C'est grâce à toi, tu t'en es super bien occupé !"
+      : varie("hectorGrandit", ["Oh ! Regarde ! Hector a grandi un tout petit peu ! C'est parce que tu t'occupes bien de lui !",
+        "Tu as vu ? Hector est un peu plus grand ! Tous ces bons repas le font grandir !", "Waouh, Hector a encore grandi un petit peu ! Bravo, tu es un super papa dinosaure !"]);
+    if (etat === "repos" && !damesEnCours) { dire(t2); if (voixDebloquee) parler(t2); }
+  }).catch(() => {});
 }));
 $("menu").addEventListener("click", (e) => { if (e.target.id === "menu") $("menu").classList.remove("ouvert"); });
 document.querySelectorAll("#menu [data-a]").forEach((btn) => btn.addEventListener("click", async () => {
@@ -719,7 +730,7 @@ const direHaut = (t) => { dire(t); if (voixDebloquee) parler(t); };
 async function verifierDino() {
   if (!window.marmotte3D || !marmotte3D.dino || oeufEnCours) return;
   let d; try { d = await rpc("dino_etat"); } catch { return; }
-  if (d.etat === "ne") return marmotte3D.dino.ne();
+  if (d.etat === "ne") { marmotte3D.dino.taille(d.taille || 1, false); return marmotte3D.dino.ne(); }
   if (d.etat !== "oeuf") return;
   // l'œuf attend qu'Aaron soit là et que Marmotte soit calme
   if (!voixDebloquee || etat !== "repos" || videoEnCours || histoireEnCours || chronoEnCours || damesEnCours || document.hidden || enSieste()) return;
@@ -1353,7 +1364,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-17-dames-v12";
+const VERSION = "2026-12-17-hector-grandit-v13";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -1797,7 +1808,7 @@ try {
   const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.8, -.8, .7);
   const DN = { marche: "cattle_Fwalk", alerte: "cattle_alert", marche2: "dog_walk", court: "dog_run", couche: "dog_beifumo", repos: "dog_idle1",
     sprint: "horse_Sprint", mange: "dog_chigouliang", regarde: "rabbit_ANIM_Rabbit_IdleAlertLookAround", assis: "rabbit_ANIM_Rabbit_IdleAlertBreathe" };
-  var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false; // var : la boucle 3D démarre avant ces lignes
+  var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false, dinoTaille = 1; // var : la boucle 3D démarre avant ces lignes
   function poserSol(o, h) { // met le modèle à la bonne taille, posé au sol, centré
     const b = new THREE.Box3().setFromObject(o), k = h / b.getSize(new THREE.Vector3()).y; o.scale.setScalar(k);
     const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b2.min.y, -c.z);
@@ -1825,7 +1836,7 @@ try {
   function dinoAuSol(gr) { gr.position.copy(MAISON); gr.rotation.y = -.45; sc.add(gr); }
   async function dinoNe() { // le dino est là pour de bon (après l'éclosion, ou dès l'ouverture de l'app)
     const d = await chargerDino(); if (d.o.parent) return;
-    dinoAuSol(d.o); d.o.scale.setScalar(1); dinoFait(dinoDort ? "couche" : "repos", 8000);
+    dinoAuSol(d.o); d.o.scale.setScalar(dinoTaille); dinoFait(dinoDort ? "couche" : "repos", 8000);
   }
   // l'œuf : il apparaît, se balance, tremble de plus en plus, puis éclot (duree en secondes)
   async function oeuf(duree, quandMoitie, quandEclos) {
@@ -1870,6 +1881,11 @@ try {
     }
     const d = dinoObj; if (!d || !d.o.parent) return;
     d.mx.update(dt);
+    if (d.grandit) { // il grandit en gonflant doucement, avec un petit rebond
+      const u = Math.min(1, (t - d.grandit.t0) / 1600), g = d.grandit;
+      d.o.scale.setScalar(g.de + (g.a - g.de) * (1 - Math.pow(1 - u, 3)) + Math.sin(u * Math.PI * 3) * .05 * (1 - u));
+      if (u >= 1) { d.o.scale.setScalar(g.a); d.grandit = null; }
+    }
     if (d.saut) { // trois petits rebonds
       const e = (t - d.saut) / 1000;
       if (e < 1.5) d.o.position.y = MAISON.y + Math.abs(Math.sin(e / .5 * Math.PI)) * .22 * (1 - e / 2);
@@ -1899,7 +1915,7 @@ try {
   }
   const dinoEcran = () => {
     if (!dinoObj || !dinoObj.o.parent) return null;
-    const p = dinoObj.o.position.clone(); p.y += TAILLE_DINO * .45; p.project(cam); const b = cv.getBoundingClientRect();
+    const p = dinoObj.o.position.clone(); p.y += TAILLE_DINO * dinoTaille * .45; p.project(cam); const b = cv.getBoundingClientRect();
     return { x: b.left + (p.x + 1) / 2 * b.width, y: b.top + (1 - p.y) / 2 * b.height };
   };
   function dinoCourt() { // touché : il fait un grand tour en courant autour de Marmotte, puis revient
@@ -1919,6 +1935,11 @@ try {
     mange: (force) => { // force : on lui donne sa nourriture, il arrête de se promener pour manger
       if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance || (dinoObj.cible && !force)) return false;
       dinoObj.cible = null; dinoObj.suite = null; dinoFait("mange", 4200); return true; },
+    taille: (f, anime) => { // taille d'Hector (1 = bébé), réglée par la base
+      const avant = dinoTaille; dinoTaille = f;
+      if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance || dinoObj.grandit || avant === f) return;
+      if (anime) dinoObj.grandit = { t0: performance.now(), de: avant, a: f }; else dinoObj.o.scale.setScalar(f);
+    },
     dodo: (oui) => { dinoDort = oui; if (!oui && dinoObj && dinoObj.plan === "couche") dinoObj.fin = 0; },
   };
 
