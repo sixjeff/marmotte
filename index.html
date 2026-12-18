@@ -317,9 +317,28 @@ const enSieste = () => Date.now() < finSieste;
 const maxJourAtteint = () => { nouveauJour(); return maxJourMin > 0 && jour.sec >= maxJourMin * 60; };
 setInterval(() => {
   if (enSieste() || document.visibilityState !== "visible" || Date.now() - derniereActivite > 90000) return;
-  nouveauJour(); session++; jour.sec++;
+  nouveauJour(); session++; jour.sec++; tempsNonEnvoye++;
   store.set("session", session); store.set("jour", jour);
 }, 1000);
+// Temps de jeu et sieste partagés entre les téléphones : la base fait les comptes (toutes les 30 s)
+let tempsNonEnvoye = 0, syncSeq = 0, decalageHorloge = 0;
+async function syncTemps(extra = {}) {
+  const seq = ++syncSeq, envoi = tempsNonEnvoye; tempsNonEnvoye = 0;
+  let r = null;
+  try { r = await rpcAvec("temps_sync", { ajout: envoi, sieste_fin: extra.sieste_fin ?? null, reset: !!extra.reset, exception_nuit: extra.exception_nuit ?? null }); }
+  catch { tempsNonEnvoye += envoi; return; } // pas de réseau : on garde le temps pour plus tard
+  if (!r || typeof r !== "object" || seq !== syncSeq) return; // une réponse plus récente arrive
+  decalageHorloge = Date.now() - Number(r.maintenant || Date.now());
+  finSieste = Number(r.finSieste) ? Number(r.finSieste) + decalageHorloge : 0;
+  exceptionNuit = Number(r.exceptionNuit) ? Number(r.exceptionNuit) + decalageHorloge : 0;
+  session = Number(r.session || 0) + tempsNonEnvoye;
+  jour = { j: r.jour?.j || aujourdhui(), sec: Number(r.jour?.sec || 0) + tempsNonEnvoye };
+  store.set("finsieste", finSieste); store.set("exceptionNuit", exceptionNuit); store.set("session", session); store.set("jour", jour);
+  // la sieste a commencé sur un autre téléphone : Marmotte s'endort ici aussi
+  if (etat === "repos" && !damesEnCours && !chronoEnCours && !oeufEnCours && doitDormir()) verifierDodo();
+}
+setTimeout(() => syncTemps(), 3000); setInterval(() => syncTemps(), 30000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncTemps(); });
 const enMin = (h) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
 const joliHeure = (h) => h.replace(":", "h").replace(/^0/, "");
 function enNuit() {
@@ -342,6 +361,7 @@ function verifierDodo() {
   if (!enNuit() && !enSieste() && !maxJourAtteint() && session >= jeuMin * 60) {
     finSieste = Date.now() + siesteMin * 60000; session = 0;
     store.set("finsieste", finSieste); store.set("session", 0);
+    syncTemps({ sieste_fin: Math.round(finSieste - decalageHorloge) }); // les autres téléphones dorment aussi
     setEtat("dodo"); dire("Fiiiou… j'ai sommeil. Je fais une petite sieste. À tout à l'heure !");
     return true;
   }
@@ -1311,6 +1331,7 @@ function afficherReglages() {
     finSieste = 0; session = 0; store.set("finsieste", 0); store.set("session", 0);
     jour = { j: aujourdhui(), sec: 0 }; store.set("jour", jour);
     if (enNuit()) { exceptionNuit = prochainReveil(); store.set("exceptionNuit", exceptionNuit); }
+    syncTemps({ reset: true, exception_nuit: exceptionNuit ? Math.round(exceptionNuit - decalageHorloge) : null }); // réveillée sur tous les téléphones
     if (etat === "dodo") { setEtat("repos"); fermerPapi(); reveiller(); return; } // elle dit bonjour et écoute
     afficherReglages();
   };
@@ -1364,7 +1385,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-17-pion-v17";
+const VERSION = "2026-12-18-sync-v18";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -1390,6 +1411,22 @@ var damesEnCours = false;
   function nouveau() {
     plateau = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => (r + c) % 2 === 1 ? (r < 4 ? { c: "n", k: false } : r > 5 ? { c: "b", k: false } : null) : null));
     tour = "b"; choix = null; prefixe = []; fini = false; sansPrise = 0; dernier = []; partie++;
+    sauverPartie();
+  }
+  // la partie en cours est rangée dans la base : on peut la finir sur un autre téléphone
+  let majLocale = 0;
+  const coder = () => plateau.flat().map((x) => !x ? "." : x.c === "b" ? (x.k ? "B" : "b") : (x.k ? "N" : "n")).join("");
+  const decoder = (t) => Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => { const ch = t[r * N + c]; return !ch || ch === "." ? null : { c: ch.toLowerCase(), k: ch === "B" || ch === "N" }; }));
+  function sauverPartie() { if (!plateau) return; majLocale = Date.now(); rpcAvec("dames_partie", { etat: { p: coder(), tour, fini, sansPrise, maj: majLocale } }).catch(() => {}); }
+  async function lirePartie() {
+    try {
+      const r = await rpcAvec("dames_partie", {});
+      if (r && typeof r.p === "string" && r.p.length === N * N && !r.fini && Number(r.maj) > majLocale) {
+        plateau = decoder(r.p); tour = r.tour === "n" ? "n" : "b"; fini = false; sansPrise = Number(r.sansPrise) || 0;
+        choix = null; prefixe = []; dernier = []; partie++; majLocale = Number(r.maj); return true;
+      }
+    } catch {}
+    return false;
   }
   // toutes les rafles complètes d'une pièce (les pions pris restent sur le damier jusqu'à la fin de la rafle)
   function rafles(p, r, c, pris, chemin, out) {
@@ -1490,7 +1527,7 @@ var damesEnCours = false;
     $("dames-score").textContent = "⚪ " + compter("b") + "   ⚫ " + compter("n");
   }
   async function finPartie(gagne, nul) {
-    fini = true; dessiner();
+    fini = true; dessiner(); sauverPartie();
     if (nul) { parle(ph("nul")); return; }
     if (!gagne) { parle(ph("perdu")); try { await rpcAvec("dames_fin", { gagne: false }); } catch {} return; }
     let t = ph("gagne");
@@ -1515,7 +1552,7 @@ var damesEnCours = false;
   function jouerAaron(m) {
     const promu = appliquer(m); choix = null; prefixe = [];
     if (apresCoup("b", m, promu)) return;
-    tour = "n"; dessiner(); if (!(m.pris.length || promu)) parle("Hmm… je réfléchis…", false);
+    tour = "n"; sauverPartie(); dessiner(); if (!(m.pris.length || promu)) parle("Hmm… je réfléchis…", false);
     const id = partie; setTimeout(() => jouerMarmotte(id), 900 + Math.random() * 700);
   }
   function jouerMarmotte(id) {
@@ -1524,7 +1561,7 @@ var damesEnCours = false;
     const m = choisir(ms), promu = appliquer(m);
     tour = "b";
     if (apresCoup("n", m, promu)) return;
-    dessiner();
+    sauverPartie(); dessiner();
   }
   damier.addEventListener("click", (ev) => {
     const d = ev.target.closest("[data-r]"); if (!d || fini || tour !== "b") return;
@@ -1542,14 +1579,15 @@ var damesEnCours = false;
     const finie = suite.find((m) => m.chemin.length === prefixe.length);
     if (finie) jouerAaron(finie); else dessiner(); // rafle : il continue de case en case
   });
-  $("dames").addEventListener("click", () => {
+  $("dames").addEventListener("click", async () => {
     derniereActivite = Date.now();
     if (etat !== "repos" || verifierDodo()) return;
     if (!voixDebloquee) { reveiller(); return; } // d'abord la réveiller
     const portrait = window.marmotte3D && marmotte3D.photo && marmotte3D.photo(); // la vraie Marmotte 3D, pas l'ancienne photo
     if (portrait) document.querySelector("#dames-jeu .parole img").src = portrait;
     damesEnCours = true; $("dames-jeu").classList.add("ouvert");
-    if (fini) { nouveau(); parle(ph("debut")); expliquerEtoiles(); } else parle(tour === "b" ? "On continue notre partie ! À toi !" : "On continue notre partie !");
+    const reprise = await lirePartie(); // une partie commencée sur un autre téléphone ?
+    if (fini && !reprise) { nouveau(); parle(ph("debut")); expliquerEtoiles(); } else parle(tour === "b" ? "On continue notre partie ! À toi !" : "On continue notre partie !");
     dessiner();
     if (tour === "n") { const id = partie; setTimeout(() => jouerMarmotte(id), 900); }
   });
