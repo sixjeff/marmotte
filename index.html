@@ -245,6 +245,7 @@
   #uno-dire { width:86px; height:86px; border-radius:50%; border:4px solid #fff; background:radial-gradient(circle at 35% 30%, #ff8a8a, #d3261f); color:#fff;
               font-size:22px; font-weight:900; box-shadow:0 5px 0 #8f1a15, 0 8px 14px rgba(0,0,0,.2); }
   #uno-dire.vif { animation:unoVif .8s ease-in-out infinite; }
+  #uno-dire.contre { font-size:15px; line-height:1.1; background:radial-gradient(circle at 35% 30%, #ffe27a, #f08c00); }
   @keyframes unoVif { 50% { transform:scale(1.15); box-shadow:0 0 0 8px rgba(255,213,74,.8), 0 5px 0 #8f1a15; } }
   #uno-passer, #uno-nouvelle { padding:10px 16px; border-radius:22px; border:3px solid #fff; color:#fff; font-size:16px; font-weight:bold; }
   #uno-passer { background:#7a5cd6; }
@@ -1442,7 +1443,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-19-uno-v20";
+const VERSION = "2026-12-19-contreuno-v21";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -1674,7 +1675,7 @@ var damesEnCours = false;
   // une carte = "r7", "j+2", "vI" (inversion), "bP" (passe), "nJ" (joker), "n+4"
   const coul = (c) => c[0], val = (c) => c.slice(1), estJoker = (c) => c[0] === "n";
   let pioche = [], defausse = [], main = [], mainM = [], couleur = "r", tour = "a", fini = true, partie = 0;
-  let aPioche = false, unoDit = false, attenteUno = null, maj = 0;
+  let aPioche = false, unoDit = false, attenteUno = null, maj = 0, contreUno = false, forceOubli = null; // contreUno : Marmotte a oublié de dire UNO
   function melanger(t) { for (let i = t.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [t[i], t[k]] = [t[k], t[i]]; } return t; }
   function jeuComplet() {
     const t = [];
@@ -1714,7 +1715,7 @@ var damesEnCours = false;
   // ---------- ce que dit Marmotte ----------
   const PH = {
     debut: ["C'est parti pour le Uno magique ! Tu commences !", "Les cartes sont distribuées ! À toi de jouer !", "Uno magique ! Sept cartes chacun, tu commences !"],
-    regles: "Voici les règles du Uno magique ! Tu poses une carte de la même couleur ou du même chiffre que celle du milieu. Les cartes noires vont sur tout, et tu choisis la couleur. Si tu ne peux pas jouer, tu pioches. Attention : quand il ne te reste plus qu'une carte, appuie vite sur le gros bouton UNO, sinon tu pioches deux cartes ! Le premier qui n'a plus de cartes gagne. Et chaque fois que tu me bats, aux dames ou au Uno, tu gagnes une étoile, jusqu'à trois étoiles par jour en tout pour les deux jeux. À toi !",
+    regles: "Voici les règles du Uno magique ! Tu poses une carte de la même couleur ou du même chiffre que celle du milieu. Les cartes noires vont sur tout, et tu choisis la couleur. Si tu ne peux pas jouer, tu pioches. Attention : quand il ne te reste plus qu'une carte, appuie vite sur le gros bouton UNO, sinon tu pioches deux cartes ! Et si moi, j'oublie de dire UNO, appuie vite sur Contre-UNO : c'est moi qui pioche deux cartes ! Le premier qui n'a plus de cartes gagne. Et chaque fois que tu me bats, aux dames ou au Uno, tu gagnes une étoile, jusqu'à trois étoiles par jour en tout pour les deux jeux. À toi !",
     plus2M: ["Hihi, plus deux pour toi ! Tu pioches deux cartes !", "Plus deux ! Pioche deux cartes, mon copain !"],
     plus4M: ["Oh oh, plus quatre ! Tu pioches quatre cartes !", "Plus quatre ! Désolée mon copain, pioche quatre cartes !"],
     passeM: ["Hop, tu passes ton tour ! Je rejoue !", "Hihi, je te fais passer ton tour !"],
@@ -1725,6 +1726,7 @@ var damesEnCours = false;
     unoM: ["UNO ! Il me reste une seule carte !", "UNO ! Attention, plus qu'une carte !"],
     unoA: ["Bravo, tu as dit UNO !", "UNO ! Bien joué, plus qu'une carte !"],
     oubli: ["Oh oh ! Tu as oublié de dire UNO ! Tu pioches deux cartes.", "Oups, pas de UNO ! Deux cartes pour toi !"],
+    contre: ["Oh non, tu m'as eue ! Contre-UNO ! Je pioche deux cartes…", "Contre-UNO ! Tu m'as attrapée, j'avais oublié ! Je pioche deux cartes…", "Oh là là, tu es trop fort ! Contre-UNO, je pioche deux cartes !"],
     gagne: ["Bravo champion, tu as gagné au Uno !", "Tu n'as plus de cartes ! Tu as gagné !"],
     perdu: ["UNO, et j'ai gagné ! Mais tu as super bien joué. On refait une partie ?", "Hihi, cette fois c'est moi ! Tu prendras ta revanche ?"],
     pasJouable: ["Cette carte ne va pas : il faut la même couleur ou le même chiffre.", "Hmm, celle-là ne va pas. Cherche une carte qui brille !"],
@@ -1748,7 +1750,8 @@ var damesEnCours = false;
     $("uno-main").innerHTML = main.map((c, i) => `<button class="mc${monTour && jouable(c) ? " ok" : ""}" data-i="${i}">${carteHTML(c)}</button>`).join("");
     $("uno-piocher").disabled = !monTour || aPioche;
     $("uno-passer").hidden = !(monTour && aPioche);
-    $("uno-dire").classList.toggle("vif", !!attenteUno || (monTour && main.length === 2));
+    $("uno-dire").classList.toggle("vif", !!attenteUno || contreUno || (monTour && main.length === 2));
+    $("uno-dire").classList.toggle("contre", contreUno); $("uno-dire").textContent = contreUno ? "Contre-UNO !" : "UNO !";
   }
   // ---------- fin de partie, étoiles partagées avec les dames ----------
   async function finPartie(gagne) {
@@ -1781,6 +1784,7 @@ var damesEnCours = false;
   async function jouerAaron(i) {
     const c = main[i];
     if (!jouable(c)) { parle(ph("pasJouable")); return; }
+    contreUno = false; // il a joué sans dire Contre-UNO : l'occasion est passée
     main.splice(i, 1); defausse.push(c); couleur = coul(c); aPioche = false;
     dessiner();
     if (estJoker(c)) { couleur = await choisirCouleur(); parle("Tu as choisi le " + NOMS_C[couleur] + " !", false); }
@@ -1814,10 +1818,14 @@ var damesEnCours = false;
     let rejoue = effet(c, "m");
     if (estJoker(c) && !rejoue) parle("Je choisis le " + NOMS_C[couleur] + " !");
     else if (estJoker(c)) $("uno-bulle").textContent += " Je choisis le " + NOMS_C[couleur] + " !";
-    if (mainM.length === 1) { await new Promise((f) => setTimeout(f, 700)); parle(ph("unoM")); }
+    let oubli = false;
+    if (mainM.length === 1) { // de temps en temps, Marmotte oublie de dire UNO : Aaron peut faire Contre-UNO
+      oubli = forceOubli ?? Math.random() < 0.33;
+      if (oubli) contreUno = true; else { await new Promise((f) => setTimeout(f, 700)); parle(ph("unoM")); }
+    }
     tour = rejoue ? "m" : "a"; sauver(); dessiner();
     if (rejoue) { setTimeout(() => jouerMarmotte(id), 1500); return; }
-    if (!(estJoker(c) || mainM.length === 1)) parle(main.some(jouable) ? "À toi !" : "À toi ! Si tu n'as rien, pioche une carte.", false); // coup normal : à lui de jouer
+    if (!(estJoker(c) || (mainM.length === 1 && !oubli))) parle(main.some(jouable) ? "À toi !" : "À toi ! Si tu n'as rien, pioche une carte.", false); // coup normal : à lui de jouer
   }
   function score(c) { // Marmotte garde ses jokers pour plus tard, sauf si Aaron va gagner
     const v = val(c), danger = main.length <= 2;
@@ -1833,7 +1841,7 @@ var damesEnCours = false;
   $("uno-piocher").addEventListener("click", () => {
     if (fini || tour !== "a" || aPioche || attenteUno) return;
     derniereActivite = Date.now();
-    const c = tirer(); main.push(c); trier(); aPioche = true; unoDit = false;
+    const c = tirer(); main.push(c); trier(); aPioche = true; unoDit = false; contreUno = false;
     parle(jouable(c) ? "Tu as pioché une carte qui va ! Tu peux la poser, ou passer." : "Tu as pioché. Cette carte ne va pas : appuie sur « Je passe ».", false);
     sauver(); dessiner();
   });
@@ -1845,6 +1853,10 @@ var damesEnCours = false;
   $("uno-dire").addEventListener("click", () => {
     derniereActivite = Date.now();
     if (attenteUno) { attenteUno = null; parle(ph("unoA")); dessiner(); return; }
+    if (contreUno && !fini) { // Marmotte avait oublié de dire UNO : elle pioche deux cartes
+      contreUno = false; mainM.push(tirer(), tirer()); sauver(); dessiner();
+      parle(ph("contre")); if (window.marmotte3D) marmotte3D.une("joie"); return;
+    }
     if (tour === "a" && main.length === 2 && !fini) { unoDit = true; parle("UNO ! Pose ta carte !", false); dessiner(); }
     else parle("On dit UNO quand il ne reste plus qu'une carte !", false);
   });
@@ -1852,7 +1864,13 @@ var damesEnCours = false;
     let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "uno_regles" })) === true; } catch {}
     if (!afaire || !damesEnCours) return false;
     rpcAvec("annonce_faite", { nom: "uno_regles" }).catch(() => {});
-    parle(PH.regles); return true;
+    parle(PH.regles); rpcAvec("annonce_faite", { nom: "uno_contre" }).catch(() => {}); return true;
+  }
+  async function expliquerContre() { // une seule fois, pour ceux qui connaissaient déjà les règles
+    let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "uno_contre" })) === true; } catch {}
+    if (!afaire || !damesEnCours) return false;
+    rpcAvec("annonce_faite", { nom: "uno_contre" }).catch(() => {});
+    parle("Nouvelle règle magique ! Si j'oublie de dire UNO quand il me reste une seule carte, appuie vite sur le bouton Contre-UNO, avant de jouer : c'est moi qui pioche deux cartes ! À toi de commencer !"); return true;
   }
   $("uno").addEventListener("click", async () => {
     derniereActivite = Date.now();
@@ -1862,7 +1880,7 @@ var damesEnCours = false;
     if (portrait) document.querySelector("#uno-jeu .parole img").src = portrait;
     damesEnCours = true; $("uno-jeu").classList.add("ouvert");
     const reprise = await lire();
-    if (fini && !reprise) { nouvelle(); dessiner(); if (!(await expliquerRegles())) parle(ph("debut")); }
+    if (fini && !reprise) { nouvelle(); dessiner(); if (!(await expliquerRegles()) && !(await expliquerContre())) parle(ph("debut")); }
     else { dessiner(); parle(tour === "a" ? "On continue notre partie de Uno ! À toi !" : "On continue notre partie !"); }
     if (tour === "m") { const id = partie; setTimeout(() => jouerMarmotte(id), 1200); }
   });
@@ -1871,11 +1889,12 @@ var damesEnCours = false;
     try { speechSynthesis.cancel(); } catch {}
     if (!fini) dire("On finira notre partie de Uno plus tard !");
   });
-  $("uno-nouvelle").addEventListener("click", async () => { derniereActivite = Date.now(); attenteUno = null; nouvelle(); dessiner(); if (!(await expliquerRegles())) parle(ph("debut")); });
+  $("uno-nouvelle").addEventListener("click", async () => { derniereActivite = Date.now(); attenteUno = null; contreUno = false; nouvelle(); dessiner(); if (!(await expliquerRegles()) && !(await expliquerContre())) parle(ph("debut")); });
   window.unoTest = { // pour les essais automatiques
     etat: () => ({ pioche: pioche.length, defausse: dessus(), main: [...main], mainM: [...mainM], couleur, tour, fini, attenteUno: !!attenteUno }),
     poser: (o) => { if (o.main) main = o.main; if (o.mainM) mainM = o.mainM; if (o.dessus) { defausse.push(o.dessus); couleur = coul(o.dessus); } if (o.couleur) couleur = o.couleur; if (o.tour) tour = o.tour; fini = false; aPioche = false; attenteUno = null; unoDit = false; partie++; dessiner(); },
     jouable: (c) => jouable(c), total: () => pioche.length + defausse.length + main.length + mainM.length,
+    oubli: (v) => { forceOubli = v; }, contre: () => contreUno,
   };
 })();
 </script>
