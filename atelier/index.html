@@ -310,8 +310,10 @@
 window.MODE_ATELIER = true;
 (function () {
   const vrai = window.fetch.bind(window);
-  const L = { get(k, d) { try { const v = localStorage.getItem("atelier.t." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem("atelier.t." + k, JSON.stringify(v)); } catch {} } };
+  // banc de test : rien n'est gardé, tout repart à neuf à chaque ouverture (étoiles, temps, parties, annonces déjà faites…)
+  const memo = {};
+  const L = { get(k, d) { return k in memo ? JSON.parse(memo[k]) : d; }, set(k, v) { memo[k] = JSON.stringify(v); } };
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("atelier.t.")) localStorage.removeItem(k); } catch {}
   const rep = (d) => Promise.resolve(new Response(JSON.stringify(d), { status: 200, headers: { "content-type": "application/json" } }));
   const refus = () => Promise.reject(new TypeError("atelier : pas d'écriture dans la vraie base"));
   const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
@@ -335,8 +337,8 @@ window.MODE_ATELIER = true;
     const nom = m[1], json = async () => { try { return await (await vrai(url, opt)).json(); } catch { return null; } };
     switch (nom) {
       case "dino_etat": case "jeux_visibles": return vrai(url, opt);
-      case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: L.get("hector", hectorBase), nouvelle: force.hector || null }); }
-      case "hector_lecon_faite": { const l = L.get("hector", hectorBase).filter((x) => x !== a.nom).concat(a.nom); L.set("hector", l); force.hector = null; return rep(l); }
+      case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: hectorBase, nouvelle: force.hector || null }); }
+      case "hector_lecon_faite": force.hector = null; return rep(hectorBase.filter((x) => x !== a.nom).concat(a.nom)); // rien n'est gardé : la leçon peut se réécouter
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
       case "nouveau_jeu_fait": force.nouveauJeu = null; return rep(true);
       case "annonce_a_faire": { const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
@@ -373,17 +375,18 @@ window.MODE_ATELIER = true;
 #atl-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 10px;font-size:15px;border-radius:10px}
 #atl-menu button:active{background:#f1f3f5}#atl-menu .s{font-size:12px;color:#868e96;padding:6px 10px 2px}`;
     document.head.appendChild(st);
-    const band = document.createElement("div"); band.id = "atl-band"; band.textContent = "ATELIER · essais : rien n'est enregistré"; document.body.appendChild(band);
+    const band = document.createElement("div"); band.id = "atl-band"; band.textContent = "ATELIER · banc de test : rien n'est enregistré"; document.body.appendChild(band);
     const btn = document.createElement("button"); btn.id = "atl-btn"; btn.textContent = "⚙️"; document.body.appendChild(btn);
     const menu = document.createElement("div"); menu.id = "atl-menu"; menu.hidden = true; document.body.appendChild(menu);
     const pret = () => { try { debloquerVoix(); } catch {} menu.hidden = true; if (typeof etat !== "undefined" && etat !== "repos") { try { dire("(Atelier : attends que Marmotte ait fini.)"); } catch {} return false; } return true; };
     const ordre = () => (window.hectorTest ? Object.keys(hectorTest.TEXTES) : []);
     const actions = [
-      ["🦖 Leçon d'Hector (la suivante)", async () => {
+      ["🦖 Écouter la prochaine leçon d'Hector", async () => {
         if (!pret() || !window.hectorTest) return;
-        let l = hectorTest.apprises(); const o = ordre(); let n = o.find((k) => !l.includes(k));
-        if (!n) { L.set("hector", []); hectorTest.poser([]); n = o[0]; }
-        force.hector = n; hectorTest.reset(); await hectorLecon();
+        try { await rpcAvec("hector_lecon", {}); } catch {} // ce qu'Hector sait vraiment (chez Aaron)
+        const n = ordre().find((k) => !hectorBase.includes(k)); if (!n) { dire("(Atelier : Hector connaît déjà ses 20 phrases.)"); return; }
+        hectorTest.poser(hectorBase); force.hector = n; hectorTest.reset(); await hectorLecon();
+        hectorTest.poser(hectorBase); // rien n'est gardé : on peut la réécouter autant qu'on veut
       }],
       ["🐴 Annonce des petits chevaux", async () => {
         if (!pret()) return;
@@ -1616,7 +1619,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-atelier-v27"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-20-atelier-v28"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
