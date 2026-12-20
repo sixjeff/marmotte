@@ -1078,7 +1078,7 @@ function parler(texte) {
     const u = new SpeechSynthesisUtterance(texte);
     u.lang = "fr-FR"; if (voix) u.voice = voix;
     u.pitch = store.get("aigu", 1.6); u.rate = 0.95;
-    u.onboundary = () => { img.classList.add("hop"); setTimeout(() => img.classList.remove("hop"), 90); };
+    u.onboundary = (e) => { img.classList.add("hop"); setTimeout(() => img.classList.remove("hop"), 90); if (window.surMot) try { surMot(e.charIndex || 0); } catch {} };
     u.onend = u.onerror = () => ok();
     speechSynthesis.speak(u);
     setTimeout(ok, 30000); // sécurité
@@ -1508,7 +1508,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-hector-v25";
+const VERSION = "2026-12-20-hector-v26";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2255,20 +2255,35 @@ var damesEnCours = false;
   window.hectorRepas = () => { if (Date.now() - dernier > 2000) dit(Math.random() < .6 ? ["miam"] : ["encore", "miam"]); };
   window.hectorDit = dit;
 
-  // réponse de Marmotte : on retire la balise [HECTOR:xxx] du texte, et si Aaron a demandé de sauter, Hector saute
+  // réponse de Marmotte : on retire la balise [HECTOR:xxx] du texte ; si on parle de faire sauter Hector,
+  // il bondit pendant que Marmotte parle, synchronisé sur ses mots (un bond à chaque « hop »)
   window.hectorExtraire = (reponse, entendu) => {
     let cle = null;
     if (reponse && typeof reponse.texte === "string")
       reponse.texte = reponse.texte.replace(/\s*\[HECTOR\s*:\s*([a-z_]+)\s*\]/gi, (m, c) => { cle = cle || c.toLowerCase(); return ""; }).trim();
-    const saut = /saut|saute/i.test(entendu || "") && present();
+    const t = (reponse && reponse.texte) || "";
+    const saut = (/saut|sot[eé]|bond/i.test(entendu || "") || (/hector/i.test(t) && /\bhop\b|saute|bond/i.test(t))) && present();
+    if (saut) synchroSaut(t);
     if (!cle && !saut) return null;
     return async () => {
-      if (saut && dino().saute()) await pause(300);
+      window.surMot = null;
       if (cle && sait(cle)) await dit([cle], true);
-      else if (saut) await dit(["regarde_saute", "hop"]);
-      else if (cle) await dit([]); // il ne la connaît pas encore : juste un petit bruit
+      else if (cle || saut) await dit(saut ? ["content"] : []); // un petit bruit de joie (ou une phrase qu'il connaît)
     };
   };
+  function synchroSaut(t) {
+    const hops = [], re = /\bhop\b/gi; let m;
+    while ((m = re.exec(t))) hops.push(m.index);
+    const mot = t.search(/regarde|saute|bond|hector/i);
+    const cibles = hops.length ? hops.map((i) => ({ i, n: 1 })) : [{ i: Math.max(0, mot), n: 3 }];
+    let k = 0, dernierBond = 0; const debut = Date.now();
+    const bondir = (c) => { if (Date.now() - dernierBond < 220) return; dernierBond = Date.now(); const ok = dino() && dino().saute(c.n); micLog("Hector bondit (" + c.n + ") : " + (ok ? "oui" : "non")); };
+    let motsVus = false;
+    window.surMot = (i) => { motsVus = true; while (k < cibles.length && i >= cibles[k].i) bondir(cibles[k++]); };
+    // secours si le téléphone ne signale pas les mots : on estime le moment (environ 13 lettres par seconde)
+    cibles.forEach((c, j) => setTimeout(() => { if (!motsVus && k <= j) { k = j + 1; bondir(c); } }, 450 + c.i * 75));
+    setTimeout(() => { if (window.surMot && Date.now() - debut > 14000) window.surMot = null; }, 15000);
+  }
 
   // la leçon du jour : Marmotte a appris un nouveau mot à Hector
   window.hectorLecon = async () => {
@@ -2634,7 +2649,7 @@ try {
     }
     if (d.saut) { // trois petits rebonds
       const e = (t - d.saut) / 1000;
-      if (e < 1.8) d.o.position.y = MAISON.y + Math.abs(Math.sin(e / .6 * Math.PI)) * .55 * (1 - e / 2.6); // trois gros bonds
+      const D = .6 * (d.sautN || 3); if (e < D) d.o.position.y = MAISON.y + Math.abs(Math.sin(e / .6 * Math.PI)) * .55 * (1 - e / (D + .8)); // gros bonds
       else { d.o.position.y = MAISON.y; d.saut = 0; }
     }
     if (d.naissance) { const u = Math.min(1, (t - d.naissance) / 500); d.o.scale.setScalar(.2 + .8 * Math.sin(u * Math.PI * .5) * (1 + .2 * Math.sin(u * Math.PI))); if (u >= 1) { d.naissance = 0; d.o.scale.setScalar(1); } }
@@ -2668,7 +2683,7 @@ try {
     const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort) return;
     const tour = [new THREE.Vector3(1.15, MAISON.y, .75), new THREE.Vector3(.45, MAISON.y, 1.0), new THREE.Vector3(1.0, MAISON.y, .35), MAISON.clone()]; // toujours devant Marmotte
     d.tapes = (d.tapes || 0) + 1;
-    if (d.tapes % 2 === 1) { dinoFait("repos", 1900, { saut: performance.now() }); if (window.hectorTouche) hectorTouche(true); return; } // un coup sur deux : il saute de joie
+    if (d.tapes % 2 === 1) { dinoFait("repos", 1900, { saut: performance.now(), sautN: 3 }); if (window.hectorTouche) hectorTouche(true); return; } // un coup sur deux : il saute de joie
     if (window.hectorTouche) hectorTouche(false);
     const vite = Math.random() < .5; dinoFait(vite ? "sprint" : "court", 1e9, { cible: tour.shift(), suite: tour, vitesse: vite ? 1.6 : 1.1 });
   }
@@ -2689,7 +2704,7 @@ try {
     },
     dodo: (oui) => { dinoDort = oui; if (!oui && dinoObj && dinoObj.plan === "couche") dinoObj.fin = 0; },
     dort: () => dinoDort,
-    saute: () => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoObj.suite = null; dinoFait("repos", 1900, { saut: performance.now() }); return true; }, // il saute sur place, sans courir
+    saute: (nb) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoObj.suite = null; const n = Math.max(1, Math.min(3, nb || 3)); dinoFait("repos", 600 * n + 100, { saut: performance.now(), sautN: n }); return true; }, // il saute sur place, sans courir (nb bonds)
   };
 
   function photo(cx = 0, cy = .32, taille = .8) { // portrait de Marmotte telle qu'elle est maintenant (bonnet, accessoires…), pour le jeu de dames
