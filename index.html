@@ -19,6 +19,22 @@
          padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
   /* montagnes */
   .montagnes { position:fixed; inset:auto 0 0 0; height:42vh; z-index:0; pointer-events:none; }
+  /* ----- jeu de l'oie ----- */
+  #oie-jeu { position:fixed; inset:0; z-index:45; background:#dbe9f8 url(fonds/hiver.jpg?v=1) center 40% / cover no-repeat; }
+  #oie-jeu[hidden] { display:none; }
+  #oie-c { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #oie-haut { position:absolute; left:0; right:0; top:calc(env(safe-area-inset-top) + 8px); display:flex; justify-content:center; align-items:center; gap:10px; z-index:2; }
+  #oie-info { background:rgba(255,255,255,.9); border-radius:14px; padding:5px 12px; font-size:16px; color:#2b4a6f; box-shadow:0 2px 8px rgba(0,0,0,.12); }
+  #oie-fermer { position:absolute; right:12px; width:42px; height:42px; border:none; border-radius:50%; background:rgba(255,255,255,.92); font-size:20px; color:#555; box-shadow:0 2px 8px rgba(0,0,0,.15); }
+  #oie-bulle { position:absolute; left:50%; transform:translateX(-50%); top:calc(env(safe-area-inset-top) + 58px); width:min(90vw, 440px); background:#fff; border-radius:20px; padding:10px 16px;
+               font-size:18px; line-height:1.3; text-align:center; color:#333; box-shadow:0 4px 14px rgba(0,0,0,.14); z-index:2; min-height:24px; }
+  #oie-de { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 22px); z-index:2; min-width:230px; padding:16px 26px; border:none; border-radius:40px;
+            background:radial-gradient(circle at 35% 30%, #ffe08a, #f2b84b); box-shadow:0 6px 0 #c98a00, 0 10px 18px rgba(0,0,0,.2); font-size:22px; font-weight:bold; font-family:inherit; color:#5a3b00; }
+  #oie-de:disabled { opacity:.55; }
+  #oie-defi { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:3; width:min(86vw, 380px); background:#fff; border-radius:24px; padding:20px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.3); }
+  #oie-defi[hidden] { display:none; }
+  #oie-defi p { font-size:22px; margin:0 0 16px; color:#3b2b6b; }
+  #oie-defi button { padding:14px 24px; font-size:20px; font-family:inherit; font-weight:bold; border:none; border-radius:30px; background:#6cc36c; color:#fff; box-shadow:0 5px 0 #3f8f3f; }
   /* fond d'hiver (image) : remplace le dégradé et les montagnes dessinées */
   body { background:#dbe9f8; }
   body::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none; background:url(fonds/hiver.jpg?v=1) center 58% / cover no-repeat; }
@@ -354,6 +370,7 @@
 <button id="jeux" aria-label="Les jeux">🎲</button>
 <div id="jeux-menu" hidden></div>
 <button id="chevaux" aria-label="Jouer aux petits chevaux avec Marmotte">🐴</button>
+<button id="oie" aria-label="Jouer au jeu de l'oie avec Marmotte">🪿</button>
 <div id="chevaux-jeu" aria-label="Petits chevaux magiques">
   <div class="haut"><span>🐴 Les petits chevaux</span><button class="fermer" aria-label="Fermer les petits chevaux">✕</button></div>
   <div class="parole"><img src="marmotte.webp" alt="Marmotte"><p id="chevaux-bulle"></p></div>
@@ -1512,7 +1529,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-noel-v36"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-20-oie-v42"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -1972,7 +1989,7 @@ var damesEnCours = false;
 (() => {
   // ---------- le menu « Jeux » : les boutons des jeux y sont rangés ----------
   const menu = $("jeux-menu");
-  const LIGNES = [["dames", "Les dames"], ["uno", "Le Uno"], ["chevaux", "Les petits chevaux"]];
+  const LIGNES = [["dames", "Les dames"], ["uno", "Le Uno"], ["chevaux", "Les petits chevaux"], ["oie", "Le jeu de l'oie"]];
   for (const [id, nom] of LIGNES) {
     const l = document.createElement("div"); l.className = "ligne"; l.dataset.jeu = id;
     const t = document.createElement("span"); t.textContent = nom; t.addEventListener("click", () => $(id).click());
@@ -1980,12 +1997,14 @@ var damesEnCours = false;
     $(id).addEventListener("click", () => { menu.hidden = true; }, true);
   }
   const ligne = (id) => menu.querySelector(`[data-jeu="${id}"]`);
-  ligne("chevaux").hidden = true; // caché tant que Marmotte ne l'a pas annoncé
+  ligne("chevaux").hidden = true; ligne("oie").hidden = true; // cachés tant que Marmotte ne les a pas annoncés
   $("jeux").addEventListener("click", (e) => { e.stopPropagation(); derniereActivite = Date.now(); if (etat !== "repos") return; menu.hidden = !menu.hidden; });
   document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== $("jeux")) menu.hidden = true; });
   rpcAvec("jeux_visibles", {}).then((j) => { if (Array.isArray(j)) for (const id of j) if (ligne(id)) ligne(id).hidden = false; }).catch(() => {});
   // ---------- annonce d'un nouveau jeu : Marmotte parle d'abord, puis le bouton apparaît ----------
   const ANNONCES = { chevaux: "Aaron ! Écoute bien… J'ai trouvé les plans des petits chevaux dans le grand coffre ! Les lutins les ont fabriqués cette nuit avec de la poudre d'étoiles. Regarde bien le bouton des jeux… Abracadabra !" };
+  ANNONCES.oie = "Aaron ! Écoute bien… J'ai trouvé les plans du jeu de l'oie magique dans le grand coffre ! Les lutins l'ont construit cette nuit, avec des oies des neiges, un pont de glace et même un lutin farceur ! Regarde bien le bouton des jeux… Abracadabra !";
+  const APRES = { chevaux: "Voilà les petits chevaux magiques ! Appuie dessus pour jouer avec moi !", oie: "Voilà le jeu de l'oie magique ! Hector et moi, on est les pions ! Appuie dessus pour jouer avec moi !" };
   let annonceJeuEnCours = false;
   // appelée au réveil et après chaque réponse (comme les autres annonces), et toutes les 30 s quand Marmotte est au calme
   async function annonceNouveauJeu() {
@@ -1998,7 +2017,7 @@ var damesEnCours = false;
     try { await rpcAvec("nouveau_jeu_fait", { nom }); } catch {}
     ligne(nom).hidden = false; menu.hidden = false; ligne(nom).classList.add("apparait"); $("jeux").classList.add("apparait");
     setTimeout(() => { ligne(nom).classList.remove("apparait"); $("jeux").classList.remove("apparait"); }, 6000);
-    const t = "Voilà les petits chevaux magiques ! Appuie dessus pour jouer avec moi !";
+    const t = APRES[nom] || "Voilà ton nouveau jeu ! Appuie dessus pour jouer avec moi !";
     dire(t); await jouer(null, t);
     annonceJeuEnCours = false; return true;
   }
@@ -2411,6 +2430,13 @@ var damesEnCours = false;
   window.sapinTest = { reset: () => { etatSapin = null; enCours = false; if (window.marmotte3D && marmotte3D.sapin) marmotte3D.sapin(false, false); } };
 })();
 </script>
+<div id="oie-jeu" hidden>
+  <canvas id="oie-c"></canvas>
+  <div id="oie-haut"><span id="oie-info"></span><button id="oie-fermer" aria-label="Fermer le jeu de l'oie">✕</button></div>
+  <div id="oie-bulle"></div>
+  <div id="oie-defi" hidden><p></p><button>J'ai réussi ! ⭐</button></div>
+  <button id="oie-de">🎲 Lance le dé !</button>
+</div>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->
 <script type="importmap">{"imports":{"three":"./lib/three-0.170/three.module.min.js","three/addons/":"./lib/three-0.170/"}}</script>
 <script type="module">
@@ -2836,5 +2862,406 @@ try {
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
 </script>
 
+<script type="module">// ===== Le jeu de l'oie magique : plateau 3D en spirale (63 cases), dé de neige à points dorés, pions Hector et Marmotte =====
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const OIES = [5, 9, 14, 18, 23, 27, 32, 36, 41, 45, 50, 54, 59], PONT = 6, CHALET = 19, TROU = 31, FORET = 42, GROTTE = 52, LUTIN = 58, FIN = 63;
+const DEFIS = [11, 25, 38, 47], CADEAUX = [16, 34, 48, 61];
+const NORMALES = ["13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"];
+function imageCase(n) {
+  if (n === 0) return "01"; if (OIES.includes(n)) return "02"; if (n === PONT) return "03"; if (n === CHALET) return "04";
+  if (n === TROU) return "05"; if (n === FORET) return "06"; if (n === GROTTE) return "07"; if (n === LUTIN) return "08"; if (n === FIN) return "09";
+  if (DEFIS.includes(n)) return "10"; if (CADEAUX.includes(n)) return "11";
+  return NORMALES[n % NORMALES.length];
+}
+const speciale = (n) => n === 0 || n === FIN || OIES.includes(n) || [PONT, CHALET, TROU, FORET, GROTTE, LUTIN].includes(n) || DEFIS.includes(n) || CADEAUX.includes(n);
+
+// ---------- le vrai plateau du jeu de l'oie : un chemin qui s'enroule en colimaçon, du bord (départ) jusqu'au centre (grand coffre) ----------
+const LARG = .98, TOUR = 1.06, CS = TOUR / (2 * Math.PI), LONG = 1.0, R_IN = 1.3, NB = 64;
+const SPI = []; // points fins de la spirale, de l'intérieur vers l'extérieur
+(() => {
+  let th = R_IN / CS, acc = 0, prec = null;
+  while (true) {
+    const p = new THREE.Vector3(CS * th * Math.cos(th), 0, CS * th * Math.sin(th));
+    if (prec) acc += p.distanceTo(prec); SPI.push({ p, acc }); prec = p;
+    if (acc >= NB * LONG + .2) break; th += .002;
+  }
+})();
+const LTOT = SPI[SPI.length - 1].acc;
+function surChemin(s) { // s : distance depuis le départ (au bord) -> point, sens de la marche, côté « haut » de l'image
+  const cible = LTOT - s; let a = 0, b = SPI.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (SPI[m].acc < cible) a = m; else b = m; }
+  const p = SPI[a].p.clone().lerp(SPI[b].p, (cible - SPI[a].acc) / Math.max(1e-6, SPI[b].acc - SPI[a].acc));
+  const t = SPI[a].p.clone().sub(SPI[b].p).normalize(); // on marche vers le centre
+  return { p, t, haut: new THREE.Vector3(t.z, 0, -t.x) };
+}
+const CASES = [];
+for (let n = 0; n < NB; n++) CASES.push(surChemin((n + .5) * LONG).p);
+const RAYON = surChemin(0).p.length() + LARG / 2 + .25, TAILLE_DE = .62;
+
+const $o = (id) => document.getElementById(id);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+let rd = null, sc, cam, scDe, camDe, horloge, plateau = [], pions = {}, de = null, mixer = null, clips = {}, neige = null, confettis = null;
+let ouvert = false, occupe = false, camCible = null, regardCible = new THREE.Vector3(), regard = new THREE.Vector3();
+let S = null; // l'état de la partie
+let desForces = [];
+
+// ---------- textures ----------
+const chargeurTex = new THREE.TextureLoader();
+function textureCase(n) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256; const x = cv.getContext("2d");
+  const { t } = surChemin((n + .5) * LONG), beta = Math.atan2(t.z, t.x); // pour que l'image reste à l'endroit sur l'écran
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const img = new Image(); img.onload = () => {
+    x.fillStyle = speciale(n) ? "#fff3d6" : "#f4f8fc"; x.fillRect(0, 0, 256, 256);
+    x.save(); x.translate(128, 128); x.rotate(-beta); x.translate(-128, -128);
+    x.save(); x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.clip(); x.drawImage(img, 0, 0, 256, 256); x.restore();
+    x.lineWidth = 8; x.strokeStyle = speciale(n) ? "#f0b429" : "#ffffff"; x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.stroke();
+    if (n > 0) { // le numéro, bien lisible, dans le coin
+      x.fillStyle = speciale(n) ? "#c4561a" : "#2b5d9c"; x.beginPath(); x.arc(212, 212, 34, 0, Math.PI * 2); x.fill();
+      x.lineWidth = 5; x.strokeStyle = "#fff"; x.stroke();
+      x.fillStyle = "#fff"; x.font = "bold 40px system-ui, -apple-system, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(String(n), 212, 214);
+    }
+    x.restore();
+    tex.needsUpdate = true;
+  };
+  img.src = "oie/" + imageCase(n) + ".jpg?v=1";
+  return tex;
+}
+function faceDe(v) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256; const x = cv.getContext("2d");
+  const g = x.createRadialGradient(110, 100, 20, 128, 128, 190); g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#dfe9f5");
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  x.strokeStyle = "rgba(120,150,190,.35)"; x.lineWidth = 10; x.strokeRect(5, 5, 246, 246);
+  const P = { 1: [[128, 128]], 2: [[72, 72], [184, 184]], 3: [[72, 72], [128, 128], [184, 184]], 4: [[72, 72], [184, 72], [72, 184], [184, 184]],
+    5: [[72, 72], [184, 72], [128, 128], [72, 184], [184, 184]], 6: [[72, 64], [184, 64], [72, 128], [184, 128], [72, 192], [184, 192]] }[v];
+  for (const [a, b] of P) {
+    const r = x.createRadialGradient(a - 7, b - 7, 2, a, b, 24); r.addColorStop(0, "#fff3b0"); r.addColorStop(.45, "#f2c14e"); r.addColorStop(1, "#b07d12");
+    x.fillStyle = r; x.beginPath(); x.arc(a, b, 22, 0, Math.PI * 2); x.fill();
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------- la scène ----------
+async function construire() {
+  const cv = $o("oie-c");
+  rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+  rd.setPixelRatio(Math.min(devicePixelRatio, 2)); rd.outputColorSpace = THREE.SRGBColorSpace;
+  sc = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(38, 1, .1, 200); sc.add(cam);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0xb8c8e0, 2.1));
+  const sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(4, 10, 6); sc.add(sol);
+  // le plateau de neige
+  const ft = chargeurTex.load("oie/12.jpg?v=1"); ft.colorSpace = THREE.SRGBColorSpace;
+  const fond = new THREE.Mesh(new THREE.CircleGeometry(RAYON * 1.2, 64), new THREE.MeshStandardMaterial({ map: ft, roughness: 1 }));
+  fond.rotation.x = -Math.PI / 2; fond.position.y = -.07; sc.add(fond);
+  // le chemin de glace (les traits entre les cases)
+  const glace = new THREE.MeshStandardMaterial({ color: 0x8fb3dc, roughness: .5 });
+  sc.add(new THREE.Mesh(bande(0, NB * LONG, LARG + .1, .07, NB * 6, false), glace));
+  // au centre : la grande image du grand coffre (comme sur les vrais plateaux)
+  const tc = chargeurTex.load("oie/09.jpg?v=1"); tc.colorSpace = THREE.SRGBColorSpace;
+  const centre = new THREE.Mesh(new THREE.CylinderGeometry(R_IN - LARG / 2 - .06, R_IN - LARG / 2 - .06, .1, 48),
+    [new THREE.MeshStandardMaterial({ color: 0xf0b429, roughness: .5 }), new THREE.MeshStandardMaterial({ map: tc, roughness: .8 }), new THREE.MeshStandardMaterial({ color: 0xf0b429 })]);
+  centre.position.y = .05; sc.add(centre);
+  // les 64 cases (0 = départ), courbes, collées les unes aux autres
+  const cote = new THREE.MeshStandardMaterial({ color: 0xf2f6fb, roughness: .7 });
+  for (let n = 0; n < NB; n++) {
+    const haut = new THREE.MeshStandardMaterial({ map: textureCase(n), roughness: .85, emissive: 0xffd36b, emissiveIntensity: 0 });
+    const m = new THREE.Mesh(bande(n * LONG + .03, (n + 1) * LONG - .03, LARG, .12, 8, true), [haut, cote]); sc.add(m); plateau.push(m);
+  }
+  // le dé : un vrai objet qui roule sur le plateau
+  scDe = new THREE.Scene(); camDe = new THREE.PerspectiveCamera(38, 1, .1, 50);
+  de = new THREE.Mesh(new THREE.BoxGeometry(TAILLE_DE, TAILLE_DE, TAILLE_DE), [3, 4, 1, 6, 2, 5].map((v) => new THREE.MeshStandardMaterial({ map: faceDe(v), roughness: .35 })));
+  de.visible = false; sc.add(de);
+  // la neige qui tombe
+  const N = 260, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - .5) * 18; pos[i * 3 + 1] = Math.random() * 12; pos[i * 3 + 2] = (Math.random() - .5) * 18; }
+  const gN = new THREE.BufferGeometry(); gN.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  neige = new THREE.Points(gN, new THREE.PointsMaterial({ color: 0xffffff, size: .09, transparent: true, opacity: .85 })); sc.add(neige);
+  // les pions : Hector (Aaron) et Marmotte, en vrai 3D
+  const ch = new GLTFLoader();
+  const [d, m] = await Promise.all([ch.loadAsync("modeles/dino.glb?v=1"), ch.loadAsync("marmotte3d.glb?v=3")]);
+  pions.a = poser(d.scene, .62); mixer = new THREE.AnimationMixer(d.scene);
+  for (const c of d.animations) clips[c.name] = mixer.clipAction(c);
+  anim("dog_idle1");
+  pions.m = poser(m.scene, .7);
+  const bonnet = new THREE.Group(), mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: .8 });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(.11, .26, 20), mat(0xd62828)); cone.position.y = .13; bonnet.add(cone);
+  const bord = new THREE.Mesh(new THREE.TorusGeometry(.11, .03, 8, 20), mat(0xffffff)); bord.rotation.x = Math.PI / 2; bonnet.add(bord);
+  const pp = new THREE.Mesh(new THREE.SphereGeometry(.04, 10, 8), mat(0xffffff)); pp.position.y = .27; bonnet.add(pp);
+  bonnet.position.y = .66; pions.m.add(bonnet);
+  sc.add(pions.a, pions.m);
+  window.addEventListener("resize", taille);
+}
+function bande(s0, s1, larg, h, div, avecUV) { // un morceau de chemin courbe : dessus (groupe 0) + bords (groupe 1)
+  const P = [], U = [], I = [], IB = [];
+  for (let i = 0; i <= div; i++) {
+    const { p, haut } = surChemin(s0 + (s1 - s0) * i / div);
+    const a = p.clone().addScaledVector(haut, -larg / 2), b = p.clone().addScaledVector(haut, larg / 2);
+    P.push(a.x, h, a.z, b.x, h, b.z, a.x, 0, a.z, b.x, 0, b.z); U.push(i / div, 0, i / div, 1, 0, 0, 0, 0);
+  }
+  for (let i = 0; i < div; i++) {
+    const k = i * 4, q = k + 4;
+    I.push(k, q, k + 1, k + 1, q, q + 1);                       // dessus
+    IB.push(k, k + 2, q, q, k + 2, q + 2, k + 1, q + 1, k + 3, k + 3, q + 1, q + 3); // bords
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
+  g.setIndex(I.concat(IB)); g.addGroup(0, I.length, 0); g.addGroup(I.length, IB.length, 1); g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) { // dessus tourné vers le haut
+    const J = []; for (let k = 0; k < I.length; k += 3) J.push(I[k], I[k + 2], I[k + 1]);
+    const JB = []; for (let k = 0; k < IB.length; k += 3) JB.push(IB[k], IB[k + 2], IB[k + 1]);
+    g.setIndex(J.concat(JB)); g.computeVertexNormals();
+  }
+  return g;
+}
+function poser(o, h) { // taille et pieds au sol
+  const b = new THREE.Box3().setFromObject(o), k = h / b.getSize(new THREE.Vector3()).y; o.scale.setScalar(k);
+  const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b2.min.y, -c.z);
+  o.traverse((x) => { if (x.isMesh) x.frustumCulled = false; });
+  const g = new THREE.Group(); g.add(o); return g;
+}
+function anim(nom) { for (const [n, a] of Object.entries(clips)) if (n === nom) a.reset().fadeIn(.2).play(); else if (a.isRunning()) a.fadeOut(.2); }
+const decal = (qui) => new THREE.Vector3(qui === "a" ? -.2 : .2, .11, qui === "a" ? .12 : -.12);
+const placeDe = (qui, n) => CASES[n].clone().add(decal(qui));
+function taille() {
+  if (!rd) return; const w = innerWidth, h = innerHeight;
+  rd.setSize(w, h, false); cam.aspect = camDe.aspect = w / h; cam.updateProjectionMatrix(); camDe.updateProjectionMatrix();
+}
+function vueGenerale() { // tout le plateau, un peu penché
+  const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * cam.aspect);
+  const d = (RAYON + .3) / Math.tan(hf / 2);
+  camCible = new THREE.Vector3(0, d * .88, d * .48); regardCible.set(0, 0, .6);
+}
+function vuePion(qui) { const p = pions[qui].position; camCible = p.clone().add(new THREE.Vector3(0, 6.2, 5.4)); regardCible.copy(p); }
+
+function boucle() {
+  if (!ouvert) return;
+  requestAnimationFrame(boucle);
+  const dt = Math.min(horloge.getDelta(), .05), k = 1 - Math.exp(-dt * 3.2);
+  if (camCible) { cam.position.lerp(camCible, k); regard.lerp(regardCible, k); cam.lookAt(regard); }
+  if (mixer) mixer.update(dt);
+  const p = neige.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * .7; if (y < 0) y = 12; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(y + i) * dt * .1); }
+  p.needsUpdate = true;
+  if (confettis) { confettis.t += dt; const q = confettis.o.geometry.attributes.position; for (let i = 0; i < q.count; i++) { confettis.v[i * 3 + 1] -= dt * 4; for (let a = 0; a < 3; a++) q.array[i * 3 + a] += confettis.v[i * 3 + a] * dt; } q.needsUpdate = true; if (confettis.t > 4) { sc.remove(confettis.o); confettis = null; } }
+  rd.autoClear = false; rd.clear(); rd.render(sc, cam);
+}
+
+// ---------- le dé qui roule sur la piste (chaque lancer est différent) ----------
+const NORMALE = { 3: [1, 0, 0], 4: [-1, 0, 0], 1: [0, 1, 0], 6: [0, -1, 0], 2: [0, 0, 1], 5: [0, 0, -1] };
+const alea = (a, b) => a + Math.random() * (b - a);
+async function lancer(qui) {
+  const v = desForces.length ? desForces.shift() : 1 + Math.floor(Math.random() * 6);
+  // où il s'arrête : près du pion, d'un côté différent à chaque fois, toujours sur le plateau
+  const centre = pions[qui] ? pions[qui].position : new THREE.Vector3();
+  let arrivee;
+  for (let k = 0; k < 20; k++) {
+    const a = alea(0, Math.PI * 2), d = alea(1.1, 2.1);
+    arrivee = new THREE.Vector3(centre.x + Math.cos(a) * d, 0, centre.z + Math.sin(a) * d);
+    if (arrivee.length() < RAYON - .7) break;
+  }
+  const sol = .11 + TAILLE_DE / 2; arrivee.y = sol;
+  const dir = new THREE.Vector3(alea(-1, 1), 0, alea(-1, 1)).normalize(), loin = alea(2.4, 3.8);
+  const depart = arrivee.clone().addScaledVector(dir, loin); depart.y = sol;
+  const H = alea(1.6, 3.2), rebonds = 2 + Math.floor(Math.random() * 2), D = alea(1500, 2200);
+  // il roule dans le sens où il avance, autour d'un axe couché, plus un petit pivot (jamais deux fois pareil)
+  const axe = new THREE.Vector3(0, 1, 0).cross(dir.clone().negate()).normalize();
+  const tours = (Math.floor(alea(4, 8)) * Math.PI) / 2 + Math.PI * 2, pivot = alea(-1.2, 1.2);
+  // l'arrêt : bien droit par rapport à l'écran, le résultat sur le dessus, à l'endroit
+  const fin = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...NORMALE[v]), new THREE.Vector3(0, 1, 0));
+  de.visible = true; de.scale.setScalar(1);
+  const t0 = performance.now();
+  await new Promise((ok) => { (function f() {
+    const u = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - u, 3);
+    de.position.lerpVectors(depart, arrivee, e);
+    de.position.y = sol + H * Math.pow(1 - u, 2.2) * Math.abs(Math.cos(u * Math.PI * (rebonds + .5)));
+    de.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axe, (1 - e) * tours))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (1 - e) * pivot)).multiply(fin);
+    camCible = de.position.clone().add(new THREE.Vector3(0, 4.6, 3.9)); regardCible.copy(de.position);
+    if (u < 1) requestAnimationFrame(f); else ok();
+  })(); });
+  // la caméra s'avance au-dessus du dé pour bien lire le résultat
+  camCible = arrivee.clone().add(new THREE.Vector3(0, 3.1, 1.3)); regardCible.copy(arrivee);
+  if (window.oieTest) oieTest.dernierDe = v;
+  await pause(1500);
+  return v;
+}
+function rangerDe() { de.visible = false; }
+
+// ---------- les déplacements ----------
+function trajet(o, de0, a, D, hauteur, tourne) {
+  return new Promise((ok) => { const t0 = performance.now(); (function f() {
+    const u = Math.min(1, (performance.now() - t0) / D);
+    o.position.lerpVectors(de0, a, u); o.position.y = de0.y + Math.sin(u * Math.PI) * hauteur;
+    if (tourne) o.rotation.y = tourne * u * Math.PI * 2;
+    if (u < 1) requestAnimationFrame(f); else { o.rotation.y = 0; ok(); }
+  })(); });
+}
+function regarder(qui, vers) { const o = pions[qui], d = vers.clone().sub(o.position); if (d.lengthSq() > 1e-4) o.rotation.y = Math.atan2(d.x, d.z); }
+async function avancer(qui, vers, pas = 1) { // case par case (pas = +1 ou -1)
+  if (qui === "a") anim("dog_run");
+  while (S.pos[qui] !== vers) {
+    const n = S.pos[qui] + pas, a = placeDe(qui, n);
+    regarder(qui, a); await trajet(pions[qui], pions[qui].position.clone(), a, 260, .32);
+    S.pos[qui] = n; briller(n);
+  }
+  if (qui === "a") anim("dog_idle1");
+  pions[qui].rotation.y = 0;
+}
+async function sauterA(qui, n, mode) { // oie (vol), pont (glisse), lutin (envolée en tournant)
+  const a = placeDe(qui, n), de0 = pions[qui].position.clone();
+  if (mode === "glisse") await trajet(pions[qui], de0, a, 1100, .05);
+  else if (mode === "lutin") await trajet(pions[qui], de0, a, 1700, 3.2, 3);
+  else await trajet(pions[qui], de0, a, 1200, 2.2);
+  S.pos[qui] = n; briller(n);
+}
+function briller(n) { const m = plateau[n].material[1]; m.emissiveIntensity = .55; setTimeout(() => { m.emissiveIntensity = 0; }, 450); }
+function feuArtifice() {
+  const N = 220, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), v = new Float32Array(N * 3), C = [[1, .3, .3], [1, .8, .2], [.3, .7, 1], [.4, .9, .4], [1, .5, .9]];
+  const c = CASES[FIN];
+  for (let i = 0; i < N; i++) { pos.set([c.x, .5, c.z], i * 3); col.set(C[i % 5], i * 3); v.set([(Math.random() - .5) * 5, 3 + Math.random() * 4, (Math.random() - .5) * 5], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const o = new THREE.Points(g, new THREE.PointsMaterial({ size: .14, vertexColors: true })); sc.add(o); confettis = { o, v, t: 0 };
+}
+
+// ---------- la voix ----------
+async function dit(t) { $o("oie-bulle").textContent = t; try { await jouer(null, t); } catch {} }
+const hasard = (l) => l[Math.floor(Math.random() * l.length)];
+const nom = (qui, tu, elle) => (qui === "a" ? tu : elle);
+const DEFIS_TXT = ["Fais trois bonds comme Hector !", "Dis un mot qui commence par M, comme Marmotte !", "Fais un gros câlin à ton doudou !", "Compte jusqu'à dix le plus vite possible !",
+  "Rugis comme un grand dinosaure !", "Fais le bruit du vent qui souffle dans la montagne !", "Dis le nom de trois animaux de la neige !", "Fais une grimace de lutin farceur !"];
+
+// ---------- une partie ----------
+function nouvelle() { S = { pos: { a: 0, m: 0 }, bloque: { a: 0, m: 0 }, tour: "a", fini: false }; }
+function sauver() { try { rpcAvec("oie_partie", { etat: S }).catch(() => {}); } catch {} }
+function info() {
+  $o("oie-info").textContent = `🦖 case ${S.pos.a}   ·   🐻 case ${S.pos.m}`;
+  const b = $o("oie-de"); b.disabled = occupe || S.fini || S.tour !== "a";
+  b.textContent = S.fini ? "Nouvelle partie" : S.tour === "a" ? "🎲 Lance le dé !" : "C'est à Marmotte…";
+  if (S.fini) b.disabled = occupe;
+}
+async function tour(qui) {
+  occupe = true; info();
+  if (S.bloque[qui] > 0) {
+    S.bloque[qui]--;
+    await dit(nom(qui, S.bloque.a > 0 ? "Hector est encore coincé… Patience, il pourra bientôt repartir !" : "Hector attend encore ce tour-ci… La prochaine fois, il repart !",
+      S.bloque.m > 0 ? "Je suis encore coincée ! Je passe mon tour." : "Je passe encore ce tour-ci, et après je repars !"));
+    return finTour(qui, false);
+  }
+  vuePion(qui);
+  const d = await lancer(qui);
+  await dit(nom(qui, hasard([`${d} ! Allez Hector, avance !`, `Tu as fait ${d} ! Vas-y Hector !`]), hasard([`J'ai fait ${d} !`, `${d} pour moi !`])));
+  rangerDe(); vuePion(qui);
+  await deplacer(qui, d);
+  let rejoue = await effets(qui, d);
+  if (S.fini) return;
+  return finTour(qui, rejoue);
+}
+async function deplacer(qui, d) {
+  let cible = S.pos[qui] + d;
+  if (cible > FIN) { // il faut tomber pile : on recule du surplus
+    await avancer(qui, FIN, 1); cible = FIN - (cible - FIN);
+    await dit(nom(qui, "Oups, trop loin ! Il faut tomber pile sur le grand coffre. Hector recule !", "Oh non, trop loin ! Je recule !"));
+    await avancer(qui, cible, -1);
+  } else await avancer(qui, cible, 1);
+  vuePion(qui);
+}
+async function effets(qui, d) {
+  for (let garde = 0; garde < 6; garde++) {
+    const n = S.pos[qui];
+    if (n === FIN) { await gagner(qui); return false; }
+    if (OIES.includes(n)) {
+      await dit(nom(qui, `Une oie des neiges ! Elle emporte Hector encore ${d} cases plus loin !`, `Une oie des neiges m'emporte encore ${d} cases !`));
+      let c = n + d; if (c > FIN) c = FIN - (c - FIN);
+      await sauterA(qui, c, "vol"); vuePion(qui); continue;
+    }
+    if (n === PONT) { await dit(nom(qui, "Le pont de glace ! Hector glisse jusqu'à la case 12 !", "Le pont de glace ! Je glisse jusqu'à la case 12, wiii !")); await sauterA(qui, 12, "glisse"); vuePion(qui); continue; }
+    if (n === FORET) { await dit(nom(qui, "Oh oh… Hector s'est perdu dans la forêt de sapins ! Il retourne à la case 30.", "Je me suis perdue dans la forêt de sapins ! Je retourne à la case 30.")); await avancer(qui, 30, -1); vuePion(qui); continue; }
+    if (n === LUTIN) {
+      await dit(nom(qui, "Hihihi ! Le lutin farceur ! Il renvoie Hector au départ… Ce coquin !", "Hihihi ! Le lutin farceur me renvoie au départ ! Oh le coquin !"));
+      await sauterA(qui, 0, "lutin"); vuePion(qui); return false;
+    }
+    if (n === CHALET) { S.bloque[qui] = 1; await dit(nom(qui, "Le chalet de Marmotte ! Hector boit un chocolat chaud au coin du feu… Il passe un tour.", "Mon chalet ! Je bois un chocolat chaud, je passe un tour.")); return false; }
+    if (n === TROU) { S.bloque[qui] = 2; await dit(nom(qui, "Plouf ! Hector est tombé dans le trou de la glace ! Il reste coincé deux tours.", "Plouf ! Je suis tombée dans le trou de la glace ! Je reste coincée deux tours.")); return false; }
+    if (n === GROTTE) { S.bloque[qui] = 2; await dit(nom(qui, "La grotte du lutin farceur ! Hector y reste deux tours…", "La grotte du lutin ! J'y reste deux tours…")); return false; }
+    if (DEFIS.includes(n)) return defi(qui);
+    if (CADEAUX.includes(n)) { await cadeau(qui); return false; }
+    if (qui === "a" && Math.random() < .3 && window.hectorDit) window.hectorDit(["content", "hop", "rugit", "bravo"]);
+    return false;
+  }
+  return false;
+}
+async function defi(qui) {
+  if (qui === "m") { await dit("Une baguette magique ! Mon défi : faire trois bonds ! Hop, hop, hop !"); for (let i = 0; i < 3; i++) await trajet(pions.m, pions.m.position.clone(), pions.m.position.clone(), 330, .45); await dit("Défi réussi ! Je rejoue !"); return true; }
+  const t = hasard(DEFIS_TXT); await dit("La baguette magique ! Voici ton défi : " + t);
+  const boite = $o("oie-defi"); boite.querySelector("p").textContent = "✨ " + t; boite.hidden = false;
+  await new Promise((ok) => { boite.querySelector("button").onclick = () => { boite.hidden = true; ok(); }; });
+  await dit("Bravo, défi réussi ! Tu rejoues !"); return true;
+}
+async function cadeau(qui) {
+  if (qui === "m") { await dit("Une case cadeau ! Ce cadeau, je te l'offre, Aaron !"); return; }
+  let r = null; try { r = await rpcAvec("oie_cadeau", {}); } catch {}
+  if (r && r.etoile) { await dit("Une case cadeau ! Dedans, il y a… une étoile pour toi !"); if (r.etoiles != null) try { afficherEtoiles(r.etoiles); } catch {} }
+  else await dit("Une case cadeau ! Dedans, il y a… un gros câlin magique de Marmotte !");
+}
+async function finTour(qui, rejoue) {
+  if (!rejoue) S.tour = qui === "a" ? "m" : "a";
+  sauver(); occupe = false; vueGenerale(); info();
+  if (S.tour === "m" && ouvert && !S.fini) { await pause(900); if (ouvert) tour("m"); }
+  else if (ouvert && !S.fini) $o("oie-bulle").textContent = rejoue ? "Tu rejoues ! Lance le dé !" : "À toi Aaron ! Lance le dé !";
+}
+async function gagner(qui) {
+  S.fini = true; sauver(); feuArtifice(); vuePion(qui);
+  if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {}
+  if (qui === "m") { await dit("J'ai ouvert le grand coffre ! J'ai gagné… Mais tu as super bien joué ! On fait une revanche ?"); try { await rpcAvec("jeux_fin", { jeu: "oie", gagne: false }); } catch {} }
+  else {
+    let t = "Hector a ouvert le grand coffre ! Tu as gagné, bravo Aaron !";
+    try {
+      const r = await rpcAvec("jeux_fin", { jeu: "oie", gagne: true });
+      if (r && r.etoile) { t += r.du_jour >= (r.max || 3) ? " Voilà une étoile pour toi ! C'était ta dernière étoile des jeux pour aujourd'hui." : " Voilà une étoile pour toi !"; if (r.etoiles != null) afficherEtoiles(r.etoiles); }
+      else if (r) t += " Tu as déjà gagné tes 3 étoiles des jeux aujourd'hui, mais bravo quand même !";
+    } catch {}
+    await dit(t);
+  }
+  occupe = false; info();
+}
+
+// ---------- ouvrir / fermer ----------
+async function ouvrir() {
+  if (ouvert) return;
+  damesEnCours = true; derniereActivite = Date.now(); ouvert = true; occupe = true;
+  $o("oie-jeu").hidden = false; $o("oie-bulle").textContent = "Le jeu de l'oie magique se prépare…";
+  if (!rd) { await construire(); horloge = new THREE.Clock(); }
+  taille(); regard.set(0, 0, .9);
+  let r = null; try { r = await rpcAvec("oie_partie", {}); } catch {}
+  if (r && r.pos && !r.fini) S = r; else nouvelle();
+  for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, S.pos[q]));
+  vueGenerale(); cam.position.copy(camCible).add(new THREE.Vector3(0, 6, 4)); boucle();
+  occupe = false; info();
+  let regles = false; try { regles = (await rpcAvec("annonce_a_faire", { nom: "oie_regles" })) === true; } catch {}
+  if (regles) {
+    occupe = true; info(); rpcAvec("annonce_faite", { nom: "oie_regles" }).catch(() => {});
+    await dit("Le jeu de l'oie magique ! Tu lances le dé et Hector avance. Les oies des neiges l'emportent plus loin, le pont de glace le fait glisser, au chalet il se repose. Attention au trou de glace, à la grotte et au lutin farceur ! Le premier qui arrive pile au grand coffre, case 63, a gagné !");
+    occupe = false;
+  }
+  if (S.tour === "m") tour("m");
+  else { $o("oie-bulle").textContent = r && r.pos && !r.fini ? "On reprend notre partie ! À toi, lance le dé !" : "À toi Aaron ! Lance le dé !"; info(); }
+}
+function fermer() {
+  ouvert = false; $o("oie-jeu").hidden = true; damesEnCours = false; derniereActivite = Date.now();
+  try { speechSynthesis.cancel(); } catch {} sauver();
+  try { if (!verifierDodo()) setEtat("repos"); } catch {}
+}
+$o("oie").addEventListener("click", ouvrir);
+$o("oie-fermer").addEventListener("click", fermer);
+$o("oie-de").addEventListener("click", () => {
+  if (occupe) return;
+  if (S.fini) { nouvelle(); for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, 0)); sauver(); info(); $o("oie-bulle").textContent = "Nouvelle partie ! À toi, lance le dé !"; return; }
+  if (S.tour === "a") tour("a");
+});
+window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, S.pos[q])); info(); }, cases: CASES, occupe: () => occupe };
+</script>
 </body>
 </html>

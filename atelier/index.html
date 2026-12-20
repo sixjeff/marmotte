@@ -1677,7 +1677,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-oie-v39"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-20-oie-v42"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3025,15 +3025,28 @@ function imageCase(n) {
 }
 const speciale = (n) => n === 0 || n === FIN || OIES.includes(n) || [PONT, CHALET, TROU, FORET, GROTTE, LUTIN].includes(n) || DEFIS.includes(n) || CADEAUX.includes(n);
 
-// ---------- les cases en serpent : 8 rangées de 8, aller-retour, du départ (en bas) au grand coffre (en haut) ----------
-const COL = 8, RANG = 8, PAS = 1.02, ECART = 1.42; // ECART : distance entre deux rangées (il reste de la neige entre elles)
-const CASES = [];
-for (let n = 0; n < 64; n++) {
-  const r = Math.floor(n / COL), k = n % COL, c = r % 2 === 0 ? k : COL - 1 - k;
-  CASES.push(new THREE.Vector3((c - (COL - 1) / 2) * PAS, 0, ((RANG - 1) / 2 - r) * ECART));
+// ---------- le vrai plateau du jeu de l'oie : un chemin qui s'enroule en colimaçon, du bord (départ) jusqu'au centre (grand coffre) ----------
+const LARG = .98, TOUR = 1.06, CS = TOUR / (2 * Math.PI), LONG = 1.0, R_IN = 1.3, NB = 64;
+const SPI = []; // points fins de la spirale, de l'intérieur vers l'extérieur
+(() => {
+  let th = R_IN / CS, acc = 0, prec = null;
+  while (true) {
+    const p = new THREE.Vector3(CS * th * Math.cos(th), 0, CS * th * Math.sin(th));
+    if (prec) acc += p.distanceTo(prec); SPI.push({ p, acc }); prec = p;
+    if (acc >= NB * LONG + .2) break; th += .002;
+  }
+})();
+const LTOT = SPI[SPI.length - 1].acc;
+function surChemin(s) { // s : distance depuis le départ (au bord) -> point, sens de la marche, côté « haut » de l'image
+  const cible = LTOT - s; let a = 0, b = SPI.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (SPI[m].acc < cible) a = m; else b = m; }
+  const p = SPI[a].p.clone().lerp(SPI[b].p, (cible - SPI[a].acc) / Math.max(1e-6, SPI[b].acc - SPI[a].acc));
+  const t = SPI[a].p.clone().sub(SPI[b].p).normalize(); // on marche vers le centre
+  return { p, t, haut: new THREE.Vector3(t.z, 0, -t.x) };
 }
-const DEMI_L = COL * PAS / 2 + .3, DEMI_P = (RANG - 1) * ECART / 2 + .8;
-const RAYON = Math.hypot(DEMI_L, DEMI_P), TAILLE_DE = .62;
+const CASES = [];
+for (let n = 0; n < NB; n++) CASES.push(surChemin((n + .5) * LONG).p);
+const RAYON = surChemin(0).p.length() + LARG / 2 + .25, TAILLE_DE = .62;
 
 const $o = (id) => document.getElementById(id);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -3046,15 +3059,19 @@ let desForces = [];
 const chargeurTex = new THREE.TextureLoader();
 function textureCase(n) {
   const cv = document.createElement("canvas"); cv.width = cv.height = 256; const x = cv.getContext("2d");
+  const { t } = surChemin((n + .5) * LONG), beta = Math.atan2(t.z, t.x); // pour que l'image reste à l'endroit sur l'écran
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const img = new Image(); img.onload = () => {
-    x.drawImage(img, 0, 0, 256, 256);
-    x.lineWidth = 14; x.strokeStyle = speciale(n) ? "#f0b429" : "#ffffff"; x.strokeRect(7, 7, 242, 242);
+    x.fillStyle = speciale(n) ? "#fff3d6" : "#f4f8fc"; x.fillRect(0, 0, 256, 256);
+    x.save(); x.translate(128, 128); x.rotate(-beta); x.translate(-128, -128);
+    x.save(); x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.clip(); x.drawImage(img, 0, 0, 256, 256); x.restore();
+    x.lineWidth = 8; x.strokeStyle = speciale(n) ? "#f0b429" : "#ffffff"; x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.stroke();
     if (n > 0) { // le numéro, bien lisible, dans le coin
       x.fillStyle = speciale(n) ? "#c4561a" : "#2b5d9c"; x.beginPath(); x.arc(212, 212, 34, 0, Math.PI * 2); x.fill();
       x.lineWidth = 5; x.strokeStyle = "#fff"; x.stroke();
       x.fillStyle = "#fff"; x.font = "bold 40px system-ui, -apple-system, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(String(n), 212, 214);
     }
+    x.restore();
     tex.needsUpdate = true;
   };
   img.src = "oie/" + imageCase(n) + ".jpg?v=1";
@@ -3085,26 +3102,22 @@ async function construire() {
   const sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(4, 10, 6); sc.add(sol);
   // le plateau de neige
   const ft = chargeurTex.load("oie/12.jpg?v=1"); ft.colorSpace = THREE.SRGBColorSpace;
-  const fond = new THREE.Mesh(new THREE.CircleGeometry(RAYON * 1.12, 64), new THREE.MeshStandardMaterial({ map: ft, roughness: 1 }));
+  const fond = new THREE.Mesh(new THREE.CircleGeometry(RAYON * 1.2, 64), new THREE.MeshStandardMaterial({ map: ft, roughness: 1 }));
   fond.rotation.x = -Math.PI / 2; fond.position.y = -.07; sc.add(fond);
-  // le chemin en serpent : une bande de glace sous chaque rangée, reliée par les virages
+  // le chemin de glace (les traits entre les cases)
   const glace = new THREE.MeshStandardMaterial({ color: 0x8fb3dc, roughness: .5 });
-  for (let r = 0; r < RANG; r++) {
-    const z = CASES[r * COL].z, bande = new THREE.Mesh(new THREE.BoxGeometry(COL * PAS + .14, .1, PAS + .14), glace);
-    bande.position.set(0, -.01, z); sc.add(bande);
-    if (r < RANG - 1) { // le virage vers la rangée suivante
-      const c = CASES[r * COL + COL - 1], v = new THREE.Mesh(new THREE.BoxGeometry(PAS + .14, .1, ECART), glace);
-      v.position.set(c.x, -.01, c.z - ECART / 2); sc.add(v);
-    }
-  }
-  // les 64 cases carrées (0 = départ), séparées par un fin trait de glace
-  const geo = new THREE.BoxGeometry(PAS - .06, .12, PAS - .06), cote = new THREE.MeshStandardMaterial({ color: 0xf2f6fb, roughness: .7 });
-  for (let n = 0; n < 64; n++) {
+  sc.add(new THREE.Mesh(bande(0, NB * LONG, LARG + .1, .07, NB * 6, false), glace));
+  // au centre : la grande image du grand coffre (comme sur les vrais plateaux)
+  const tc = chargeurTex.load("oie/09.jpg?v=1"); tc.colorSpace = THREE.SRGBColorSpace;
+  const centre = new THREE.Mesh(new THREE.CylinderGeometry(R_IN - LARG / 2 - .06, R_IN - LARG / 2 - .06, .1, 48),
+    [new THREE.MeshStandardMaterial({ color: 0xf0b429, roughness: .5 }), new THREE.MeshStandardMaterial({ map: tc, roughness: .8 }), new THREE.MeshStandardMaterial({ color: 0xf0b429 })]);
+  centre.position.y = .05; sc.add(centre);
+  // les 64 cases (0 = départ), courbes, collées les unes aux autres
+  const cote = new THREE.MeshStandardMaterial({ color: 0xf2f6fb, roughness: .7 });
+  for (let n = 0; n < NB; n++) {
     const haut = new THREE.MeshStandardMaterial({ map: textureCase(n), roughness: .85, emissive: 0xffd36b, emissiveIntensity: 0 });
-    const m = new THREE.Mesh(geo, [cote, cote, haut, cote, cote, cote]); m.position.copy(CASES[n]); m.position.y = .05; sc.add(m); plateau.push(m);
+    const m = new THREE.Mesh(bande(n * LONG + .03, (n + 1) * LONG - .03, LARG, .12, 8, true), [haut, cote]); sc.add(m); plateau.push(m);
   }
-  // le dé (attaché à la caméra : toujours bien visible)
-  // le dé : dans sa propre petite scène, dessinée par-dessus le plateau (toujours bien visible)
   // le dé : un vrai objet qui roule sur le plateau
   scDe = new THREE.Scene(); camDe = new THREE.PerspectiveCamera(38, 1, .1, 50);
   de = new THREE.Mesh(new THREE.BoxGeometry(TAILLE_DE, TAILLE_DE, TAILLE_DE), [3, 4, 1, 6, 2, 5].map((v) => new THREE.MeshStandardMaterial({ map: faceDe(v), roughness: .35 })));
@@ -3129,6 +3142,28 @@ async function construire() {
   sc.add(pions.a, pions.m);
   window.addEventListener("resize", taille);
 }
+function bande(s0, s1, larg, h, div, avecUV) { // un morceau de chemin courbe : dessus (groupe 0) + bords (groupe 1)
+  const P = [], U = [], I = [], IB = [];
+  for (let i = 0; i <= div; i++) {
+    const { p, haut } = surChemin(s0 + (s1 - s0) * i / div);
+    const a = p.clone().addScaledVector(haut, -larg / 2), b = p.clone().addScaledVector(haut, larg / 2);
+    P.push(a.x, h, a.z, b.x, h, b.z, a.x, 0, a.z, b.x, 0, b.z); U.push(i / div, 0, i / div, 1, 0, 0, 0, 0);
+  }
+  for (let i = 0; i < div; i++) {
+    const k = i * 4, q = k + 4;
+    I.push(k, q, k + 1, k + 1, q, q + 1);                       // dessus
+    IB.push(k, k + 2, q, q, k + 2, q + 2, k + 1, q + 1, k + 3, k + 3, q + 1, q + 3); // bords
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
+  g.setIndex(I.concat(IB)); g.addGroup(0, I.length, 0); g.addGroup(I.length, IB.length, 1); g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) { // dessus tourné vers le haut
+    const J = []; for (let k = 0; k < I.length; k += 3) J.push(I[k], I[k + 2], I[k + 1]);
+    const JB = []; for (let k = 0; k < IB.length; k += 3) JB.push(IB[k], IB[k + 2], IB[k + 1]);
+    g.setIndex(J.concat(JB)); g.computeVertexNormals();
+  }
+  return g;
+}
 function poser(o, h) { // taille et pieds au sol
   const b = new THREE.Box3().setFromObject(o), k = h / b.getSize(new THREE.Vector3()).y; o.scale.setScalar(k);
   const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b2.min.y, -c.z);
@@ -3144,7 +3179,7 @@ function taille() {
 }
 function vueGenerale() { // tout le plateau, un peu penché
   const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * cam.aspect);
-  const d = (DEMI_L + .5) / Math.tan(hf / 2);
+  const d = (RAYON + .3) / Math.tan(hf / 2);
   camCible = new THREE.Vector3(0, d * .88, d * .48); regardCible.set(0, 0, .6);
 }
 function vuePion(qui) { const p = pions[qui].position; camCible = p.clone().add(new THREE.Vector3(0, 6.2, 5.4)); regardCible.copy(p); }
@@ -3173,7 +3208,7 @@ async function lancer(qui) {
   for (let k = 0; k < 20; k++) {
     const a = alea(0, Math.PI * 2), d = alea(1.1, 2.1);
     arrivee = new THREE.Vector3(centre.x + Math.cos(a) * d, 0, centre.z + Math.sin(a) * d);
-    if (Math.abs(arrivee.x) < DEMI_L - .6 && Math.abs(arrivee.z) < DEMI_P - .6) break;
+    if (arrivee.length() < RAYON - .7) break;
   }
   const sol = .11 + TAILLE_DE / 2; arrivee.y = sol;
   const dir = new THREE.Vector3(alea(-1, 1), 0, alea(-1, 1)).normalize(), loin = alea(2.4, 3.8);
