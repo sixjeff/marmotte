@@ -1677,7 +1677,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-oie-v37"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-20-oie-v38"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3036,7 +3036,7 @@ const CASES = [];
     if (acc >= pas) { CASES.push(p); acc = 0; }
   }
 })();
-const RAYON = CASES[0].length() + .9;
+const RAYON = CASES[0].length() + .9, TAILLE_DE = .62;
 
 const $o = (id) => document.getElementById(id);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -3098,10 +3098,10 @@ async function construire() {
   }
   // le dé (attaché à la caméra : toujours bien visible)
   // le dé : dans sa propre petite scène, dessinée par-dessus le plateau (toujours bien visible)
+  // le dé : un vrai objet qui roule sur le plateau
   scDe = new THREE.Scene(); camDe = new THREE.PerspectiveCamera(38, 1, .1, 50);
-  scDe.add(new THREE.HemisphereLight(0xffffff, 0xc8d6ea, 2.2)); const ld = new THREE.DirectionalLight(0xffffff, 1.8); ld.position.set(2, 3, 4); scDe.add(ld);
-  de = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [3, 4, 1, 6, 2, 5].map((v) => new THREE.MeshStandardMaterial({ map: faceDe(v), roughness: .35 })));
-  de.visible = false; scDe.add(de);
+  de = new THREE.Mesh(new THREE.BoxGeometry(TAILLE_DE, TAILLE_DE, TAILLE_DE), [3, 4, 1, 6, 2, 5].map((v) => new THREE.MeshStandardMaterial({ map: faceDe(v), roughness: .35 })));
+  de.visible = false; sc.add(de);
   // la neige qui tombe
   const N = 260, pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - .5) * 18; pos[i * 3 + 1] = Math.random() * 12; pos[i * 3 + 2] = (Math.random() - .5) * 18; }
@@ -3153,30 +3153,48 @@ function boucle() {
   p.needsUpdate = true;
   if (confettis) { confettis.t += dt; const q = confettis.o.geometry.attributes.position; for (let i = 0; i < q.count; i++) { confettis.v[i * 3 + 1] -= dt * 4; for (let a = 0; a < 3; a++) q.array[i * 3 + a] += confettis.v[i * 3 + a] * dt; } q.needsUpdate = true; if (confettis.t > 4) { sc.remove(confettis.o); confettis = null; } }
   rd.autoClear = false; rd.clear(); rd.render(sc, cam);
-  if (de.visible) { rd.clearDepth(); rd.render(scDe, camDe); }
 }
 
-// ---------- le dé qui roule ----------
+// ---------- le dé qui roule sur la piste (chaque lancer est différent) ----------
 const NORMALE = { 3: [1, 0, 0], 4: [-1, 0, 0], 1: [0, 1, 0], 6: [0, -1, 0], 2: [0, 0, 1], 5: [0, 0, -1] };
-async function lancer() {
+const alea = (a, b) => a + Math.random() * (b - a);
+async function lancer(qui) {
   const v = desForces.length ? desForces.shift() : 1 + Math.floor(Math.random() * 6);
-  const hV = 2 * Math.tan(THREE.MathUtils.degToRad(camDe.fov) / 2) * 6;
-  const fin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .42)
-    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (Math.random() - .5) * .5))
-    .multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...NORMALE[v]), new THREE.Vector3(0, 0, 1)));
-  const axe = new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize();
-  de.visible = true; const t0 = performance.now(), D = 1300;
+  // où il s'arrête : près du pion, d'un côté différent à chaque fois, toujours sur le plateau
+  const centre = pions[qui] ? pions[qui].position : new THREE.Vector3();
+  let arrivee;
+  for (let k = 0; k < 20; k++) {
+    const a = alea(0, Math.PI * 2), d = alea(1.1, 2.1);
+    arrivee = new THREE.Vector3(centre.x + Math.cos(a) * d, 0, centre.z + Math.sin(a) * d);
+    if (arrivee.length() < RAYON - .8) break;
+  }
+  const sol = .06 + TAILLE_DE / 2; arrivee.y = sol;
+  const dir = new THREE.Vector3(alea(-1, 1), 0, alea(-1, 1)).normalize(), loin = alea(2.4, 3.8);
+  const depart = arrivee.clone().addScaledVector(dir, loin); depart.y = sol;
+  const H = alea(1.6, 3.2), rebonds = 2 + Math.floor(Math.random() * 2), D = alea(1500, 2200);
+  // il roule dans le sens où il avance, autour d'un axe couché, plus un petit pivot (jamais deux fois pareil)
+  const axe = new THREE.Vector3(0, 1, 0).cross(dir.clone().negate()).normalize();
+  const tours = (Math.floor(alea(4, 8)) * Math.PI) / 2 + Math.PI * 2, pivot = alea(-1.2, 1.2);
+  // l'arrêt : bien droit par rapport à l'écran, le résultat sur le dessus, à l'endroit
+  const fin = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...NORMALE[v]), new THREE.Vector3(0, 1, 0));
+  de.visible = true; de.scale.setScalar(1);
+  const t0 = performance.now();
   await new Promise((ok) => { (function f() {
     const u = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - u, 3);
-    de.quaternion.copy(fin).multiply(new THREE.Quaternion().setFromAxisAngle(axe, (1 - e) * 14));
-    de.position.set((1 - e) * 2.2, -hV * .22 + Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u) * 1.1, -6);
-    de.scale.setScalar((.45 + .3 * Math.min(1, u * 3)));
+    de.position.lerpVectors(depart, arrivee, e);
+    de.position.y = sol + H * Math.pow(1 - u, 2.2) * Math.abs(Math.cos(u * Math.PI * (rebonds + .5)));
+    de.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axe, (1 - e) * tours))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (1 - e) * pivot)).multiply(fin);
+    camCible = de.position.clone().add(new THREE.Vector3(0, 4.6, 3.9)); regardCible.copy(de.position);
     if (u < 1) requestAnimationFrame(f); else ok();
   })(); });
+  // la caméra s'avance au-dessus du dé pour bien lire le résultat
+  camCible = arrivee.clone().add(new THREE.Vector3(0, 3.1, 1.3)); regardCible.copy(arrivee);
   if (window.oieTest) oieTest.dernierDe = v;
-  await pause(650);
+  await pause(1500);
   return v;
 }
+function rangerDe() { de.visible = false; }
 
 // ---------- les déplacements ----------
 function trajet(o, de0, a, D, hauteur, tourne) {
@@ -3239,9 +3257,9 @@ async function tour(qui) {
     return finTour(qui, false);
   }
   vuePion(qui);
-  const d = await lancer();
+  const d = await lancer(qui);
   await dit(nom(qui, hasard([`${d} ! Allez Hector, avance !`, `Tu as fait ${d} ! Vas-y Hector !`]), hasard([`J'ai fait ${d} !`, `${d} pour moi !`])));
-  de.visible = false;
+  rangerDe(); vuePion(qui);
   await deplacer(qui, d);
   let rejoue = await effets(qui, d);
   if (S.fini) return;
@@ -3349,7 +3367,7 @@ $o("oie-de").addEventListener("click", () => {
   if (S.fini) { nouvelle(); for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, 0)); sauver(); info(); $o("oie-bulle").textContent = "Nouvelle partie ! À toi, lance le dé !"; return; }
   if (S.tour === "a") tour("a");
 });
-window.oieTest = { ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, S.pos[q])); info(); }, cases: CASES, occupe: () => occupe };
+window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, S.pos[q])); info(); }, cases: CASES, occupe: () => occupe };
 </script>
 </body>
 </html>
