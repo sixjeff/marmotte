@@ -81,6 +81,8 @@ window.MODE_ATELIER = true;
       try { setEtat("repos"); } catch {}
       return true;
     };
+    // après un essai, Marmotte redevient disponible (sinon le bouton reste bloqué sur « … »)
+    const fin = () => { try { if (!verifierDodo()) setEtat("repos"); } catch { try { setEtat("repos"); } catch {} } };
     const ordre = () => (window.hectorTest ? Object.keys(hectorTest.TEXTES) : []);
     const actions = [
       ["🦖 Écouter la prochaine leçon d'Hector", async () => {
@@ -90,12 +92,14 @@ window.MODE_ATELIER = true;
         const n = ordre().find((k) => !hectorBase.includes(k)); if (!n) { dire("(Atelier : Hector connaît déjà ses 20 phrases.)"); return; }
         hectorTest.poser(hectorBase); force.hector = n; hectorTest.reset(); await hectorLecon();
         hectorTest.poser(hectorBase); // rien n'est gardé : on peut la réécouter autant qu'on veut
+        fin();
       }],
       ["🐴 Annonce des petits chevaux", async () => {
         if (!pret()) return;
         await new Promise((r) => setTimeout(r, 400));
         const l = document.querySelector('#jeux-menu [data-jeu=chevaux]'); if (l) l.hidden = true;
         force.nouveauJeu = "chevaux"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
+        fin();
       }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
       ["🔊 Écouter les phrases d'Hector", () => {
