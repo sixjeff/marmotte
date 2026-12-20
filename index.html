@@ -1508,7 +1508,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-hector-v24";
+const VERSION = "2026-12-20-hector-v25";
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2668,7 +2668,7 @@ try {
     const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort) return;
     const tour = [new THREE.Vector3(1.15, MAISON.y, .75), new THREE.Vector3(.45, MAISON.y, 1.0), new THREE.Vector3(1.0, MAISON.y, .35), MAISON.clone()]; // toujours devant Marmotte
     d.tapes = (d.tapes || 0) + 1;
-    if (d.tapes % 2 === 1) { dinoFait("court", 1900, { saut: performance.now() }); if (window.hectorTouche) hectorTouche(true); return; } // un coup sur deux : il saute de joie
+    if (d.tapes % 2 === 1) { dinoFait("repos", 1900, { saut: performance.now() }); if (window.hectorTouche) hectorTouche(true); return; } // un coup sur deux : il saute de joie
     if (window.hectorTouche) hectorTouche(false);
     const vite = Math.random() < .5; dinoFait(vite ? "sprint" : "court", 1e9, { cible: tour.shift(), suite: tour, vitesse: vite ? 1.6 : 1.1 });
   }
@@ -2689,7 +2689,7 @@ try {
     },
     dodo: (oui) => { dinoDort = oui; if (!oui && dinoObj && dinoObj.plan === "couche") dinoObj.fin = 0; },
     dort: () => dinoDort,
-    saute: () => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoObj.suite = null; dinoFait("court", 1900, { saut: performance.now() }); return true; },
+    saute: () => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoObj.suite = null; dinoFait("repos", 1900, { saut: performance.now() }); return true; }, // il saute sur place, sans courir
   };
 
   function photo(cx = 0, cy = .32, taille = .8) { // portrait de Marmotte telle qu'elle est maintenant (bonnet, accessoires…), pour le jeu de dames
