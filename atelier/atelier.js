@@ -70,11 +70,22 @@ window.MODE_ATELIER = true;
     const band = document.createElement("div"); band.id = "atl-band"; band.textContent = "ATELIER · banc de test : rien n'est enregistré"; document.body.appendChild(band);
     const btn = document.createElement("button"); btn.id = "atl-btn"; btn.textContent = "⚙️"; document.body.appendChild(btn);
     const menu = document.createElement("div"); menu.id = "atl-menu"; menu.hidden = true; document.body.appendChild(menu);
-    const pret = () => { try { debloquerVoix(); } catch {} menu.hidden = true; if (typeof etat !== "undefined" && etat !== "repos") { try { dire("(Atelier : attends que Marmotte ait fini.)"); } catch {} return false; } return true; };
+    // banc de test : l'essai passe devant tout (on coupe la voix, l'écoute, et on remet Marmotte au calme)
+    const pret = () => {
+      try { debloquerVoix(); } catch {} menu.hidden = true;
+      try { arretDemande = true; if (typeof enregistrement !== "undefined" && enregistrement) enregistrement.arreter("atelier"); } catch {}
+      try { if (reco) reco.abort(); } catch {}
+      try { speechSynthesis.cancel(); } catch {} try { lecteur.pause(); } catch {}
+      try { histoireEnCours = false; ecouteAuto = false; } catch {}
+      try { if (window.hectorTest) hectorTest.reset(); } catch {}
+      try { setEtat("repos"); } catch {}
+      return true;
+    };
     const ordre = () => (window.hectorTest ? Object.keys(hectorTest.TEXTES) : []);
     const actions = [
       ["🦖 Écouter la prochaine leçon d'Hector", async () => {
         if (!pret() || !window.hectorTest) return;
+        await new Promise((r) => setTimeout(r, 400));
         try { await rpcAvec("hector_lecon", {}); } catch {} // ce qu'Hector sait vraiment (chez Aaron)
         const n = ordre().find((k) => !hectorBase.includes(k)); if (!n) { dire("(Atelier : Hector connaît déjà ses 20 phrases.)"); return; }
         hectorTest.poser(hectorBase); force.hector = n; hectorTest.reset(); await hectorLecon();
@@ -82,6 +93,7 @@ window.MODE_ATELIER = true;
       }],
       ["🐴 Annonce des petits chevaux", async () => {
         if (!pret()) return;
+        await new Promise((r) => setTimeout(r, 400));
         const l = document.querySelector('#jeux-menu [data-jeu=chevaux]'); if (l) l.hidden = true;
         force.nouveauJeu = "chevaux"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
       }],
