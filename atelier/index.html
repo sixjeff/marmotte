@@ -317,7 +317,8 @@ window.MODE_ATELIER = true;
   const rep = (d) => Promise.resolve(new Response(JSON.stringify(d), { status: 200, headers: { "content-type": "application/json" } }));
   const refus = () => Promise.reject(new TypeError("atelier : pas d'écriture dans la vraie base"));
   const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
-  const force = {}; let hectorBase = [];
+  const force = {}; let hectorBase = []; const appriseIci = []; // leçons faites dans l'Atelier : retenues jusqu'à la fermeture
+  const connues = () => hectorBase.concat(appriseIci.filter((x) => !hectorBase.includes(x)));
   window.atelier = { L, force };
 
   window.fetch = async (url, opt = {}) => {
@@ -337,8 +338,8 @@ window.MODE_ATELIER = true;
     const nom = m[1], json = async () => { try { return await (await vrai(url, opt)).json(); } catch { return null; } };
     switch (nom) {
       case "dino_etat": case "jeux_visibles": return vrai(url, opt);
-      case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: hectorBase, nouvelle: force.hector || null }); }
-      case "hector_lecon_faite": force.hector = null; return rep(hectorBase.filter((x) => x !== a.nom).concat(a.nom)); // rien n'est gardé : la leçon peut se réécouter
+      case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: connues(), nouvelle: force.hector || null }); }
+      case "hector_lecon_faite": force.hector = null; if (!appriseIci.includes(a.nom)) appriseIci.push(a.nom); return rep(connues()); // retenue jusqu'à la fermeture, jamais dans la vraie base
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
       case "nouveau_jeu_fait": force.nouveauJeu = null; return rep(true);
       case "annonce_a_faire": { const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
@@ -398,8 +399,7 @@ window.MODE_ATELIER = true;
         await new Promise((r) => setTimeout(r, 400));
         try { await rpcAvec("hector_lecon", {}); } catch {} // ce qu'Hector sait vraiment (chez Aaron)
         const n = ordre().find((k) => !hectorBase.includes(k)); if (!n) { dire("(Atelier : Hector connaît déjà ses 20 phrases.)"); return; }
-        hectorTest.poser(hectorBase); force.hector = n; hectorTest.reset(); await hectorLecon();
-        hectorTest.poser(hectorBase); // rien n'est gardé : on peut la réécouter autant qu'on veut
+        force.hector = n; hectorTest.reset(); await hectorLecon(); // la même leçon qu'Aaron aura ; Hector la retient jusqu'à la fermeture
         fin();
       }],
       ["🐴 Annonce des petits chevaux", async () => {
@@ -1635,7 +1635,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-hector-v32"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-20-hector-v33"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
