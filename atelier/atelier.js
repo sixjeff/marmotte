@@ -101,6 +101,18 @@ window.MODE_ATELIER = true;
         force.nouveauJeu = "chevaux"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
         fin();
       }],
+      ["🎄 Annonce du sapin", async () => {
+        if (!pret() || !window.annonceSapin) return;
+        await new Promise((r) => setTimeout(r, 400));
+        force.apresNoel = false; L.set("annonces", L.get("annonces", []).filter((x) => x !== "sapin" && x !== "sapin_range"));
+        sapinTest.reset(); await annonceSapin(); fin();
+      }],
+      ["📦 Rangement du sapin (après le 6 janvier)", async () => {
+        if (!pret() || !window.annonceSapin) return;
+        await new Promise((r) => setTimeout(r, 400));
+        force.apresNoel = true; L.set("annonces", L.get("annonces", []).filter((x) => x !== "sapin_range").concat("sapin"));
+        sapinTest.reset(); await annonceSapin(); force.apresNoel = false; fin();
+      }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
       ["🔊 Écouter les phrases d'Hector", () => {
         menu.innerHTML = '<div class="s">Touche une phrase pour l\'écouter</div>';

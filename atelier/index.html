@@ -409,6 +409,18 @@ window.MODE_ATELIER = true;
         force.nouveauJeu = "chevaux"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
         fin();
       }],
+      ["🎄 Annonce du sapin", async () => {
+        if (!pret() || !window.annonceSapin) return;
+        await new Promise((r) => setTimeout(r, 400));
+        force.apresNoel = false; L.set("annonces", L.get("annonces", []).filter((x) => x !== "sapin" && x !== "sapin_range"));
+        sapinTest.reset(); await annonceSapin(); fin();
+      }],
+      ["📦 Rangement du sapin (après le 6 janvier)", async () => {
+        if (!pret() || !window.annonceSapin) return;
+        await new Promise((r) => setTimeout(r, 400));
+        force.apresNoel = true; L.set("annonces", L.get("annonces", []).filter((x) => x !== "sapin_range").concat("sapin"));
+        sapinTest.reset(); await annonceSapin(); force.apresNoel = false; fin();
+      }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
       ["🔊 Écouter les phrases d'Hector", () => {
         menu.innerHTML = '<div class="s">Touche une phrase pour l\'écouter</div>';
@@ -1064,7 +1076,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (await annonceLibre()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1635,7 +1647,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-hector-v33"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-20-sapin-v34"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2486,6 +2498,54 @@ var damesEnCours = false;
   window.hectorTest = { apprises: () => apprises, poser: (l) => { apprises = l; }, reset: () => { pasDeLecon = null; bonjourFait = false; leconEnCours = false; }, son, TEXTES };
 })();
 </script>
+<script>
+/* ---------- le sapin de Marmotte : annoncé une fois (déco finie avec Mamoune), rangé après le 6 janvier ---------- */
+(function () {
+  const apresNoel = () => (window.atelier && atelier.force.apresNoel) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) >= "2027-01-07";
+  let etatSapin = null, enCours = false; // null = pas encore regardé ; "cache" ; "montre" ; "range"
+  const aFaire = async (nom) => (await rpcAvec("annonce_a_faire", { nom })) === true;
+  // au démarrage (et de temps en temps) : on affiche le sapin s'il a déjà été annoncé
+  async function regarder() {
+    if (enCours || !window.marmotte3D || !marmotte3D.sapin || etatSapin === "range") return;
+    try {
+      const annonce = !(await aFaire("sapin"));
+      if (!annonce) { etatSapin = "cache"; return; }
+      if (apresNoel() && !(await aFaire("sapin_range"))) { etatSapin = "range"; marmotte3D.sapin(false, false); return; }
+      if (etatSapin !== "montre") { etatSapin = "montre"; marmotte3D.sapin(true, false); }
+    } catch {}
+  }
+  setTimeout(regarder, 5000); setInterval(regarder, 120000);
+  // dans la chaîne des annonces (Marmotte vient de parler, elle est disponible)
+  window.annonceSapin = async () => {
+    if (enCours || !voixDebloquee || damesEnCours || !window.marmotte3D || !marmotte3D.sapin) return false;
+    try {
+      if (!apresNoel()) {
+        if (!(await aFaire("sapin"))) { if (etatSapin !== "montre") { etatSapin = "montre"; marmotte3D.sapin(true, false); } return false; }
+        enCours = true; derniereActivite = Date.now();
+        rpcAvec("annonce_faite", { nom: "sapin" }).catch(() => {});
+        const t1 = "Aaron ! J'ai vu que Mamoune et toi, vous avez fini la déco de Noël ! C'est trop beau ! Alors moi aussi, j'ai fini ma déco… Regarde bien à côté de moi !";
+        setEtat("parle"); marmotte3D.une("joie"); dire(t1); await jouer(null, t1);
+        await marmotte3D.sapin(true, true); etatSapin = "montre";
+        await new Promise((r) => setTimeout(r, 900));
+        const t2 = "Tadaaa ! Mon beau sapin de Noël ! Avec des boules, des sucres d'orge, et une grande étoile tout en haut !";
+        marmotte3D.une("joie"); dire(t2); await jouer(null, t2);
+        enCours = false; return true;
+      }
+      // après le 6 janvier : Marmotte range son sapin (seulement s'il avait été montré)
+      if (await aFaire("sapin") || !(await aFaire("sapin_range"))) { if (etatSapin === "montre") marmotte3D.sapin(false, false); etatSapin = "range"; return false; }
+      enCours = true; derniereActivite = Date.now();
+      rpcAvec("annonce_faite", { nom: "sapin_range" }).catch(() => {});
+      await marmotte3D.sapin(true, false);
+      const t3 = "Aaron, les fêtes de Noël sont finies… Alors j'ai rangé mon sapin dans le grand coffre, avec toutes ses boules et son étoile. On le ressortira l'année prochaine !";
+      setEtat("parle"); dire(t3);
+      setTimeout(() => marmotte3D.sapin(false, true), 1800);
+      await jouer(null, t3); etatSapin = "range";
+      enCours = false; return true;
+    } catch { enCours = false; return false; }
+  };
+  window.sapinTest = { reset: () => { etatSapin = null; enCours = false; if (window.marmotte3D && marmotte3D.sapin) marmotte3D.sapin(false, false); } };
+})();
+</script>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->
 <script type="importmap">{"imports":{"three":"./lib/three-0.170/three.module.min.js","three/addons/":"./lib/three-0.170/"}}</script>
 <script type="module">
@@ -2628,7 +2688,7 @@ try {
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
     pivot.rotation.y = rot + spin;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); majLutin(dt); majDino(dt); rd.render(sc, cam);
+    mix.update(dt); majLutin(dt); majDino(dt); majSapin(); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -2736,6 +2796,24 @@ try {
   const DN = { marche: "cattle_Fwalk", alerte: "cattle_alert", marche2: "dog_walk", court: "dog_run", couche: "dog_beifumo", repos: "dog_idle1",
     sprint: "horse_Sprint", mange: "dog_chigouliang", regarde: "rabbit_ANIM_Rabbit_IdleAlertLookAround", assis: "rabbit_ANIM_Rabbit_IdleAlertBreathe" };
   var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false, dinoTaille = 1; // var : la boucle 3D démarre avant ces lignes
+  // ---------- le sapin de Noël de Marmotte, à sa gauche (il apparaît en tournant, et se range en rétrécissant) ----------
+  const TAILLE_SAPIN = 1.4, PLACE_SAPIN = new THREE.Vector3(-1.0, -.8, -.3);
+  var sapinObj = null, sapinAnim = null; // var : la boucle 3D démarre avant ces lignes
+  async function sapin(oui, anime) {
+    if (!oui) { if (sapinObj && sapinObj.parent) { if (anime) sapinAnim = { t0: performance.now(), sens: -1 }; else sc.remove(sapinObj); } return; }
+    if (!sapinObj) { const m = await chargeur.loadAsync("modeles/sapin.glb?v=1"); sapinObj = poserSol(m.scene, TAILLE_SAPIN); sapinObj.position.copy(PLACE_SAPIN); }
+    if (!sapinObj.parent) sc.add(sapinObj);
+    sapinObj.rotation.y = .3;
+    if (anime) { sapinObj.scale.setScalar(.01); sapinAnim = { t0: performance.now(), sens: 1 }; } else { sapinAnim = null; sapinObj.scale.setScalar(1); }
+  }
+  function majSapin() {
+    if (!sapinAnim || !sapinObj) return;
+    const u = Math.min(1, (performance.now() - sapinAnim.t0) / (sapinAnim.sens > 0 ? 1100 : 1400));
+    if (sapinAnim.sens > 0) { sapinObj.scale.setScalar(Math.max(.01, 1 - Math.pow(1 - u, 3) + Math.sin(u * Math.PI * 3) * .1 * (1 - u))); sapinObj.rotation.y = .3 + (1 - u) * Math.PI * 2; }
+    else { sapinObj.scale.setScalar(Math.max(.01, 1 - u * u)); sapinObj.rotation.y = .3 + u * Math.PI * 1.5; sapinObj.position.y = PLACE_SAPIN.y - u * .3; }
+    if (u >= 1) { if (sapinAnim.sens < 0) { sc.remove(sapinObj); sapinObj.position.copy(PLACE_SAPIN); } sapinAnim = null; }
+  }
+
   function poserSol(o, h) { // met le modèle à la bonne taille, posé au sol, centré
     const b = new THREE.Box3().setFromObject(o), k = h / b.getSize(new THREE.Vector3()).y; o.scale.setScalar(k);
     const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b2.min.y, -c.z);
@@ -2887,7 +2965,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
