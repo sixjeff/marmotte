@@ -3,11 +3,13 @@
 Rien n'y est enregistré pour de vrai : Marmotte répond en mode essai, et tout ce qui écrirait
 dans la base (étoiles, temps, jeux, leçons d'Hector, annonces…) reste dans le téléphone.
 À relancer après chaque modification de index.html :  python3 faire_atelier.py
+Pour essayer une nouveauté dans l'Atelier seulement :  python3 faire_atelier.py /chemin/vers/nouvelle_version.html
 """
-import pathlib, re
+import pathlib, re, sys
 
 ICI = pathlib.Path(__file__).parent
-s = (ICI / "index.html").read_text()
+# source : index.html, ou un autre fichier pour essayer une nouveauté dans l'Atelier seulement
+s = (pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ICI / "index.html").read_text()
 
 def rep(a, b):
     global s

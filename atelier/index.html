@@ -1631,7 +1631,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-atelier-v29"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-20-hector-v30"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2359,23 +2359,62 @@ var damesEnCours = false;
     });
     parle = false; return true;
   }
-  // Hector dit la première phrase connue de la liste (au hasard), sinon un petit bruit de bébé dino
-  function choisir(liste) { const ok = (liste || []).filter(sait); return ok.length ? hasard(ok) : hasard(BRUITS); }
-  async function dit(liste, bulle) {
-    if (!present()) return false;
-    const c = choisir(liste);
-    if (bulle && TEXTES[c]) dire("🦖 « " + TEXTES[c] + " »");
-    return son(c);
+  // sa bulle à lui, au-dessus de sa tête (elle le suit s'il bouge)
+  const BRUITS_TXT = { bruit_groar: "Groar !", bruit_rrr: "Rrrrr !", bruit_hihi: "Hihihi !", bruit_hihi2: "Hihi !", bruit_rugit: "Groaaar !" };
+  const st = document.createElement("style");
+  st.textContent = `#bulle-hector{position:fixed;z-index:40;width:max-content;max-width:200px;background:#eaf7df;border:2px solid #8bc34a;border-radius:16px;padding:6px 11px;font-size:17px;line-height:1.25;text-align:center;color:#2e5d1b;transform:translate(-50%,-100%);pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:0 3px 10px #0002}
+#bulle-hector.on{opacity:1}#bulle-hector::after{content:"";position:absolute;left:calc(50% + var(--q, 0px));bottom:-9px;margin-left:-8px;border:8px solid transparent;border-top-color:#8bc34a;border-bottom:0}`;
+  document.head.appendChild(st);
+  const bh = document.createElement("div"); bh.id = "bulle-hector"; document.body.appendChild(bh);
+  function placer() {
+    const p = dino() && dino().ecran();
+    if (p) { const cx = Math.min(innerWidth - 108, Math.max(108, p.x)), demi = bh.offsetWidth / 2 - 18; bh.style.left = cx + "px"; bh.style.setProperty("--q", Math.max(-demi, Math.min(demi, p.x - cx)) + "px"); bh.style.top = Math.max(60, p.y - 62) + "px"; }
+    if (bh.classList.contains("on")) requestAnimationFrame(placer);
+  }
+  function bulleHector(t) { if (!t) return; bh.textContent = t.replace(/ ([!?…])/g, "\u00a0$1"); bh.classList.add("on"); placer(); }
+  const cacherBulle = () => bh.classList.remove("on");
+  async function parleAvecBulle(c) { bulleHector(TEXTES[c] || BRUITS_TXT[c]); const ok = await son(c); setTimeout(cacherBulle, 600); return ok; }
+
+  // les phrases qu'il peut dire pour le plaisir (pas « bonne nuit » en plein jeu…)
+  const LIBRES = ["rugit", "bonjour", "jetaime", "chatouille", "content", "hop", "regarde_saute", "on_joue", "marmotte", "merci", "bravo"];
+  // une phrase connue de la liste, en choisissant plus souvent la dernière apprise (il s'entraîne)
+  function favori(liste) {
+    const ok = (liste || []).filter(sait); if (!ok.length) return null;
+    const d = apprises[apprises.length - 1];
+    return ok.includes(d) && Math.random() < .5 ? d : hasard(ok);
+  }
+  async function dit(liste) {
+    if (!present() || !voixDebloquee || parle) return false;
+    return parleAvecBulle(favori(liste) || hasard(BRUITS));
   }
 
-  // touché du doigt : un son de temps en temps (pas à chaque fois, pour ne pas lasser)
-  window.hectorTouche = (saut) => {
+  // touché du doigt : le plus souvent une phrase qu'il connaît, sinon un petit bruit (et parfois rien, pour ne pas lasser)
+  let toucheT = null;
+  window.hectorTouche = () => {
     if (typeof etat !== "undefined" && etat !== "repos") return;
-    if (Date.now() - dernier < 3000 || Math.random() < .25) return;
-    dit(saut ? ["regarde_saute", "hop", "content"] : ["chatouille", "content"]);
+    clearTimeout(toucheT);
+    toucheT = setTimeout(() => { // on attend un peu : si c'est un appui long, c'est lui qui parle
+      if (Date.now() - dernier < 3000 || Math.random() < .2) return;
+      dit(Math.random() < .7 ? LIBRES : []);
+    }, 650);
   };
+  // appui long sur Hector : il répète une phrase qu'il connaît
+  window.hectorAppuiLong = () => {
+    clearTimeout(toucheT);
+    if (typeof etat !== "undefined" && etat !== "repos") return;
+    dit(apprises.length ? apprises.slice() : []);
+  };
+  // tout seul, quand c'est calme : il redit ce qu'il a appris (pas trop souvent, et jamais pendant que Marmotte parle)
+  let dernierSpont = Date.now();
+  setInterval(() => {
+    if (typeof etat === "undefined" || etat !== "repos" || !voixDebloquee || document.hidden || leconEnCours || parle || !present()) return;
+    if (damesEnCours || (typeof chronoEnCours !== "undefined" && chronoEnCours) || (typeof histoireEnCours !== "undefined" && histoireEnCours) || (typeof videoEnCours !== "undefined" && videoEnCours)) return;
+    if (Date.now() - derniereActivite < 75000 || Date.now() - dernierSpont < 210000 || Date.now() - dernier < 60000) return;
+    if (!apprises.some((c) => LIBRES.includes(c))) return;
+    dernierSpont = Date.now(); dit(LIBRES);
+  }, 20000);
   // après le repas
-  window.hectorRepas = () => { if (Date.now() - dernier > 2000) dit(Math.random() < .6 ? ["miam"] : ["encore", "miam"]); };
+  window.hectorRepas = () => { if (Date.now() - dernier > 2000) dit(Math.random() < .6 ? ["miam"] : ["encore", "miam", "merci"]); };
   window.hectorDit = dit;
 
   // réponse de Marmotte : on retire la balise [HECTOR:xxx] du texte ; si on parle de faire sauter Hector,
@@ -2390,8 +2429,8 @@ var damesEnCours = false;
     if (!cle && !saut) return null;
     return async () => {
       window.surMot = null;
-      if (cle && sait(cle)) await dit([cle], true);
-      else if (cle || saut) await dit(saut ? ["content"] : []); // un petit bruit de joie (ou une phrase qu'il connaît)
+      if (cle && sait(cle)) await dit([cle]);
+      else if (cle || saut) await dit(saut ? ["content", "hop"] : []); // un petit bruit de joie (ou une phrase qu'il connaît)
     };
   };
   function synchroSaut(t) {
@@ -2424,7 +2463,7 @@ var damesEnCours = false;
         "Aaron, devine quoi ? J'ai encore fait l'école à Hector cette nuit ! Écoute ce qu'il sait dire maintenant !"]);
     setEtat("parle"); dire(t1); await jouer(null, t1);
     if (c === "regarde_saute" || c === "hop") { dino().saute(); await pause(200); }
-    dire("🦖 « " + TEXTES[c] + " »"); await son(c);
+    await parleAvecBulle(c);
     let l = null; try { l = await rpcAvec("hector_lecon_faite", { nom: c }); } catch {}
     apprises = Array.isArray(l) ? l : apprises.concat(c);
     await pause(400);
@@ -2438,7 +2477,7 @@ var damesEnCours = false;
   async function hectorBonjour() {
     if (bonjourFait || !present()) return false; bonjourFait = true;
     if (!sait("bonjour") && !sait("reveil")) return false;
-    await pause(300); await dit(["bonjour", "reveil"], true); return true;
+    await pause(300); await dit(["bonjour", "reveil"]); return true;
   }
   window.hectorTest = { apprises: () => apprises, poser: (l) => { apprises = l; }, reset: () => { pasDeLecon = null; bonjourFait = false; leconEnCours = false; }, son, TEXTES };
 })();
@@ -2814,7 +2853,10 @@ try {
     const p = dinoEcran(); if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 75) return;
     if (drag) drag.bouge = true; // ce n'est pas un coucou à Marmotte
     dinoCourt();
+    clearTimeout(appuiLong); appuiLong = setTimeout(() => { if (window.hectorAppuiLong) hectorAppuiLong(); }, 600); // appui long : il parle
   });
+  let appuiLong = null;
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) cv.addEventListener(ev, () => clearTimeout(appuiLong));
   const dino = {
     oeuf, ne: dinoNe, ecran: dinoEcran, present: () => !!((dinoObj && dinoObj.o.parent) || oeufCycle),
     mange: (force) => { // force : on lui donne sa nourriture, il arrête de se promener pour manger
