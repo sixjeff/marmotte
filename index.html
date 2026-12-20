@@ -19,6 +19,10 @@
          padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
   /* montagnes */
   .montagnes { position:fixed; inset:auto 0 0 0; height:42vh; z-index:0; pointer-events:none; }
+  /* fond d'hiver (image) : remplace le dégradé et les montagnes dessinées */
+  body { background:#dbe9f8; }
+  body::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none; background:url(fonds/hiver.jpg?v=1) center 58% / cover no-repeat; }
+  .montagnes { display:none; }
   header { position:relative; z-index:2; width:100%; display:flex; justify-content:center; align-items:center; padding-top:14px; }
   h1 { margin:0; font-size:34px; color:var(--bleu); letter-spacing:1px; text-shadow:0 2px 0 #fff; }
   #reglages { position:absolute; right:0; top:8px; width:56px; height:56px; border:none; background:none; font-size:28px; opacity:.45; -webkit-touch-callout:none; }
@@ -561,6 +565,7 @@ document.querySelectorAll("#menu [data-dino]").forEach((btn) => btn.addEventList
   const t = ok ? varie("dino_" + btn.dataset.dino, r.p) : "Chut… Hector fait un gros dodo. Il mangera plus tard !";
   dire(t); const parole = voixDebloquee ? parler(t) : new Promise((f) => setTimeout(f, 2500));
   if (!ok) return;
+  parole.then(() => { if (window.hectorRepas) hectorRepas(); });
   // Hector grandit un petit peu, une fois par jour au maximum (c'est la base qui décide)
   rpc("dino_nourri").then(async (g) => {
     if (!g || !g.grandi) return;
@@ -936,7 +941,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (await annonceLibre()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1077,7 +1082,7 @@ function parler(texte) {
     const u = new SpeechSynthesisUtterance(texte);
     u.lang = "fr-FR"; if (voix) u.voice = voix;
     u.pitch = store.get("aigu", 1.6); u.rate = 0.95;
-    u.onboundary = () => { img.classList.add("hop"); setTimeout(() => img.classList.remove("hop"), 90); };
+    u.onboundary = (e) => { img.classList.add("hop"); setTimeout(() => img.classList.remove("hop"), 90); if (window.surMot) try { surMot(e.charIndex || 0); } catch {} };
     u.onend = u.onerror = () => ok();
     speechSynthesis.speak(u);
     setTimeout(ok, 30000); // sécurité
@@ -1316,9 +1321,11 @@ bouton.addEventListener("click", async () => {
       "Top départ ! Je surveille le chrono, toi tu brosses bien tes dents !", "D'accord ! Le chrono démarre : brosse en haut, en bas, et sur les côtés !"]), audio: null, geste: "applaudit" };
     lancerChrono(minChrono);
   }
+  const hectorApres = window.hectorExtraire ? hectorExtraire(reponse, reponse.entendu || (typeof phrase === "string" ? phrase : "")) : null;
   setEtat("parle"); dire(reponse.texte);
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
   await jouer(reponse.audio, reponse.texte);
+  if (hectorApres) await hectorApres();
   derniereActivite = Date.now();
   if (!verifierDodo() && !chronoEnCours) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques : chrono, puis aliments d'Hector
   if (!verifierDodo()) setEtat("repos");
@@ -1484,9 +1491,11 @@ async function reveiller() {
   let reponse = null;
   try { reponse = await demander({ reveil: true }); } catch {}
   if (!reponse || reponse.vide || reponse.erreurEcoute) reponse = { texte: "Fiiiou ! Coucou mon copain, je suis réveillée ! Je t'écoute !", audio: null };
+  const hectorApres = window.hectorExtraire ? hectorExtraire(reponse, "") : null;
   setEtat("parle"); dire(reponse.texte);
   if (reponse.geste && window.marmotte3D) marmotte3D.geste(reponse.geste);
   await jouer(reponse.audio, reponse.texte);
+  if (hectorApres) await hectorApres();
   if (!verifierDodo()) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques
   reveilEnCours = false; derniereActivite = Date.now();
   if (verifierDodo()) return;
@@ -1503,7 +1512,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-chevaux-v31";
+const VERSION = "2026-12-20-noel-v36"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2197,6 +2206,211 @@ var damesEnCours = false;
   };
 })();
 </script>
+<script>
+/* ---------- Hector parle : ses phrases sont des fichiers son (plus bas que Marmotte), il en apprend une par jour ---------- */
+(function () {
+  const TEXTES = { rugit: "Groaaaar ! Moi grand dinosaure !", bonjour: "Groar ! Coucou Aaron !", jetaime: "Moi aimer Aaron très très fort !", merci: "Merci Aaron !",
+    regarde_saute: "Regarde ! Moi sauter !", chatouille: "Hihi, ça chatouille !", faim: "Groar… moi avoir faim !", miam: "Miam miam miam !", encore: "Encore ! Encore !",
+    beurk: "Beurk ! Pas bon ça !", bravo: "Bravo Aaron ! Groar !", on_joue: "On joue ? On joue ?", marmotte: "Marmotte, moi t'aime aussi !", dents: "Moi aussi brosser les dents !",
+    fatigue: "Aaaah… moi fatigué…", bonne_nuit: "Bonne nuit Aaron…", reveil: "Moi réveillé ! Groar !", content: "Hihi ! Moi content !", hop: "Hop ! Hop ! Hop !", quoi: "Hein ? Quoi ?" };
+  const BRUITS = ["bruit_groar", "bruit_rrr", "bruit_hihi", "bruit_hihi2", "bruit_rugit"];
+  const URL_SON = (c) => "hector/" + c + ".mp3?v=1";
+  let apprises = [], pasDeLecon = null, parle = false, dernier = 0, leconEnCours = false, bonjourFait = false;
+  const sait = (c) => apprises.includes(c);
+  const hasard = (l) => l[Math.floor(Math.random() * l.length)];
+  const dino = () => window.marmotte3D && marmotte3D.dino;
+  const present = () => { const d = dino(); return !!(d && d.present() && !(d.dort && d.dort())); };
+
+  // les sons sont chargés d'avance (ils sont petits), pour qu'Hector réponde tout de suite
+  setTimeout(() => Object.keys(TEXTES).concat(BRUITS).forEach((c) => fetch(URL_SON(c)).catch(() => {})), 8000);
+  async function charger() { try { const r = await rpcAvec("hector_lecon", {}); if (r && Array.isArray(r.apprises)) apprises = r.apprises; return r; } catch { return null; } }
+  setTimeout(charger, 3000);
+
+  // joue un son d'Hector, sans jamais couper Marmotte
+  async function son(cle) {
+    if (!voixDebloquee || parle) return false;
+    for (let i = 0; i < 40 && "speechSynthesis" in window && speechSynthesis.speaking; i++) await pause(150);
+    parle = true; dernier = Date.now();
+    await new Promise((ok) => {
+      const fin = () => { clearTimeout(t); ok(); };
+      const t = setTimeout(fin, 5000);
+      lecteur.onended = fin; lecteur.onerror = fin;
+      lecteur.src = URL_SON(cle);
+      lecteur.play().catch(fin);
+    });
+    parle = false; return true;
+  }
+  // sa bulle à lui, au-dessus de sa tête (elle le suit s'il bouge)
+  const BRUITS_TXT = { bruit_groar: "Groar !", bruit_rrr: "Rrrrr !", bruit_hihi: "Hihihi !", bruit_hihi2: "Hihi !", bruit_rugit: "Groaaar !" };
+  const st = document.createElement("style");
+  st.textContent = `#bulle-hector{position:fixed;z-index:40;width:max-content;max-width:200px;background:#eaf7df;border:2px solid #8bc34a;border-radius:16px;padding:6px 11px;font-size:17px;line-height:1.25;text-align:center;color:#2e5d1b;transform:translate(-50%,-100%);pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:0 3px 10px #0002}
+#bulle-hector.on{opacity:1}#bulle-hector::after{content:"";position:absolute;left:calc(50% + var(--q, 0px));bottom:-9px;margin-left:-8px;border:8px solid transparent;border-top-color:#8bc34a;border-bottom:0}`;
+  document.head.appendChild(st);
+  const bh = document.createElement("div"); bh.id = "bulle-hector"; document.body.appendChild(bh);
+  function placer() {
+    const p = dino() && dino().ecran();
+    if (p) { const cx = Math.min(innerWidth - 108, Math.max(108, p.x)), demi = bh.offsetWidth / 2 - 18; bh.style.left = cx + "px"; bh.style.setProperty("--q", Math.max(-demi, Math.min(demi, p.x - cx)) + "px"); bh.style.top = Math.max(60, p.y - 62) + "px"; }
+    if (bh.classList.contains("on")) requestAnimationFrame(placer);
+  }
+  function bulleHector(t) { if (!t) return; bh.textContent = t.replace(/ ([!?…])/g, "\u00a0$1"); bh.classList.add("on"); placer(); }
+  const cacherBulle = () => bh.classList.remove("on");
+  async function parleAvecBulle(c) { bulleHector(TEXTES[c] || BRUITS_TXT[c]); const ok = await son(c); setTimeout(cacherBulle, 600); return ok; }
+
+  // les phrases qu'il peut dire pour le plaisir (pas « bonne nuit » en plein jeu…)
+  const LIBRES = ["rugit", "bonjour", "jetaime", "chatouille", "content", "hop", "regarde_saute", "on_joue", "marmotte", "merci", "bravo"];
+  // une phrase connue de la liste, en choisissant plus souvent la dernière apprise (il s'entraîne)
+  function favori(liste) {
+    const ok = (liste || []).filter(sait); if (!ok.length) return null;
+    const d = apprises[apprises.length - 1];
+    return ok.includes(d) && Math.random() < .5 ? d : hasard(ok);
+  }
+  async function dit(liste) {
+    if (!present() || !voixDebloquee || parle) return false;
+    return parleAvecBulle(favori(liste) || hasard(BRUITS));
+  }
+
+  // touché du doigt : le plus souvent une phrase qu'il connaît, sinon un petit bruit (et parfois rien, pour ne pas lasser)
+  let toucheT = null;
+  window.hectorTouche = () => {
+    if (typeof etat !== "undefined" && etat !== "repos") return;
+    clearTimeout(toucheT);
+    toucheT = setTimeout(() => { // on attend un peu : si c'est un appui long, c'est lui qui parle
+      if (Date.now() - dernier < 3000 || Math.random() < .2) return;
+      dit(Math.random() < .7 ? LIBRES : []);
+    }, 650);
+  };
+  // appui long sur Hector : il répète une phrase qu'il connaît
+  window.hectorAppuiLong = () => {
+    clearTimeout(toucheT);
+    if (typeof etat !== "undefined" && etat !== "repos") return;
+    dit(apprises.length ? apprises.slice() : []);
+  };
+  // tout seul, quand c'est calme : il redit ce qu'il a appris (pas trop souvent, et jamais pendant que Marmotte parle)
+  let dernierSpont = Date.now();
+  setInterval(() => {
+    if (typeof etat === "undefined" || etat !== "repos" || !voixDebloquee || document.hidden || leconEnCours || parle || !present()) return;
+    if (damesEnCours || (typeof chronoEnCours !== "undefined" && chronoEnCours) || (typeof histoireEnCours !== "undefined" && histoireEnCours) || (typeof videoEnCours !== "undefined" && videoEnCours)) return;
+    if (Date.now() - derniereActivite < 75000 || Date.now() - dernierSpont < 210000 || Date.now() - dernier < 60000) return;
+    if (!apprises.some((c) => LIBRES.includes(c))) return;
+    dernierSpont = Date.now(); dit(LIBRES);
+  }, 20000);
+  // après le repas
+  window.hectorRepas = () => { if (Date.now() - dernier > 2000) dit(Math.random() < .6 ? ["miam"] : ["encore", "miam", "merci"]); };
+  window.hectorDit = dit;
+
+  // réponse de Marmotte : on retire la balise [HECTOR:xxx] du texte ; si on parle de faire sauter Hector,
+  // il bondit pendant que Marmotte parle, synchronisé sur ses mots (un bond à chaque « hop »)
+  window.hectorExtraire = (reponse, entendu) => {
+    let cle = null;
+    if (reponse && typeof reponse.texte === "string")
+      reponse.texte = reponse.texte.replace(/\s*\[HECTOR\s*:\s*([a-z_]+)\s*\]/gi, (m, c) => { cle = cle || c.toLowerCase(); return ""; }).trim();
+    const t = (reponse && reponse.texte) || "";
+    const saut = (/saut|sot[eé]|bond/i.test(entendu || "") || (/hector/i.test(t) && /\bhop\b|saute|bond/i.test(t))) && present();
+    if (saut) synchroSaut(t);
+    if (!cle && !saut) return null;
+    return async () => {
+      window.surMot = null;
+      if (cle && sait(cle)) await dit([cle]);
+      else if (cle || saut) await dit(saut ? ["content", "hop"] : []); // un petit bruit de joie (ou une phrase qu'il connaît)
+    };
+  };
+  function synchroSaut(t) {
+    const hops = [], re = /\bhop\b/gi; let m;
+    while ((m = re.exec(t))) hops.push(m.index);
+    const mot = t.search(/regarde|saute|bond|hector/i);
+    const cibles = hops.length ? hops.map((i) => ({ i, n: 1 })) : [{ i: Math.max(0, mot), n: 3 }];
+    let k = 0, dernierBond = 0; const debut = Date.now();
+    const bondir = (c) => { if (Date.now() - dernierBond < 220) return; dernierBond = Date.now(); const ok = dino() && dino().saute(c.n); micLog("Hector bondit (" + c.n + ") : " + (ok ? "oui" : "non")); };
+    let motsVus = false;
+    window.surMot = (i) => { motsVus = true; while (k < cibles.length && i >= cibles[k].i) bondir(cibles[k++]); };
+    // secours si le téléphone ne signale pas les mots : on estime le moment (environ 13 lettres par seconde)
+    cibles.forEach((c, j) => setTimeout(() => { if (!motsVus && k <= j) { k = j + 1; bondir(c); } }, 450 + c.i * 75));
+    setTimeout(() => { if (window.surMot && Date.now() - debut > 14000) window.surMot = null; }, 15000);
+  }
+
+  // la leçon du jour : Marmotte a appris un nouveau mot à Hector
+  window.hectorLecon = async () => {
+    if (leconEnCours || !voixDebloquee || damesEnCours || !present()) return false;
+    const auj = new Date().toLocaleDateString("fr-FR");
+    if (pasDeLecon === auj) return hectorBonjour();
+    const r = await charger(); const c = r && r.nouvelle;
+    if (r && !c) pasDeLecon = auj;
+    if (!c || !TEXTES[c]) return hectorBonjour();
+    leconEnCours = true; derniereActivite = Date.now();
+    const t1 = apprises.length === 0
+      ? "Aaron ! J'ai une grande nouvelle ! Cette nuit, j'ai appris à Hector à parler ! Écoute bien… Vas-y Hector !"
+      : varie("hectorLecon", ["Aaron ! Cette nuit, j'ai appris un nouveau mot à Hector. Écoute bien… Vas-y Hector !",
+        "Chut… écoute ! Hector a appris une nouvelle phrase cette nuit. Vas-y Hector, montre à Aaron !",
+        "Aaron, devine quoi ? J'ai encore fait l'école à Hector cette nuit ! Écoute ce qu'il sait dire maintenant !"]);
+    setEtat("parle"); dire(t1); await jouer(null, t1);
+    if (c === "regarde_saute" || c === "hop") { dino().saute(); await pause(200); }
+    await parleAvecBulle(c);
+    let l = null; try { l = await rpcAvec("hector_lecon_faite", { nom: c }); } catch {}
+    apprises = Array.isArray(l) ? l : apprises.concat(c);
+    await pause(400);
+    const t2 = apprises.length >= 20 ? "Bravo Hector ! Tu connais toutes tes phrases maintenant ! Tu es devenu un grand dinosaure qui parle !"
+      : apprises.length === 1 ? "Bravo Hector ! C'est ta toute première phrase ! Demain, je t'apprendrai un nouveau mot."
+      : varie("hectorBravo", ["Bravo Hector, tu deviens grand !", "Bravo Hector ! Demain, je t'apprendrai encore un nouveau mot !", "Tu as entendu, Aaron ? Il parle de mieux en mieux !"]);
+    dire(t2); await jouer(null, t2);
+    leconEnCours = false; bonjourFait = true; return true;
+  };
+  // pas de leçon aujourd'hui : une fois par ouverture, Hector dit bonjour (s'il sait le dire)
+  async function hectorBonjour() {
+    if (bonjourFait || !present()) return false; bonjourFait = true;
+    if (!sait("bonjour") && !sait("reveil")) return false;
+    await pause(300); await dit(["bonjour", "reveil"]); return true;
+  }
+  window.hectorTest = { apprises: () => apprises, poser: (l) => { apprises = l; }, reset: () => { pasDeLecon = null; bonjourFait = false; leconEnCours = false; }, son, TEXTES };
+})();
+</script>
+<script>
+/* ---------- le sapin de Marmotte : annoncé une fois (déco finie avec Mamoune), rangé après le 6 janvier ---------- */
+(function () {
+  const apresNoel = () => (window.atelier && atelier.force.apresNoel) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) >= "2027-01-07";
+  let etatSapin = null, enCours = false; // null = pas encore regardé ; "cache" ; "montre" ; "range"
+  const aFaire = async (nom) => (await rpcAvec("annonce_a_faire", { nom })) === true;
+  // au démarrage (et de temps en temps) : on affiche le sapin s'il a déjà été annoncé
+  async function regarder() {
+    if (enCours || !window.marmotte3D || !marmotte3D.sapin || etatSapin === "range") return;
+    try {
+      const annonce = !(await aFaire("sapin"));
+      if (!annonce) { etatSapin = "cache"; return; }
+      if (apresNoel() && !(await aFaire("sapin_range"))) { etatSapin = "range"; marmotte3D.sapin(false, false); return; }
+      if (etatSapin !== "montre") { etatSapin = "montre"; marmotte3D.sapin(true, false); }
+    } catch {}
+  }
+  setTimeout(regarder, 5000); setInterval(regarder, 120000);
+  // dans la chaîne des annonces (Marmotte vient de parler, elle est disponible)
+  window.annonceSapin = async () => {
+    if (enCours || !voixDebloquee || damesEnCours || !window.marmotte3D || !marmotte3D.sapin) return false;
+    try {
+      if (!apresNoel()) {
+        if (!(await aFaire("sapin"))) { if (etatSapin !== "montre") { etatSapin = "montre"; marmotte3D.sapin(true, false); } return false; }
+        enCours = true; derniereActivite = Date.now();
+        rpcAvec("annonce_faite", { nom: "sapin" }).catch(() => {});
+        const t1 = "Aaron ! J'ai vu que Mamoune et toi, vous avez fini la déco de Noël ! C'est trop beau ! Alors moi aussi, j'ai fini ma déco… Regarde bien à côté de moi !";
+        setEtat("parle"); marmotte3D.une("joie"); dire(t1); await jouer(null, t1);
+        await marmotte3D.sapin(true, true); etatSapin = "montre";
+        await new Promise((r) => setTimeout(r, 900));
+        const t2 = "Tadaaa ! Mon beau sapin de Noël ! Avec des boules, des sucres d'orge, et une grande étoile tout en haut !";
+        marmotte3D.une("joie"); dire(t2); await jouer(null, t2);
+        enCours = false; return true;
+      }
+      // après le 6 janvier : Marmotte range son sapin (seulement s'il avait été montré)
+      if (await aFaire("sapin") || !(await aFaire("sapin_range"))) { if (etatSapin === "montre") marmotte3D.sapin(false, false); etatSapin = "range"; return false; }
+      enCours = true; derniereActivite = Date.now();
+      rpcAvec("annonce_faite", { nom: "sapin_range" }).catch(() => {});
+      await marmotte3D.sapin(true, false);
+      const t3 = "Aaron, les fêtes de Noël sont finies… Alors j'ai rangé mon sapin dans le grand coffre, avec toutes ses boules et son étoile. On le ressortira l'année prochaine !";
+      setEtat("parle"); dire(t3);
+      setTimeout(() => marmotte3D.sapin(false, true), 1800);
+      await jouer(null, t3); etatSapin = "range";
+      enCours = false; return true;
+    } catch { enCours = false; return false; }
+  };
+  window.sapinTest = { reset: () => { etatSapin = null; enCours = false; if (window.marmotte3D && marmotte3D.sapin) marmotte3D.sapin(false, false); } };
+})();
+</script>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->
 <script type="importmap">{"imports":{"three":"./lib/three-0.170/three.module.min.js","three/addons/":"./lib/three-0.170/"}}</script>
 <script type="module">
@@ -2339,7 +2553,7 @@ try {
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
     pivot.rotation.y = rot + spin;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); majLutin(dt); majDino(dt); rd.render(sc, cam);
+    mix.update(dt); majLutin(dt); majDino(dt); majSapin(); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -2447,6 +2661,24 @@ try {
   const DN = { marche: "cattle_Fwalk", alerte: "cattle_alert", marche2: "dog_walk", court: "dog_run", couche: "dog_beifumo", repos: "dog_idle1",
     sprint: "horse_Sprint", mange: "dog_chigouliang", regarde: "rabbit_ANIM_Rabbit_IdleAlertLookAround", assis: "rabbit_ANIM_Rabbit_IdleAlertBreathe" };
   var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false, dinoTaille = 1; // var : la boucle 3D démarre avant ces lignes
+  // ---------- le sapin de Noël de Marmotte, à sa gauche (il apparaît en tournant, et se range en rétrécissant) ----------
+  const TAILLE_SAPIN = 1.4, PLACE_SAPIN = new THREE.Vector3(-1.0, -.8, -.3);
+  var sapinObj = null, sapinAnim = null; // var : la boucle 3D démarre avant ces lignes
+  async function sapin(oui, anime) {
+    if (!oui) { if (sapinObj && sapinObj.parent) { if (anime) sapinAnim = { t0: performance.now(), sens: -1 }; else sc.remove(sapinObj); } return; }
+    if (!sapinObj) { const m = await chargeur.loadAsync("modeles/sapin.glb?v=1"); sapinObj = poserSol(m.scene, TAILLE_SAPIN); sapinObj.position.copy(PLACE_SAPIN); }
+    if (!sapinObj.parent) sc.add(sapinObj);
+    sapinObj.rotation.y = .3;
+    if (anime) { sapinObj.scale.setScalar(.01); sapinAnim = { t0: performance.now(), sens: 1 }; } else { sapinAnim = null; sapinObj.scale.setScalar(1); }
+  }
+  function majSapin() {
+    if (!sapinAnim || !sapinObj) return;
+    const u = Math.min(1, (performance.now() - sapinAnim.t0) / (sapinAnim.sens > 0 ? 1100 : 1400));
+    if (sapinAnim.sens > 0) { sapinObj.scale.setScalar(Math.max(.01, 1 - Math.pow(1 - u, 3) + Math.sin(u * Math.PI * 3) * .1 * (1 - u))); sapinObj.rotation.y = .3 + (1 - u) * Math.PI * 2; }
+    else { sapinObj.scale.setScalar(Math.max(.01, 1 - u * u)); sapinObj.rotation.y = .3 + u * Math.PI * 1.5; sapinObj.position.y = PLACE_SAPIN.y - u * .3; }
+    if (u >= 1) { if (sapinAnim.sens < 0) { sc.remove(sapinObj); sapinObj.position.copy(PLACE_SAPIN); } sapinAnim = null; }
+  }
+
   function poserSol(o, h) { // met le modèle à la bonne taille, posé au sol, centré
     const b = new THREE.Box3().setFromObject(o), k = h / b.getSize(new THREE.Vector3()).y; o.scale.setScalar(k);
     const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b2.min.y, -c.z);
@@ -2526,7 +2758,7 @@ try {
     }
     if (d.saut) { // trois petits rebonds
       const e = (t - d.saut) / 1000;
-      if (e < 1.5) d.o.position.y = MAISON.y + Math.abs(Math.sin(e / .5 * Math.PI)) * .22 * (1 - e / 2);
+      const D = .6 * (d.sautN || 3); if (e < D) d.o.position.y = MAISON.y + Math.abs(Math.sin(e / .6 * Math.PI)) * .55 * (1 - e / (D + .8)); // gros bonds
       else { d.o.position.y = MAISON.y; d.saut = 0; }
     }
     if (d.naissance) { const u = Math.min(1, (t - d.naissance) / 500); d.o.scale.setScalar(.2 + .8 * Math.sin(u * Math.PI * .5) * (1 + .2 * Math.sin(u * Math.PI))); if (u >= 1) { d.naissance = 0; d.o.scale.setScalar(1); } }
@@ -2560,14 +2792,18 @@ try {
     const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort) return;
     const tour = [new THREE.Vector3(1.15, MAISON.y, .75), new THREE.Vector3(.45, MAISON.y, 1.0), new THREE.Vector3(1.0, MAISON.y, .35), MAISON.clone()]; // toujours devant Marmotte
     d.tapes = (d.tapes || 0) + 1;
-    if (d.tapes % 2 === 1) { dinoFait("court", 1700, { saut: performance.now() }); return; } // un coup sur deux : il saute de joie
+    if (d.tapes % 2 === 1) { dinoFait("repos", 1900, { saut: performance.now(), sautN: 3 }); if (window.hectorTouche) hectorTouche(true); return; } // un coup sur deux : il saute de joie
+    if (window.hectorTouche) hectorTouche(false);
     const vite = Math.random() < .5; dinoFait(vite ? "sprint" : "court", 1e9, { cible: tour.shift(), suite: tour, vitesse: vite ? 1.6 : 1.1 });
   }
   cv.addEventListener("pointerdown", (e) => {
     const p = dinoEcran(); if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 75) return;
     if (drag) drag.bouge = true; // ce n'est pas un coucou à Marmotte
     dinoCourt();
+    clearTimeout(appuiLong); appuiLong = setTimeout(() => { if (window.hectorAppuiLong) hectorAppuiLong(); }, 600); // appui long : il parle
   });
+  let appuiLong = null;
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) cv.addEventListener(ev, () => clearTimeout(appuiLong));
   const dino = {
     oeuf, ne: dinoNe, ecran: dinoEcran, present: () => !!((dinoObj && dinoObj.o.parent) || oeufCycle),
     mange: (force) => { // force : on lui donne sa nourriture, il arrête de se promener pour manger
@@ -2579,6 +2815,8 @@ try {
       if (anime) dinoObj.grandit = { t0: performance.now(), de: avant, a: f }; else dinoObj.o.scale.setScalar(f);
     },
     dodo: (oui) => { dinoDort = oui; if (!oui && dinoObj && dinoObj.plan === "couche") dinoObj.fin = 0; },
+    dort: () => dinoDort,
+    saute: (nb) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoObj.suite = null; const n = Math.max(1, Math.min(3, nb || 3)); dinoFait("repos", 600 * n + 100, { saut: performance.now(), sautN: n }); return true; }, // il saute sur place, sans courir (nb bonds)
   };
 
   function photo(cx = 0, cy = .32, taille = .8) { // portrait de Marmotte telle qu'elle est maintenant (bonnet, accessoires…), pour le jeu de dames
@@ -2592,7 +2830,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
