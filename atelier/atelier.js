@@ -1,0 +1,106 @@
+/* ===== ATELIER (essais de Papoume) : rien n'est enregistré pour de vrai ===== */
+window.MODE_ATELIER = true;
+(function () {
+  const vrai = window.fetch.bind(window);
+  const L = { get(k, d) { try { const v = localStorage.getItem("atelier.t." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("atelier.t." + k, JSON.stringify(v)); } catch {} } };
+  const rep = (d) => Promise.resolve(new Response(JSON.stringify(d), { status: 200, headers: { "content-type": "application/json" } }));
+  const refus = () => Promise.reject(new TypeError("atelier : pas d'écriture dans la vraie base"));
+  const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const force = {}; let hectorBase = [];
+  window.atelier = { L, force };
+
+  window.fetch = async (url, opt = {}) => {
+    const u = typeof url === "string" ? url : url.url;
+    let a = {}; try { a = JSON.parse((opt && opt.body) || "{}") || {}; } catch {}
+    if (u.includes("/functions/v1/marmotte")) {
+      const ac = a.action;
+      if (!ac) { a.essai = true; return vrai(url, { ...opt, body: JSON.stringify(a) }); } // parler à Marmotte : mode essai, sa mémoire n'est pas touchée
+      if (["reglages_lire", "coffre_etat", "coffre_histoire", "message_pn_liens", "phrases_ennui"].includes(ac)) return vrai(url, opt); // lectures
+      if (ac === "micro_log") return rep({ ok: true });
+      if (ac === "manger") return rep({ phrase: "Miam miam ! C'est trop bon !", plein: false });
+      if (ac === "coffre_ouvrir") return rep({ refus: "atelier", phrase: "Dans l'atelier, les coffres restent fermés !" });
+      return refus(); // accessoires, photo de lettre, réglages…
+    }
+    const m = u.match(/\/rest\/v1\/rpc\/([a-z_]+)/);
+    if (!m) return vrai(url, opt);
+    const nom = m[1], json = async () => { try { return await (await vrai(url, opt)).json(); } catch { return null; } };
+    switch (nom) {
+      case "dino_etat": case "jeux_visibles": return vrai(url, opt);
+      case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: L.get("hector", hectorBase), nouvelle: force.hector || null }); }
+      case "hector_lecon_faite": { const l = L.get("hector", hectorBase).filter((x) => x !== a.nom).concat(a.nom); L.set("hector", l); force.hector = null; return rep(l); }
+      case "nouveau_jeu": return rep(force.nouveauJeu || null);
+      case "nouveau_jeu_fait": force.nouveauJeu = null; return rep(true);
+      case "annonce_a_faire": { const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
+      case "annonce_faite": L.set("annonces", L.get("annonces", []).concat(a.nom)); return rep(true);
+      case "annonce_libre": return rep(null);
+      case "temps_sync": {
+        const t = L.get("temps", { session: 0, j: auj(), sec: 0, finSieste: 0, exceptionNuit: 0 });
+        if (t.j !== auj()) { t.j = auj(); t.sec = 0; }
+        if (a.reset) t.session = 0;
+        t.session += Number(a.ajout || 0); t.sec += Number(a.ajout || 0);
+        if (a.sieste_fin != null) t.finSieste = a.sieste_fin;
+        if (a.exception_nuit != null) t.exceptionNuit = a.exception_nuit;
+        L.set("temps", t);
+        return rep({ session: t.session, jour: { j: t.j, sec: t.sec }, finSieste: t.finSieste, exceptionNuit: t.exceptionNuit, maintenant: Date.now() });
+      }
+      case "jeux_fin": case "dames_fin": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e, du_jour: 1, max: 3 }); }
+      case "dames_partie": case "uno_partie": case "chevaux_partie":
+        if (a.etat != null) { L.set(nom, a.etat); return rep(true); }
+        return rep(L.get(nom, null));
+      case "dino_nourri": return rep({ grandi: false });
+      case "dino_eclore": return rep(true);
+      case "lutin_attrape": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ ok: true, etoiles: e }); }
+      case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
+      default: console.warn("atelier : appel non prévu bloqué", nom); return rep(null);
+    }
+  };
+
+  // bandeau + menu d'essais
+  document.addEventListener("DOMContentLoaded", () => {
+    const st = document.createElement("style");
+    st.textContent = `#atl-band{position:fixed;left:0;right:0;top:0;z-index:9999;background:#e8590c;color:#fff;font:600 11px -apple-system,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;pointer-events:none}
+#atl-btn{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom) + 175px);z-index:9999;width:40px;height:40px;border-radius:50%;border:0;background:#495057;color:#fff;font-size:20px;box-shadow:0 2px 6px #0004}
+#atl-menu{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom) + 222px);z-index:9999;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0005;padding:6px;width:250px;max-height:60vh;overflow:auto;font:15px -apple-system,sans-serif}
+#atl-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 10px;font-size:15px;border-radius:10px}
+#atl-menu button:active{background:#f1f3f5}#atl-menu .s{font-size:12px;color:#868e96;padding:6px 10px 2px}`;
+    document.head.appendChild(st);
+    const band = document.createElement("div"); band.id = "atl-band"; band.textContent = "ATELIER · essais : rien n'est enregistré"; document.body.appendChild(band);
+    const btn = document.createElement("button"); btn.id = "atl-btn"; btn.textContent = "⚙️"; document.body.appendChild(btn);
+    const menu = document.createElement("div"); menu.id = "atl-menu"; menu.hidden = true; document.body.appendChild(menu);
+    const pret = () => { try { debloquerVoix(); } catch {} menu.hidden = true; if (typeof etat !== "undefined" && etat !== "repos") { try { dire("(Atelier : attends que Marmotte ait fini.)"); } catch {} return false; } return true; };
+    const ordre = () => (window.hectorTest ? Object.keys(hectorTest.TEXTES) : []);
+    const actions = [
+      ["🦖 Leçon d'Hector (la suivante)", async () => {
+        if (!pret() || !window.hectorTest) return;
+        let l = hectorTest.apprises(); const o = ordre(); let n = o.find((k) => !l.includes(k));
+        if (!n) { L.set("hector", []); hectorTest.poser([]); n = o[0]; }
+        force.hector = n; hectorTest.reset(); await hectorLecon();
+      }],
+      ["🐴 Annonce des petits chevaux", async () => {
+        if (!pret()) return;
+        const l = document.querySelector('#jeux-menu [data-jeu=chevaux]'); if (l) l.hidden = true;
+        force.nouveauJeu = "chevaux"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
+      }],
+      ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
+      ["🔊 Écouter les phrases d'Hector", () => {
+        menu.innerHTML = '<div class="s">Touche une phrase pour l\'écouter</div>';
+        for (const k of ordre().concat(["bruit_groar", "bruit_rrr", "bruit_hihi", "bruit_hihi2", "bruit_rugit"])) {
+          const b = document.createElement("button"); b.textContent = (hectorTest.TEXTES[k] || "(" + k.replace("bruit_", "bruit : ") + ")");
+          b.onclick = () => { try { debloquerVoix(); } catch {} hectorTest.son(k); }; menu.appendChild(b);
+        }
+        const r = document.createElement("button"); r.textContent = "← Retour"; r.onclick = remplir; menu.appendChild(r);
+      }],
+      ["♻️ Remettre l'atelier à zéro", () => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith("atelier.")) localStorage.removeItem(k);
+        location.replace("atelier/?v=" + Date.now());
+      }],
+    ];
+    function remplir() {
+      menu.innerHTML = '<div class="s">Essais (rien n\'est enregistré)</div>';
+      for (const [t, f] of actions) { const b = document.createElement("button"); b.textContent = t; b.onclick = f; menu.appendChild(b); }
+    }
+    remplir();
+    btn.onclick = () => { if (menu.hidden) remplir(); menu.hidden = !menu.hidden; };
+  });
+})();
