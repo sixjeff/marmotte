@@ -48,12 +48,13 @@ window.MODE_ATELIER = true;
         return rep({ session: t.session, jour: { j: t.j, sec: t.sec }, finSieste: t.finSieste, exceptionNuit: t.exceptionNuit, maintenant: Date.now() });
       }
       case "jeux_fin": case "dames_fin": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e, du_jour: 1, max: 3 }); }
-      case "dames_partie": case "uno_partie": case "chevaux_partie":
+      case "dames_partie": case "uno_partie": case "chevaux_partie": case "oie_partie":
         if (a.etat != null) { L.set(nom, a.etat); return rep(true); }
         return rep(L.get(nom, null));
       case "dino_nourri": return rep({ grandi: false });
       case "dino_eclore": return rep(true);
       case "lutin_attrape": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ ok: true, etoiles: e }); }
+      case "oie_cadeau": { if (L.get("cadeauOie", false)) return rep({ etoile: false }); L.set("cadeauOie", true); const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e }); }
       case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
       default: console.warn("atelier : appel non prévu bloqué", nom); return rep(null);
     }
@@ -112,6 +113,14 @@ window.MODE_ATELIER = true;
         await new Promise((r) => setTimeout(r, 400));
         force.apresNoel = true; L.set("annonces", L.get("annonces", []).filter((x) => x !== "sapin_range").concat("sapin"));
         sapinTest.reset(); await annonceSapin(); force.apresNoel = false; fin();
+      }],
+      ["🪿 Ouvrir le jeu de l'oie", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.oieTest) oieTest.ouvrir(); }],
+      ["🪿 Annonce du jeu de l'oie", async () => {
+        if (!pret()) return;
+        await new Promise((r) => setTimeout(r, 400));
+        const l = document.querySelector('#jeux-menu [data-jeu=oie]'); if (l) l.hidden = true;
+        force.nouveauJeu = "oie"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
+        fin();
       }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
       ["🔊 Écouter les phrases d'Hector", () => {
