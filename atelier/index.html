@@ -20,6 +20,36 @@
          padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
   /* montagnes */
   .montagnes { position:fixed; inset:auto 0 0 0; height:42vh; z-index:0; pointer-events:none; }
+  /* ----- appel vidéo du Père Noël (façon FaceTime, s'adapte au sens du téléphone) ----- */
+  #appel-btn { display:none; position:fixed; z-index:4; left:50%; transform:translateX(-50%); bottom:262px; padding:12px 20px; border-radius:22px; border:4px solid #fff;
+    background:linear-gradient(#8ee08e, #3fae4a); font:800 18px system-ui; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.3); box-shadow:0 6px 0 #2a7a33; animation:lettreHop 1.4s ease-in-out infinite; white-space:nowrap; }
+  .appel-pn #appel-btn { display:block; }
+  .ecoute #appel-btn, .reflechit #appel-btn, .parle #appel-btn, .prepare #appel-btn { opacity:.4; pointer-events:none; }
+  #appel { position:fixed; inset:0; z-index:70; background:#0d0d0f; color:#fff; display:none; overflow:hidden; font-family:system-ui, -apple-system, sans-serif; }
+  #appel.ouvert { display:block; }
+  #appel-fond { position:absolute; inset:-8%; width:116%; height:116%; filter:blur(22px) brightness(.65) saturate(1.2); }
+  #appel-video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:transparent; }
+  #appel-moi { position:absolute; right:14px; top:calc(env(safe-area-inset-top) + 64px); width:100px; height:134px; object-fit:cover; border-radius:16px; transform:scaleX(-1);
+    border:2px solid rgba(255,255,255,.7); box-shadow:0 4px 14px rgba(0,0,0,.4); background:#222; }
+  #appel-moi[hidden] { display:none; }
+  #appel-haut { position:absolute; left:0; right:0; top:calc(env(safe-area-inset-top) + 12px); text-align:center; text-shadow:0 1px 4px rgba(0,0,0,.6); }
+  #appel-haut b { display:block; font-size:20px; } #appel-haut span { font-size:15px; opacity:.85; }
+  #appel-raccrocher { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 28px); width:72px; height:72px; border-radius:50%; border:none;
+    background:#ff3b30; color:#fff; font-size:30px; box-shadow:0 4px 14px rgba(0,0,0,.4); z-index:3; }
+  #appel-sonne { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; z-index:2;
+    background:radial-gradient(circle at 50% 35%, #b3262a 0%, #5c0f12 55%, #1a3a22 100%); }
+  #appel-sonne[hidden] { display:none; }
+  #appel-sonne .av { width:150px; height:150px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:96px; animation:appelPulse 1.6s ease-out infinite; }
+  #appel-sonne b { font-size:30px; margin-top:14px; } #appel-sonne span { font-size:17px; opacity:.85; }
+  @keyframes appelPulse { 0% { box-shadow:0 0 0 0 rgba(255,255,255,.55); } 100% { box-shadow:0 0 0 34px rgba(255,255,255,0); } }
+  #appel-fin { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; background:rgba(0,0,0,.75); z-index:4; font-size:24px; }
+  #appel-fin[hidden] { display:none; } #appel-fin span { font-size:18px; opacity:.8; }
+  @media (orientation: landscape) {
+    #appel-moi { top:auto; bottom:calc(env(safe-area-inset-bottom) + 16px); right:calc(env(safe-area-inset-right) + 16px); width:150px; height:100px; }
+    #appel-raccrocher { left:auto; transform:none; right:calc(env(safe-area-inset-right) + 18px); bottom:auto; top:50%; margin-top:-36px; }
+    #appel-haut { top:10px; }
+    #appel-sonne .av { width:110px; height:110px; font-size:70px; } #appel-sonne b { font-size:24px; margin-top:6px; }
+  }
   /* ----- jeu de l'oie ----- */
   #oie-jeu { position:fixed; inset:0; z-index:45; background:#dbe9f8 url(fonds/hiver.jpg?v=1) center 40% / cover no-repeat; }
   #oie-jeu[hidden] { display:none; }
@@ -383,6 +413,8 @@ window.MODE_ATELIER = true;
       case "dino_eclore": return rep(true);
       case "lutin_attrape": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ ok: true, etoiles: e }); }
       case "oie_cadeau": { if (L.get("cadeauOie", false)) return rep({ etoile: false }); L.set("cadeauOie", true); const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e }); }
+      case "appel_pn_etat": { const r = await json(); return rep(Object.assign({}, r || {}, { actif: !!(r && r.chemin) })); } // dans l'Atelier, le crédit est toujours là
+      case "appel_pn_fait": { const p = !!a.complet && !L.get("appelVu", false); if (a.complet) L.set("appelVu", true); return rep({ premiere: p }); }
       case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
       default: console.warn("atelier : appel non prévu bloqué", nom); return rep(null);
     }
@@ -450,6 +482,12 @@ window.MODE_ATELIER = true;
         force.nouveauJeu = "oie"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
         fin();
       }],
+      ["📞 Annonce de l'appel du Père Noël", async () => {
+        if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
+        L.set("annonces", L.get("annonces", []).filter((x) => x !== "appel_pn"));
+        if (window.appelTest) { await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
+      }],
+      ["📞 Appeler le Père Noël", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
       ["🔊 Écouter les phrases d'Hector", () => {
         menu.innerHTML = '<div class="s">Touche une phrase pour l\'écouter</div>';
@@ -512,6 +550,16 @@ window.MODE_ATELIER = true;
   <button class="pour-dino" data-dino="cuisse" hidden>🍖<small>cuisse géante</small></button><button class="pour-dino" data-dino="fougere" hidden>🌿<small>fougère croquante</small></button><button class="pour-dino" data-dino="baies" hidden>🫐<small>baies du volcan</small></button>
 </div></div>
 <div id="chrono"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="fond"/><circle id="chrono-arc" cx="50" cy="50" r="44" class="arc"/></svg><div id="chrono-temps">3:00</div><div class="brosse">🪥</div><button id="chrono-stop" aria-label="Arrêter">✕</button></div>
+<button id="appel-btn">📞 Appeler le Père Noël</button>
+<div id="appel">
+  <canvas id="appel-fond" width="32" height="18"></canvas>
+  <video id="appel-video" playsinline preload="auto"></video>
+  <video id="appel-moi" playsinline muted autoplay hidden></video>
+  <div id="appel-haut"><b>Père Noël</b><span id="appel-duree">Pôle Nord</span></div>
+  <div id="appel-sonne"><div class="av">🎅</div><b>Père Noël</b><span>Pôle Nord · appel vidéo…</span></div>
+  <div id="appel-fin" hidden><b>Appel terminé</b><span id="appel-fin-duree"></span></div>
+  <button id="appel-raccrocher" aria-label="Raccrocher">📞</button>
+</div>
 <button id="enveloppe">✉️ Un message du Père Noël !</button>
 <div id="video-pn"><button class="fermer" aria-label="Fermer">✕</button><video playsinline controls preload="none"></video></div>
 <button id="photo-lettre">📷 Montre au Père Noël</button><input id="photo-fichier" type="file" accept="image/*" capture="environment" hidden>
@@ -1106,7 +1154,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (await annonceLibre()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1677,7 +1725,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-20-oie-v42"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-21-appel-v43"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2585,6 +2633,101 @@ var damesEnCours = false;
   <div id="oie-defi" hidden><p></p><button>J'ai réussi ! ⭐</button></div>
   <button id="oie-de">🎲 Lance le dé !</button>
 </div>
+<script>
+/* ---------- l'appel vidéo du Père Noël : un crédit magique, rappel possible jusqu'au soir ---------- */
+(function () {
+  const BASE = FONCTION.replace("/functions/v1/marmotte", "");
+  let info = null, lien = null, lienT = 0, enCours = false, annonceEnCours = false, camera = null, boucleFond = null, debut = 0, sonnerie = null;
+  const $a = (id) => document.getElementById(id), video = $a("appel-video");
+  const mmss = (s) => String(Math.floor(s / 60)).padStart(1, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  async function obtenirLien() {
+    if (lien && Date.now() - lienT < 90 * 60000) return lien;
+    const r = await fetch(BASE + "/storage/v1/object/sign/marmotte-messages/" + info.chemin, { method: "POST",
+      headers: { apikey: CLE_PUBLIQUE, Authorization: "Bearer " + CLE_PUBLIQUE, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 7200 }) });
+    const d = await r.json(); if (!d.signedURL) throw new Error("pas de lien");
+    lien = BASE + "/storage/v1" + d.signedURL; lienT = Date.now(); return lien;
+  }
+  async function regarder() {
+    try { info = await rpcAvec("appel_pn_etat", {}); } catch { return; }
+    const actif = !!(info && info.actif && info.chemin);
+    document.body.classList.toggle("appel-pn", actif);
+    if (actif) obtenirLien().catch(() => {});
+  }
+  setTimeout(regarder, 4000); setInterval(regarder, 120000);
+
+  // la sonnerie (faite par le téléphone, pas de fichier)
+  function sonner() {
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)(); const g = ac.createGain(); g.gain.value = 0; g.connect(ac.destination);
+      for (const f of [523.25, 659.25]) { const o = ac.createOscillator(); o.type = "sine"; o.frequency.value = f; o.connect(g); o.start(); }
+      const t = ac.currentTime;
+      for (let k = 0; k < 3; k++) { const a = t + k * 2; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(.18, a + .05); g.gain.setValueAtTime(.18, a + 1.1); g.gain.linearRampToValueAtTime(0, a + 1.2); }
+      sonnerie = ac; setTimeout(() => { if (ac.state !== "closed") ac.close().catch(() => {}); }, 6500);
+    } catch {}
+  }
+  function fondFlou() { // le fond flou aux couleurs de la vidéo
+    const c = $a("appel-fond"), x = c.getContext("2d");
+    boucleFond = setInterval(() => { try { if (video.readyState >= 2) x.drawImage(video, 0, 0, c.width, c.height); } catch {} }, 250);
+  }
+  async function appeler() {
+    if (enCours || !info || !info.actif || (typeof etat !== "undefined" && etat !== "repos")) return;
+    enCours = true; videoEnCours = true; derniereActivite = Date.now();
+    try { speechSynthesis.cancel(); } catch {}
+    try { debloquerVoix(); } catch {}
+    $a("appel").classList.add("ouvert"); $a("appel-sonne").hidden = false; $a("appel-fin").hidden = true; $a("appel-duree").textContent = "Pôle Nord";
+    // la vidéo est « débloquée » pendant le toucher, pour que le son marche ensuite sur l'iPhone
+    let url = lien;
+    if (url) { video.src = url; video.muted = false; video.play().then(() => video.pause()).catch(() => {}); }
+    sonner();
+    // le petit carré avec le visage d'Aaron (rien n'est enregistré ni envoyé)
+    navigator.mediaDevices && navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
+      .then((s) => { camera = s; const m = $a("appel-moi"); m.srcObject = s; m.hidden = false; m.play().catch(() => {}); }).catch(() => {});
+    try { if (!url) { url = await obtenirLien(); video.src = url; } } catch { url = null; }
+    await new Promise((r) => setTimeout(r, 5600));
+    if (!enCours) return;
+    if (!url) { $a("appel-sonne").querySelector("span").textContent = "Le Père Noël ne répond pas… Réessaie un peu plus tard !"; await new Promise((r) => setTimeout(r, 2500)); return fin(false, true); }
+    $a("appel-sonne").hidden = true; video.currentTime = 0; video.muted = false;
+    try { await video.play(); } catch { video.muted = true; try { await video.play(); } catch {} }
+    debut = Date.now(); fondFlou();
+    const minuterie = setInterval(() => { if (!enCours) return clearInterval(minuterie); $a("appel-duree").textContent = mmss((Date.now() - debut) / 1000); derniereActivite = Date.now(); }, 1000);
+    video.onended = () => fin(true);
+    video.onerror = () => fin(false);
+  }
+  async function fin(complet, rien) {
+    if (!enCours) return;
+    enCours = false; clearInterval(boucleFond); video.onended = null; video.onerror = null;
+    const duree = debut ? (Date.now() - debut) / 1000 : 0;
+    const vuPresque = complet || (video.duration && video.currentTime > video.duration * .85);
+    try { video.pause(); } catch {}
+    try { if (sonnerie && sonnerie.state !== "closed") sonnerie.close().catch(() => {}); } catch {}
+    if (camera) { camera.getTracks().forEach((t) => t.stop()); camera = null; } $a("appel-moi").hidden = true;
+    if (!rien) { $a("appel-fin").hidden = false; $a("appel-fin-duree").textContent = mmss(duree); await new Promise((r) => setTimeout(r, 1800)); }
+    $a("appel").classList.remove("ouvert"); video.removeAttribute("src"); video.load(); debut = 0; videoEnCours = false; derniereActivite = Date.now();
+    if (rien) return;
+    let r = null; try { r = await rpcAvec("appel_pn_fait", { complet: !!vuPresque, duree: Math.round(duree) }); } catch {}
+    const t = r && r.premiere
+      ? "Alors, c'était comment ? Le Père Noël t'a montré son laboratoire où il teste les jouets ! Et la machine des lutins dit que tu es presque sage… Encore un petit effort avec les dents du soir, et tu seras sur la liste des enfants sages !"
+      : vuPresque ? "Tu as encore parlé avec le Père Noël ! Tu as de la chance, mon copain !"
+      : "Oh, l'appel a coupé ! Ce n'est pas grave : tu peux rappeler le Père Noël quand tu veux aujourd'hui.";
+    setEtat("parle"); dire(t); if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {}
+    await jouer(null, t);
+    if (!verifierDodo()) setEtat("repos");
+  }
+  $a("appel-btn").addEventListener("click", appeler);
+  $a("appel-raccrocher").addEventListener("click", () => fin(false, !debut));
+  // l'annonce du crédit magique (une seule fois), dans la chaîne des annonces
+  window.annonceAppelPN = async () => {
+    if (annonceEnCours || !info || !info.actif || !voixDebloquee) return false;
+    let a = false; try { a = (await rpcAvec("annonce_a_faire", { nom: "appel_pn" })) === true; } catch {}
+    if (!a) return false;
+    annonceEnCours = true; rpcAvec("annonce_faite", { nom: "appel_pn" }).catch(() => {});
+    const t = "Aaron ! J'ai une nouvelle incroyable ! Aujourd'hui, tu as un crédit magique : tu peux appeler le Père Noël en visio, comme au téléphone ! Appuie sur le bouton vert avec le téléphone !";
+    setEtat("parle"); if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {} dire(t); await jouer(null, t);
+    annonceEnCours = false; return true;
+  };
+  window.appelTest = { regarder, appeler, fin, info: () => info };
+})();
+</script>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->
 <script type="importmap">{"imports":{"three":"./lib/three-0.170/three.module.min.js","three/addons/":"./lib/three-0.170/"}}</script>
 <script type="module">
