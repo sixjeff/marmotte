@@ -485,7 +485,7 @@ window.MODE_ATELIER = true;
       ["📞 Annonce de l'appel du Père Noël", async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
         L.set("annonces", L.get("annonces", []).filter((x) => x !== "appel_pn"));
-        if (window.appelTest) { await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
+        if (window.appelTest) { appelTest.reset(); await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
       }],
       ["📞 Appeler le Père Noël", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
@@ -1725,7 +1725,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-21-appel-v43"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-21-appel-v44"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2647,10 +2647,12 @@ var damesEnCours = false;
     const d = await r.json(); if (!d.signedURL) throw new Error("pas de lien");
     lien = BASE + "/storage/v1" + d.signedURL; lienT = Date.now(); return lien;
   }
-  async function regarder() {
+  let annonceFaite = false;
+  async function regarder() { // le bouton n'apparaît qu'une fois que Marmotte a annoncé le crédit magique
     try { info = await rpcAvec("appel_pn_etat", {}); } catch { return; }
     const actif = !!(info && info.actif && info.chemin);
-    document.body.classList.toggle("appel-pn", actif);
+    if (actif && !annonceFaite) { try { annonceFaite = (await rpcAvec("annonce_a_faire", { nom: "appel_pn" })) !== true; } catch {} }
+    document.body.classList.toggle("appel-pn", actif && annonceFaite && !annonceEnCours);
     if (actif) obtenirLien().catch(() => {});
   }
   setTimeout(regarder, 4000); setInterval(regarder, 120000);
@@ -2721,11 +2723,14 @@ var damesEnCours = false;
     let a = false; try { a = (await rpcAvec("annonce_a_faire", { nom: "appel_pn" })) === true; } catch {}
     if (!a) return false;
     annonceEnCours = true; rpcAvec("annonce_faite", { nom: "appel_pn" }).catch(() => {});
-    const t = "Aaron ! J'ai une nouvelle incroyable ! Aujourd'hui, tu as un crédit magique : tu peux appeler le Père Noël en visio, comme au téléphone ! Appuie sur le bouton vert avec le téléphone !";
-    setEtat("parle"); if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {} dire(t); await jouer(null, t);
-    annonceEnCours = false; return true;
+    const t1 = "Aaron ! J'ai une nouvelle incroyable ! Aujourd'hui, tu as un crédit magique : tu peux appeler le Père Noël en visio, comme au téléphone ! Regarde bien… Abracadabra !";
+    setEtat("parle"); if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {} dire(t1); await jouer(null, t1);
+    annonceFaite = true; annonceEnCours = false; document.body.classList.add("appel-pn"); // le bouton apparaît maintenant
+    const t2 = "Voilà le téléphone magique ! Appuie sur le bouton vert pour appeler le Père Noël !";
+    dire(t2); await jouer(null, t2);
+    return true;
   };
-  window.appelTest = { regarder, appeler, fin, info: () => info };
+  window.appelTest = { regarder, appeler, fin, info: () => info, reset: () => { annonceFaite = false; document.body.classList.remove("appel-pn"); } };
 })();
 </script>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->

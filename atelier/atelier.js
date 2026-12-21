@@ -127,7 +127,7 @@ window.MODE_ATELIER = true;
       ["📞 Annonce de l'appel du Père Noël", async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
         L.set("annonces", L.get("annonces", []).filter((x) => x !== "appel_pn"));
-        if (window.appelTest) { await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
+        if (window.appelTest) { appelTest.reset(); await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
       }],
       ["📞 Appeler le Père Noël", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
