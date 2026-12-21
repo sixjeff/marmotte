@@ -487,7 +487,7 @@ window.MODE_ATELIER = true;
         L.set("annonces", L.get("annonces", []).filter((x) => x !== "appel_pn"));
         if (window.appelTest) { appelTest.reset(); await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
       }],
-      ["📞 Appeler le Père Noël", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
+      ["📞 Appeler le Père Noël (console magique)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
       ["🔊 Écouter les phrases d'Hector", () => {
         menu.innerHTML = '<div class="s">Touche une phrase pour l\'écouter</div>';
@@ -550,13 +550,13 @@ window.MODE_ATELIER = true;
   <button class="pour-dino" data-dino="cuisse" hidden>🍖<small>cuisse géante</small></button><button class="pour-dino" data-dino="fougere" hidden>🌿<small>fougère croquante</small></button><button class="pour-dino" data-dino="baies" hidden>🫐<small>baies du volcan</small></button>
 </div></div>
 <div id="chrono"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="fond"/><circle id="chrono-arc" cx="50" cy="50" r="44" class="arc"/></svg><div id="chrono-temps">3:00</div><div class="brosse">🪥</div><button id="chrono-stop" aria-label="Arrêter">✕</button></div>
-<button id="appel-btn">📞 Appeler le Père Noël</button>
+<button id="appel-btn">✨ Console magique 🎅</button>
 <div id="appel">
   <canvas id="appel-fond" width="32" height="18"></canvas>
   <video id="appel-video" playsinline preload="auto"></video>
   <video id="appel-moi" playsinline muted autoplay hidden></video>
   <div id="appel-haut"><b>Père Noël</b><span id="appel-duree">Pôle Nord</span></div>
-  <div id="appel-sonne"><div class="av">🎅</div><b>Père Noël</b><span>Pôle Nord · appel vidéo…</span></div>
+  <div id="appel-sonne"><div class="av">🎅</div><b>Père Noël</b><span>Console magique · appel vidéo…</span></div>
   <div id="appel-fin" hidden><b>Appel terminé</b><span id="appel-fin-duree"></span></div>
   <button id="appel-raccrocher" aria-label="Raccrocher">📞</button>
 </div>
@@ -1725,7 +1725,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-21-appel-v44"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-21-appel-v45"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2708,9 +2708,9 @@ var damesEnCours = false;
     if (rien) return;
     let r = null; try { r = await rpcAvec("appel_pn_fait", { complet: !!vuPresque, duree: Math.round(duree) }); } catch {}
     const t = r && r.premiere
-      ? "Alors, c'était comment ? Le Père Noël t'a montré son laboratoire où il teste les jouets ! Et la machine des lutins dit que tu es presque sage… Encore un petit effort avec les dents du soir, et tu seras sur la liste des enfants sages !"
+      ? "Alors, c'était comment ? Le Père Noël t'a montré son laboratoire où il teste les jouets ! Et la machine des lutins dit que tu es presque sage… Encore un petit effort avec les dents du soir, et tu seras sur la liste des enfants sages ! Et n'oublie pas : la console magique marche encore jusqu'à ce soir."
       : vuPresque ? "Tu as encore parlé avec le Père Noël ! Tu as de la chance, mon copain !"
-      : "Oh, l'appel a coupé ! Ce n'est pas grave : tu peux rappeler le Père Noël quand tu veux aujourd'hui.";
+      : "Oh, l'appel a coupé ! Ce n'est pas grave : tu peux rappeler le Père Noël avec la console magique jusqu'à ce soir. Après, ton crédit magique sera fini.";
     setEtat("parle"); dire(t); if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {}
     await jouer(null, t);
     if (!verifierDodo()) setEtat("repos");
@@ -2723,10 +2723,10 @@ var damesEnCours = false;
     let a = false; try { a = (await rpcAvec("annonce_a_faire", { nom: "appel_pn" })) === true; } catch {}
     if (!a) return false;
     annonceEnCours = true; rpcAvec("annonce_faite", { nom: "appel_pn" }).catch(() => {});
-    const t1 = "Aaron ! J'ai une nouvelle incroyable ! Aujourd'hui, tu as un crédit magique : tu peux appeler le Père Noël en visio, comme au téléphone ! Regarde bien… Abracadabra !";
+    const t1 = "Aaron ! J'ai une nouvelle incroyable ! Les lutins m'ont prêté la console magique ! Avec elle, tu peux appeler le Père Noël en visio, et le voir pour de vrai ! Mais attention : ton crédit magique ne dure qu'une journée. C'est seulement aujourd'hui, jusqu'à ce soir. Regarde bien… Abracadabra !";
     setEtat("parle"); if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {} dire(t1); await jouer(null, t1);
     annonceFaite = true; annonceEnCours = false; document.body.classList.add("appel-pn"); // le bouton apparaît maintenant
-    const t2 = "Voilà le téléphone magique ! Appuie sur le bouton vert pour appeler le Père Noël !";
+    const t2 = "Voilà la console magique ! Appuie dessus pour appeler le Père Noël !";
     dire(t2); await jouer(null, t2);
     return true;
   };

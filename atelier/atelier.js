@@ -129,7 +129,7 @@ window.MODE_ATELIER = true;
         L.set("annonces", L.get("annonces", []).filter((x) => x !== "appel_pn"));
         if (window.appelTest) { appelTest.reset(); await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
       }],
-      ["📞 Appeler le Père Noël", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
+      ["📞 Appeler le Père Noël (console magique)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
       ["🔊 Écouter les phrases d'Hector", () => {
         menu.innerHTML = '<div class="s">Touche une phrase pour l\'écouter</div>';
