@@ -29,7 +29,7 @@
   document.head.insertAdjacentHTML("beforeend", `<style>
 .rondecole{position:fixed;border-radius:50%;border:4px solid #fff;font-size:28px;padding:0;background:radial-gradient(circle at 35% 30%,#d9f7c8,#5fae4b);box-shadow:0 5px 0 #3d7a2e}
 .ec{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;gap:14px;overflow:auto;box-sizing:border-box;padding:calc(env(safe-area-inset-top) + 26px) 18px calc(env(safe-area-inset-bottom) + 24px);text-align:center;font-size:18px;color:#3b2b1b}.ec[hidden]{display:none}
-.ec h2:first-child{max-width:calc(100% - 104px)}.ec>p:first-child{max-width:calc(100% - 104px)}#ec-lecon,#ec-devoirs,#ec-sac{justify-content:safe center}.ec h2{margin:0;font-size:24px;line-height:1.2}.ec p{margin:0;line-height:1.35}.ec button{font-family:inherit}
+.ec>h2:first-child{max-width:calc(100% - 104px)}.ec>p:first-child{max-width:calc(100% - 104px)}#ec-lecon,#ec-devoirs,#ec-sac{justify-content:safe center}.ec h2{margin:0;font-size:24px;line-height:1.2}.ec p{margin:0;line-height:1.35}.ec button{font-family:inherit}
 .ec .x{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 22px);width:42px;height:42px;border:0;border-radius:50%;background:rgba(255,255,255,.92);font-size:20px;color:#555;box-shadow:0 2px 8px #0003}
 .ec .go{min-width:220px;min-height:60px;border:0;border-radius:32px;background:#6cc36c;color:#fff;font-size:21px;font-weight:bold;box-shadow:0 5px 0 #3f8f3f;padding:0 22px}.ec .go:disabled{opacity:.45}
 .ec .rep{display:grid;gap:12px;width:min(100%,360px)}.ec .rep button{min-height:60px;border-radius:20px;border:3px solid #dbe6f3;background:#fff;font-size:20px;font-weight:bold;color:#2b4a6f;padding:8px 12px}
@@ -40,7 +40,7 @@
 #ec-classe{background:linear-gradient(#cfe9ff,#f8f1dc);justify-content:center}#ec-classe .t{background:#2f6b4a;border:10px solid #b98148;border-radius:14px;color:#fff;padding:18px 14px;width:min(100%,350px);box-sizing:border-box;box-shadow:0 8px 20px #0003}#ec-classe .t h2{color:#fff}
 #ec-classe img{height:min(34vh,290px);max-width:90%;object-fit:contain}
 #ec-sac{background:linear-gradient(#ffe8c9,#ffd0a0)}#ec-sac .obj{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(100%,350px)}#ec-sac .obj button{height:92px;border-radius:20px;border:3px solid #fff;background:#fffaf0;font-size:42px;line-height:1}#ec-sac .obj small{display:block;font-size:13px;font-weight:bold;color:#7a4a1f;margin-top:4px}#ec-sac .obj button.d{visibility:hidden}
-#ec-sac .sac{font-size:120px;line-height:1;position:relative}#ec-sac .sac b{display:block;filter:hue-rotate(218deg)}#ec-sac .sac.b{animation:secoue .4s}#ec-sac .sac span{position:absolute;left:36px;top:-34px;font-size:66px;animation:sort .7s cubic-bezier(.2,1.7,.4,1)}
+#ec-sac .sac{font-size:120px;line-height:1;position:relative}#ec-sac .sac b{display:block}#ec-sac .sac b img{height:170px;display:block;margin:auto}#ec-sac .sac.b{animation:secoue .4s}#ec-sac .sac span{position:absolute;left:calc(50% - 33px);top:-44px;font-size:66px;animation:sort .7s cubic-bezier(.2,1.7,.4,1)}
 #ec-lecon,#ec-devoirs{background:linear-gradient(#e4f5d8,#cfe9ff)}.ec .gros{font-size:80px;line-height:1.1}.ec .calc{font-size:52px;font-weight:bold;color:#2b4a6f}.ec .bul{background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 4px 12px #0002;width:min(100%,370px);box-sizing:border-box;line-height:1.4}
 #ec-carnet .page{background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 14px #0003;width:min(100%,350px);box-sizing:border-box;display:flex;flex-direction:column;gap:10px;align-items:center}#ec-carnet .mot{font-size:19px;color:#b0305a;font-style:italic}#ec-carnet .nav{display:flex;gap:16px}#ec-carnet .nav button{width:64px;height:54px;border:0;border-radius:18px;background:#5b8fe0;color:#fff;font-size:24px}#ec-carnet .nav button:disabled{opacity:.3}
 #photoc{position:relative;width:min(92vw,360px);height:300px;border:10px solid #fff;box-shadow:0 8px 22px #0005;background:linear-gradient(#bfe3ff 0 55%,#d9b98a 55%);overflow:hidden;border-radius:4px}#photoc .tab{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#2f6b4a;border:5px solid #b98148;color:#fff;border-radius:6px;padding:5px 12px;font-size:14px;font-weight:bold;white-space:nowrap}#photoc div.e{position:absolute;text-align:center;font-size:12px;font-weight:bold;transform:translateX(-50%)}#photoc div.e img{display:block;width:100%}#photoc div.e span{position:absolute;left:50%;top:-6%;transform:translateX(-50%);font-size:24px}#photoc div.e em{font-style:normal;background:#fffc;border-radius:6px;padding:0 5px;position:relative;top:-8px}</style>`);
@@ -97,8 +97,9 @@
     const b = el('<button class="go">🔔 Appeler Marmotte</button>'); cl.appendChild(b);
     b.onclick = async () => { sorti = Date.now(); cl.hidden = true; occuper(false); if (!voixDebloquee) { try { debloquerVoix(); } catch {} } if (verifierDodo()) return; await parle("Coucou Aaron ! Madame Noisette m'a laissée sortir un petit moment pour te voir ! Tout va bien ?"); if (!verifierDodo()) setEtat("repos"); };
   }
+  const sacAuDos = () => { const { j, h } = quand(), c = classe(j); return !!(c && fait("ok") && h >= 6.5 && h * 60 < c[0][0]); }; // le matin, prête à partir ; en classe il est posé à côté d'elle
   function surveiller() {
-    if (!E || !window.marmotte3D) return; const o = ou(), libre = Date.now() - sorti < 45 * 60000 || etat !== "repos" || damesEnCours || enCours;
+    if (!E || !window.marmotte3D) return; if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(sacAuDos()); const o = ou(), libre = Date.now() - sorti < 45 * 60000 || etat !== "repos" || damesEnCours || enCours;
     if (o && !libre && (cl.hidden || cl.dataset.o !== o) && (cl.dataset.o === o || !videoEnCours || !cl.hidden)) { cl.dataset.o = o; dessinerClasse(o); cl.hidden = false; occuper(true); }
     else if (!o && !cl.hidden) { cl.hidden = true; occuper(false); }
   }
@@ -108,7 +109,7 @@
   function jeuSac() {
     return new Promise((fin) => {
       const bons = melange(BON).slice(0, 4), rig = melange(RIGOLO).slice(0, 2), partir = () => { taire(); sac.hidden = true; fin(); }; let reste = 4;
-      sac.innerHTML = ""; const p = el("<p>Mets dans le cartable ce qu'il faut pour l'école !</p>"), g = el('<div class="obj"></div>'), s = el('<div class="sac"><b>🎒</b></div>'); sac.append(el("<h2>Le cartable de Marmotte</h2>"), p, g, s); croix(sac, partir);
+      sac.innerHTML = ""; const p = el("<p>Mets dans le cartable ce qu'il faut pour l'école !</p>"), g = el('<div class="obj"></div>'), s = el('<div class="sac"><b><img src="noel/cartable.webp?v=1" alt="Le cartable de Marmotte"></b></div>'); sac.append(el("<h2>Le cartable de Marmotte</h2>"), p, g, s); croix(sac, partir);
       for (const [e, t] of melange(bons.concat(rig))) { const b = el(`<button>${e}<small>${t}</small></button>`); b.onclick = async () => {
         if (rig.some((x) => x[0] === e)) { const r = "Hihi ! " + t[0].toUpperCase() + t.slice(1) + " à l'école ? Mais non !"; p.textContent = r; voix(r); return; }
         b.className = "d"; b.disabled = true; s.classList.remove("b"); void s.offsetWidth; s.classList.add("b"); reste--;

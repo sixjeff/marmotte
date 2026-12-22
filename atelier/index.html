@@ -3357,14 +3357,18 @@ try {
     return { set visible(v) { teinte.value = v ? 1 : 0; for (const [i, x, y, z, a, b, c] of v ? LISSE : avant) { P.setXYZ(i, x, y, z); N.setXYZ(i, a, b, c); } P.needsUpdate = N.needsUpdate = true; } };
   }
   const estDans = (m, g) => { while (m) { if (m === g) return true; m = m.parent; } return false; };
+  let sacCharge = null, sacDemande = false, sacAuDos = false; // le cartable de Meshy : posé à côté d'elle, ou sur son dos les matins d'école
   function faireCartable() {
-    const a = new THREE.Group(), bleu = mat(0x2f6fd6), fonce = mat(0x1f4fa0), jaune = mat(0xffc83d);
-    const boite = (l, h, p, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), m); o.position.set(x, y, z); a.add(o); return o; };
-    boite(.38, .36, .15, bleu, 0, .18, 0); boite(.4, .17, .17, fonce, 0, .29, .008); boite(.26, .13, .05, fonce, 0, .1, .085);
-    for (const x of [-.1, .1]) { boite(.035, .16, .012, jaune, x, .25, .098); boite(.06, .045, .02, jaune, x, .185, .102); }
-    const an = new THREE.Mesh(new THREE.TorusGeometry(.055, .014, 8, 20, Math.PI), jaune); an.position.set(0, .37, 0); a.add(an);
-    a.position.set(.02, -.8, .8); a.rotation.y = -.12; sc.add(a); return a;
+    if (!sacCharge) { if (!sacDemande) { sacDemande = true; chargeur.loadAsync("modeles/cartable.glb?v=1").then((m) => { sacCharge = m.scene; if (voulus.cartable && !objets.cartable) objet("cartable", true); }).catch(() => { sacDemande = false; }); } return null; }
+    const a = new THREE.Group(); a.add(sacCharge); objets.cartable = a; placerSac(); if (plein) setTimeout(() => { if (plein) a.visible = false; }, 0); return a;
   }
+  function placerSac() {
+    const a = objets.cartable; if (!a) return; let os = null, inv = null;
+    sc.traverse((m) => { if (m.isSkinnedMesh && m.skeleton.bones.includes(dos)) { os = m; inv = m.skeleton.boneInverses[m.skeleton.bones.indexOf(dos)]; } });
+    if (sacAuDos && os) { const M = new THREE.Matrix4().multiplyMatrices(inv, new THREE.Matrix4().compose(new THREE.Vector3(0, -.02, -.47), new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, Math.PI, 0)), new THREE.Vector3(1, 1, 1).multiplyScalar(.4))); dos.add(a); M.decompose(a.position, a.quaternion, a.scale); }
+    else { sc.add(a); a.scale.setScalar(.25); a.position.set(-.56, -.8 + .206, .72); a.rotation.set(0, .3, 0); }
+  }
+  function cartableAuDos(oui) { if (sacAuDos === !!oui) return; sacAuDos = !!oui; placerSac(); }
   function faireBonnet() {
     if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance) return null; const os = dinoObj.o.getObjectByName("head_02") || dinoObj.o.getObjectByName("head_01"); if (!os) return null;
     const a = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(.1, .2, 24), mat(0xd62828)); c.position.y = .1; a.add(c);
@@ -3376,7 +3380,7 @@ try {
   var camAnim = null, camSapin = false, plein = null, lieu = ''; // var : la boucle 3D démarre avant ces lignes
   const CAM0 = { p: new THREE.Vector3(0, .15, 6.2), r: new THREE.Vector3(0, .12, 0) }, camRegard = CAM0.r.clone();
   function vueSapin(oui, ms = 1500) { // zoom sur les paquets au pied du sapin, ou retour à la vue normale
-    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); }
+    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); if (objets.cartable) objets.cartable.visible = false; }
     camSapin = !!oui; const t = Math.tan(THREE.MathUtils.degToRad(14)) * 2, d = Math.max(1.12 / (t * cam.aspect), .95 / t), but = oui ? { p: new THREE.Vector3(-1.04, -.18, d + .2), r: new THREE.Vector3(-1.04, -.44, .1) } : CAM0;
     return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
   }
@@ -3388,7 +3392,7 @@ try {
     if (window.apresCamera) { const k = cv.offsetTop + '/' + cv.offsetHeight + '/' + cv.offsetWidth; if (k !== lieu) { lieu = k; window.apresCamera(); } } // la bulle a poussé Marmotte : les paquets suivent
     if (!camAnim) return; const a = camAnim, u = Math.min(1, (performance.now() - a.t0) / a.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     cam.position.lerpVectors(a.p0, a.but.p, e); camRegard.lerpVectors(a.r0, a.but.r, e); cam.lookAt(camRegard); cam.updateMatrixWorld();
-    if (window.apresCamera) window.apresCamera(); if (u >= 1) { camAnim = null; if (!camSapin && plein) { plein = null; cv.classList.remove('plein'); cam.clearViewOffset(); cadrer(); if (window.apresCamera) window.apresCamera(); } a.ok(); }
+    if (window.apresCamera) window.apresCamera(); if (u >= 1) { camAnim = null; if (!camSapin && plein) { plein = null; cv.classList.remove('plein'); cam.clearViewOffset(); cadrer(); if (objets.cartable) objets.cartable.visible = !!voulus.cartable; if (window.apresCamera) window.apresCamera(); } a.ok(); }
   }
   function ecranDe(x, y, z) { const v = new THREE.Vector3(x, y, z).project(cam), r = cv.getBoundingClientRect(), s = document.getElementById("scene").getBoundingClientRect(); return { x: r.left - s.left + (v.x + 1) / 2 * r.width, y: r.top - s.top + (1 - v.y) / 2 * r.height }; }
 
@@ -3403,7 +3407,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3824,8 +3828,8 @@ $o("oie-de").addEventListener("click", () => {
 $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
-<script src="noel.js?v=3"></script>
-<script src="ecole.js?v=1"></script>
+<script src="noel.js?v=4"></script>
+<script src="ecole.js?v=2"></script>
 <script type="module" src="echelles.js?v=1"></script>
 </body>
 </html>

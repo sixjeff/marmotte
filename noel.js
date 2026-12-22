@@ -93,7 +93,7 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
       n++; b.classList.remove("s"); void b.offsetWidth; b.classList.add("s"); eclats(n < 3 ? 6 : 26); if (n === 3) { b.onclick = null; setTimeout(ok, 450); } else q("p").textContent = n === 1 ? "Encore !" : "Encore une fois !";
     }; });
     try { speechSynthesis.cancel(); lecteur.pause(); } catch {}
-    b.innerHTML = c.id === "jeu" ? '<img class="plat" src="echelles/fond.jpg?v=1" alt="">' : `<span class="c">${c.ico}</span>`; q("h3").textContent = c.titre; q("p").textContent = c.apres;
+    b.innerHTML = c.id === "jeu" ? '<img class="plat" src="echelles/fond.jpg?v=1" alt="">' : (c.id === "cartable" ? '<img src="noel/cartable.webp?v=1" alt="" style="animation:sort .8s cubic-bezier(.2,1.7,.4,1)">' : `<span class="c">${c.ico}</span>`); q("h3").textContent = c.titre; q("p").textContent = c.apres;
     etatN[c.id] = true; rpcAvec("noel_ouvert", { nom: c.id }).catch(() => {}); dessiner();
     const fin = new Promise((ok) => { q(".ok").onclick = ok; }); q(".ok").hidden = false;
     await Promise.race([dit, attendre(300)]); jouer(null, c.apres).catch(() => {}); await fin;
@@ -123,7 +123,7 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
     return false;
   };
   async function regarder() { if (enCours || !phase()) { return; } if (zoom && verifierDodo()) { await zoomer(false); } await lire(); if (!enCours && !bouge) dessiner(); }
-  for (const c of CADEAUX) new Image().src = "noel/" + c.img + ".webp?v=1"; // prêts avant qu'on les voie
+  new Image().src = "noel/cartable.webp?v=1"; for (const c of CADEAUX) new Image().src = "noel/" + c.img + ".webp?v=1"; // prêts avant qu'on les voie
   (async () => { for (let i = 0; i < 100; i++) { if (window.marmotte3D && marmotte3D.ecranDe && document.getElementById("scene").clientHeight) break; await attendre(150); } await regarder(); setTimeout(dessiner, 1500); setTimeout(dessiner, 4000); })(); // les paquets sont là dès l'ouverture setInterval(regarder, 60000); addEventListener("resize", dessiner);
   setInterval(async () => { if (etat !== "repos") return; if (await annonceNoel() && !verifierDodo()) setEtat("repos"); }, 30000);
   window.noelTest = { zoomer, zoom: () => zoom, reset: () => { etatN = null; enCours = false; bouge = false; if (zoom) { zoom = false; document.body.classList.remove("zsapin", "pret"); retour.hidden = true; marmotte3D.vueSapin(false, 1); } taire(); ov.hidden = true; videoEnCours = false; pied.innerHTML = ""; for (const o of Object.keys(montre)) { marmotte3D.objet(o, false); delete montre[o]; } }, regarder, ouvrir: (id) => ouvrirPaquet(CADEAUX.find((c) => c.id === id)), etat: () => etatN };
