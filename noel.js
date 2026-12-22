@@ -7,21 +7,28 @@
     return { j: p.year + "-" + p.month + "-" + p.day, h: (+p.hour % 24) + +p.minute / 60 };
   };
   const CADEAUX = [
-    { id: "echarpe", img: "rouge", pour: "Marmotte", x: -1.08, z: 1.05, t: .34, ico: "🧣", titre: "Une écharpe rouge !",
+    { id: "echarpe", img: "rouge", pour: "Marmotte", x: -1.33, z: .02, t: .27, ico: "🧣", titre: "Une écharpe rouge !",
       avant: "Oh ! Celui-là, c'est écrit Marmotte ! Il est pour moi ! Tu veux bien m'aider à l'ouvrir ?", apres: "Une belle écharpe rouge ! Elle est toute douce ! Regarde, je la mets tout de suite. Comment tu me trouves ?" },
-    { id: "cartable", img: "bleu", pour: "Marmotte", x: -.72, z: 1.05, t: .48, ico: "🎒", titre: "Un cartable tout neuf !",
+    { id: "cartable", img: "bleu", pour: "Marmotte", x: -1.1, z: -.06, t: .4, ico: "🎒", titre: "Un cartable tout neuf !",
       avant: "Encore un pour moi ? Il est tout en hauteur, celui-là… Ouvre vite !", apres: "Un cartable ? Mais… pourquoi le Père Noël m'a apporté un cartable ? C'est un vrai mystère ! Je vais le garder à côté de moi, on trouvera bien pourquoi !" },
-    { id: "bonnet", img: "vert", pour: "Hector", x: -.36, z: 1.05, t: .34, ico: "🎅", titre: "Un mini bonnet de Noël !",
+    { id: "bonnet", img: "vert", pour: "Hector", x: -.88, z: .06, t: .25, ico: "🎅", titre: "Un mini bonnet de Noël !",
       avant: "Celui-là, il est pour Hector ! Regarde, il trépigne ! Ouvre-le pour lui !", apres: "Un mini bonnet de Noël, juste à la taille d'Hector ! Oh, regarde comme il est mignon !" },
-    { id: "jeu", img: "dore", pour: "Aaron", x: .06, z: 1.05, t: .42, ico: "🪜", titre: "Le jeu des échelles de la montagne magique !",
+    { id: "jeu", img: "dore", pour: "Aaron", x: -.65, z: 0, t: .31, ico: "🪜", titre: "Le jeu des échelles de la montagne magique !",
       avant: "Et le paquet doré, le plus beau de tous… il est pour toi, Aaron ! Vas-y, ouvre-le !", apres: "Waouh ! Le jeu des échelles de la montagne magique ! On peut y jouer tous les deux, et même à quatre avec papa et maman ! Regarde bien le bouton des jeux !" },
   ];
   document.head.insertAdjacentHTML("beforeend", `<style>
 #pied{position:absolute;inset:0;pointer-events:none;z-index:2}#pied>*{position:absolute;transform:translate(-50%,-100%)}
 #pied .pq{pointer-events:auto;border:0;background:none;padding:0;filter:drop-shadow(0 4px 4px rgba(30,40,70,.35))}#pied .pq img{display:block;height:100%}
-#pied .pq span{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);background:#fffbe9;border:1.5px solid #e0b64a;border-radius:8px;padding:1px 6px;font-size:12px;font-weight:bold;color:#7a4a1f;white-space:nowrap}
-#pied .pq:nth-child(even) span{bottom:-31px}#pied .pq.vite{animation:pqSaute 1.1s ease-in-out infinite}@keyframes pqSaute{0%,60%,100%{transform:translate(-50%,-100%)}20%{transform:translate(-50%,-116%) rotate(-5deg)}40%{transform:translate(-50%,-103%) rotate(5deg)}}
-#pied .lait{font-size:34px;line-height:1;filter:drop-shadow(0 3px 3px rgba(30,40,70,.3))}
+#pied .pq span{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);background:#fffbe9;border:2px solid #e0b64a;border-radius:10px;padding:2px 7px;font-size:14px;font-weight:bold;color:#7a4a1f;white-space:nowrap;opacity:0;transition:opacity .4s}
+.zsapin.pret #pied .pq span{opacity:1}.zsapin.pret #pied .pq:nth-of-type(even) span{bottom:-36px}
+#pied .pq.vite{animation:pqSaute 1.9s ease-in-out infinite}@keyframes pqSaute{0%,55%,100%{transform:translate(-50%,-100%)}18%{transform:translate(-50%,-109%) rotate(-4deg)}36%{transform:translate(-50%,-102%) rotate(4deg)}}
+#pied .zone{pointer-events:auto;border:0;background:none;padding:0}
+#pied .lait{line-height:1;filter:drop-shadow(0 3px 3px rgba(30,40,70,.3))}
+#pied .lum{border-radius:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%);animation:lum 1.5s ease-in-out infinite}@keyframes lum{0%,100%{opacity:.1}50%{opacity:1}}
+body>*{transition:opacity .5s}body.zsapin>*:not(#scene):not(#ouvre):not(#sapin-retour):not([id^="atl"]){opacity:0!important;pointer-events:none!important}
+body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origin:22% 64%}body.zsapin::before{transform:scale(1.9)}
+#m3d.plein{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;transform:none!important}.zsapin #bulle{z-index:3;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 100px);width:max-content;max-width:86vw;box-sizing:border-box;min-height:0;font-size:18px}.zsapin #bulle::after,.zsapin #bulle::before{display:none}
+#sapin-retour{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom) + 26px);z-index:40;min-height:58px;padding:0 24px;border:0;border-radius:30px;background:#fff;color:#2b4a6f;font-size:19px;font-weight:bold;font-family:inherit;box-shadow:0 4px 14px #0004}#sapin-retour[hidden]{display:none}
 .dodo #pied .pq,.ecoute #pied .pq{pointer-events:none}
 #ouvre{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 45%,rgba(255,226,140,.96),rgba(190,40,40,.96));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:20px;box-sizing:border-box}#ouvre[hidden]{display:none}
 #ouvre .b{width:min(70vw,300px);height:min(70vw,300px);display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;position:relative}
@@ -34,30 +41,53 @@
   const pied = document.createElement("div"); pied.id = "pied"; document.getElementById("scene").appendChild(pied);
   const ov = document.createElement("div"); ov.id = "ouvre"; ov.hidden = true;
   ov.innerHTML = '<h3></h3><button class="b" aria-label="Ouvrir le paquet"></button><p></p><button class="ok" hidden>Super !</button>'; document.body.appendChild(ov);
+  const retour = document.createElement("button"); retour.id = "sapin-retour"; retour.hidden = true; retour.textContent = "← Retour"; document.body.appendChild(retour);
+  let zoom = false, bouge = false;
   const q = (c) => ov.querySelector(c), attendre = (ms) => new Promise((r) => setTimeout(r, ms));
   let etatN = null, enCours = false; // etatN : { lait, paquets, echarpe, cartable, bonnet, jeu }
   const montre = {};
   async function lire() { try { const r = await rpcAvec("noel_etat", {}); if (r && typeof r === "object") etatN = r; } catch {} return etatN; }
   const phase = () => { const { j, h } = quand(); return j === "2026-12-24" && h >= 17 ? "veille" : (j === "2026-12-25" ? h >= 5 : j > "2026-12-25") ? (j <= "2027-01-06" ? "matin" : "apres") : null; };
   const reste = () => CADEAUX.filter((c) => !etatN[c.id]);
+  // les paquets suivent la caméra : place() les remet au bon endroit à chaque image du zoom
+  const poses = [], LUM = Array.from({ length: 22 }, (_, i) => { const y = .12 + (i / 22) * .85, a = i * 2.4; return { x: -1 + Math.sin(a) * .42 * (1 - y / 1.5), y, c: ["#ffe27a", "#ff7a6b", "#8fd8ff", "#a6f08f"][i % 4], d: (i * .37) % 1.5 }; });
+  function place() {
+    for (const { el, x, y, z, t, l } of poses) { const a = marmotte3D.ecranDe(x, -.8 + (y || 0), z), b = marmotte3D.ecranDe(x, -.8 + (y || 0) + t, z), h = Math.abs(a.y - b.y); el.style.left = a.x + "px"; el.style.top = a.y + "px"; if (el.className === "lait") el.style.fontSize = h + "px"; else el.style.height = h + "px"; if (l) el.style.width = h * l + "px"; if (el.className === "lum") el.style.boxShadow = `0 0 ${h * 1.6}px ${h * .7}px ${el.dataset.c}`; }
+  }
+  window.apresCamera = place;
   function dessiner() {
-    pied.innerHTML = ""; if (!etatN || !window.marmotte3D || !marmotte3D.ecranDe) return;
-    const ph = phase(), pose = (el, x, z, taille) => { const a = marmotte3D.ecranDe(x, -.8, z), b = marmotte3D.ecranDe(x, -.8 + (taille || .3), z); el.style.left = a.x + "px"; el.style.top = a.y + "px"; if (taille) el.style.height = Math.abs(a.y - b.y) + "px"; pied.appendChild(el); };
-    if (ph === "veille" && etatN.lait) for (const [e, x] of [["🥛", -.95], ["🥕", -.62]]) { const s = document.createElement("div"); s.className = "lait"; s.textContent = e; pose(s, x, .7); }
-    if (ph === "matin" && etatN.paquets) for (const c of reste()) {
-      const b = document.createElement("button"); b.className = "pq" + (c.id === "jeu" && reste().length > 1 ? "" : " vite"); b.style.animationDelay = CADEAUX.indexOf(c) * .25 + "s"; b.setAttribute("aria-label", "Paquet pour " + c.pour);
-      b.innerHTML = `<img src="noel/${c.img}.webp?v=1" alt=""><span>${c.pour}</span>`; b.onclick = () => ouvrirPaquet(c); pose(b, c.x, c.z, c.t);
+    pied.innerHTML = ""; poses.length = 0; if (!etatN || !window.marmotte3D || !marmotte3D.ecranDe) return;
+    const ph = phase(), pose = (el, o) => { poses.push(Object.assign({ el }, o)); pied.appendChild(el); }, el = (n, c) => { const e = document.createElement(n); e.className = c; return e; };
+    const lait = ph === "veille" && etatN.lait, paquets = ph === "matin" && reste().length;
+    if ((lait || paquets) && !zoom) { const z = el("button", "zone"); z.setAttribute("aria-label", "Regarder le sapin de près"); z.onclick = () => zoomer(true); pose(z, { x: -1, z: 0, t: 1.35, l: .62 }); }
+    if (lait || paquets) for (const g of LUM) { const e = el("div", "lum"); e.style.background = g.c; e.dataset.c = g.c; e.style.animationDelay = -g.d + "s"; pose(e, { x: g.x, y: g.y + .1, z: .1, t: .018, l: 1 }); }
+    if (lait) for (const [e, x] of [["🥛", -1.14], ["🥕", -.84]]) { const s = el("div", "lait"); s.textContent = e; pose(s, { x, z: .08, t: .24 }); }
+    if (paquets) for (const c of reste()) {
+      const b = el("button", "pq" + (c.id === "jeu" && reste().length > 1 ? "" : " vite")); b.style.animationDelay = CADEAUX.indexOf(c) * .35 + "s"; b.setAttribute("aria-label", "Paquet pour " + c.pour);
+      b.innerHTML = `<img src="noel/${c.img}.webp?v=1" alt=""><span>${c.pour}</span>`; b.onclick = () => (zoom ? ouvrirPaquet(c, b) : zoomer(true)); pose(b, c);
     }
+    place();
     if (marmotte3D.objet) for (const o of ["echarpe", "cartable", "bonnet"]) { const oui = !!etatN[o] && !(o === "bonnet" && ph === "apres"); if (oui !== !!montre[o]) { marmotte3D.objet(o, oui); montre[o] = oui; } }
   }
   async function parle(t) { setEtat("parle"); dire(t); await jouer(null, t); }
-  async function ouvrirPaquet(c) {
-    if (enCours || etat !== "repos" || verifierDodo()) return; if (!voixDebloquee) { reveiller(); return; }
+  const taire = () => { try { speechSynthesis.cancel(); lecteur.pause(); } catch {} };
+  const voix = (t) => { taire(); dire(t); return jouer(null, t).catch(() => {}); };
+  async function zoomer(oui, muet) { // la caméra glisse vers le pied du sapin (ou revient)
+    if (bouge || zoom === oui) return; if (oui && !muet) { if (enCours || etat !== "repos" || verifierDodo()) return; if (!voixDebloquee) { reveiller(); return; } }
+    bouge = true; zoom = oui; derniereActivite = Date.now(); videoEnCours = oui; document.body.classList.toggle("zsapin", oui); document.body.classList.remove("pret"); retour.hidden = true;
+    if (!oui) taire(); dessiner(); const parole = oui && !muet ? voix(phase() === "veille" ? "Le lait pour le Père Noël, et la carotte pour les rennes ! Tout est prêt !" : reste().length === 1 ? "Le paquet doré ! Il est pour toi, touche-le !" : "Oh, comme ils sont beaux ! On ouvre lequel ?") : null;
+    await marmotte3D.vueSapin(oui); bouge = false; if (zoom) { document.body.classList.add("pret"); retour.hidden = !!muet; } dessiner(); return parole;
+  }
+  retour.onclick = () => { if (!enCours) zoomer(false); };
+  async function ouvrirPaquet(c, depuis) {
+    if (enCours || bouge || etat !== "repos" || verifierDodo()) return; if (!voixDebloquee) { reveiller(); return; }
+    if (!zoom) { await zoomer(true, true); }
     derniereActivite = Date.now(); enCours = true;
-    if (c.id === "jeu" && reste().length > 1) { await parle("Hihi, le paquet doré, c'est le plus beau : on le garde pour la fin ! Ouvre d'abord les autres !"); setEtat("repos"); enCours = false; return; }
+    if (c.id === "jeu" && reste().length > 1) { enCours = false; retour.hidden = false; voix("Hihi, le paquet doré, c'est le plus beau : on le garde pour la fin ! Ouvre d'abord les autres !"); return; }
     videoEnCours = true; // les autres annonces attendent
     ov.hidden = false; q("h3").textContent = "Pour " + c.pour; q("p").textContent = "Touche le paquet pour déchirer le papier !"; q(".ok").hidden = true;
     const b = q(".b"); b.className = "b"; b.innerHTML = `<img src="noel/${c.img}.webp?v=1" alt="">`;
+    retour.hidden = true; taire(); if (depuis) { const a = depuis.getBoundingClientRect(), z = b.getBoundingClientRect(); b.animate([{ transform: `translate(${a.left + a.width / 2 - z.left - z.width / 2}px,${a.top + a.height / 2 - z.top - z.height / 2}px) scale(${a.height / z.height})` }, { transform: "translate(0,-40px) scale(1.12)", offset: .75 }, { transform: "none" }], { duration: 750, easing: "ease-out" }); ov.animate([{ backgroundColor: "transparent", opacity: .4 }, { opacity: 1 }], 500); }
     const dit = jouer(null, c.avant); let n = 0;
     await new Promise((ok) => { b.onclick = () => {
       n++; b.classList.remove("s"); void b.offsetWidth; b.classList.add("s"); eclats(n < 3 ? 6 : 26); if (n === 3) { b.onclick = null; setTimeout(ok, 450); } else q("p").textContent = n === 1 ? "Encore !" : "Encore une fois !";
@@ -68,10 +98,10 @@
     const fin = new Promise((ok) => { q(".ok").onclick = ok; }); q(".ok").hidden = false;
     await Promise.race([dit, attendre(300)]); jouer(null, c.apres).catch(() => {}); await fin;
     try { speechSynthesis.cancel(); lecteur.pause(); } catch {}
-    ov.hidden = true; videoEnCours = false; derniereActivite = Date.now(); marmotte3D.une("joie");
-    if (c.id === "bonnet" && window.hectorDit) { try { marmotte3D.dino.saute(3); hectorDit(["merci", "content"]); } catch {} }
-    if (c.id === "jeu") { if (window.montrerJeu) montrerJeu("echelles"); rpcAvec("nouveau_jeu_fait", { nom: "echelles" }).catch(() => {}); await parle("Appuie sur Les échelles, et on fait notre première partie ! Joyeux Noël, mon copain !"); }
-    else { const r = reste(); if (r.length === 1) await parle("Il ne reste plus que le paquet doré ! Celui-là, il est pour toi !"); }
+    ov.hidden = true; derniereActivite = Date.now();
+    if (c.id !== "jeu") { enCours = false; retour.hidden = false; if (c.id === "bonnet" && window.hectorDit) { try { hectorDit(["merci", "content"]); } catch {} } voix(reste().length === 1 ? "Il ne reste plus que le paquet doré ! Celui-là, il est pour toi !" : "On en ouvre un autre ?"); return; }
+    await zoomer(false, true); videoEnCours = false; marmotte3D.une("joie"); try { marmotte3D.dino.saute(3); } catch {}
+    if (window.montrerJeu) montrerJeu("echelles"); rpcAvec("nouveau_jeu_fait", { nom: "echelles" }).catch(() => {}); await parle("Appuie sur Les échelles, et on fait notre première partie ! Joyeux Noël, mon copain !");
     if (!verifierDodo()) setEtat("repos"); enCours = false;
   }
   function eclats(n) { for (let i = 0; i < n; i++) { const e = document.createElement("i"); e.textContent = ["✨", "⭐", "🎉", "❄️"][i % 4]; e.style.left = "45%"; e.style.top = "45%"; q(".b").appendChild(e); const a = Math.random() * 6.28, d = 90 + Math.random() * 130; e.animate([{ transform: "scale(.4)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1.3)`, opacity: 0 }], { duration: 900, easing: "ease-out" }).onfinish = () => e.remove(); } }
@@ -82,18 +112,19 @@
     if (!(await lire())) return false;
     if (ph === "veille" && !etatN.lait) {
       enCours = true; derniereActivite = Date.now(); rpcAvec("noel_ouvert", { nom: "lait" }).catch(() => {}); marmotte3D.une("joie");
-      await parle("Aaron, c'est ce soir ! Le Père Noël va passer ! Regarde, j'ai préparé quelque chose au pied de mon sapin…"); etatN.lait = true; dessiner();
-      await parle("Un verre de lait pour le Père Noël, et une carotte pour ses rennes ! Ce soir, il faut aller au dodo bien vite, sinon il ne passera pas ! Je suis trop excitée !"); enCours = false; return true;
+      await parle("Aaron, c'est ce soir ! Le Père Noël va passer ! Regarde, j'ai préparé quelque chose au pied de mon sapin…"); etatN.lait = true; dessiner(); await zoomer(true, true);
+      await parle("Un verre de lait pour le Père Noël, et une carotte pour ses rennes ! Ce soir, il faut aller au dodo bien vite, sinon il ne passera pas ! Je suis trop excitée !"); await zoomer(false, true); enCours = false; return true;
     }
     if (ph === "matin" && !etatN.paquets) {
       enCours = true; derniereActivite = Date.now(); rpcAvec("noel_ouvert", { nom: "paquets" }).catch(() => {}); marmotte3D.une("joie");
       await parle("Aaron ! Aaron ! Il est passé ! Le Père Noël est passé aussi chez moi !" + (etatN.lait ? " Le verre de lait est tout vide, et les rennes ont mangé toute la carotte !" : "") + " Regarde au pied de mon sapin…"); etatN.paquets = true; dessiner();
-      marmotte3D.une("joie"); await parle("Des cadeaux ! Il y en a quatre ! Touche un paquet, et on l'ouvre ensemble !"); enCours = false; return true;
+      marmotte3D.une("joie"); await parle("Des cadeaux ! Il y en a quatre ! Touche les cadeaux, on va les voir de tout près !"); enCours = false; return true;
     }
     return false;
   };
-  async function regarder() { if (enCours || !phase()) { return; } await lire(); dessiner(); }
-  setTimeout(regarder, 6000); setInterval(regarder, 60000); addEventListener("resize", dessiner);
+  async function regarder() { if (enCours || !phase()) { return; } if (zoom && verifierDodo()) { await zoomer(false); } await lire(); if (!enCours && !bouge) dessiner(); }
+  for (const c of CADEAUX) new Image().src = "noel/" + c.img + ".webp?v=1"; // prêts avant qu'on les voie
+  (async () => { for (let i = 0; i < 100; i++) { if (window.marmotte3D && marmotte3D.ecranDe && document.getElementById("scene").clientHeight) break; await attendre(150); } await regarder(); setTimeout(dessiner, 1500); setTimeout(dessiner, 4000); })(); // les paquets sont là dès l'ouverture setInterval(regarder, 60000); addEventListener("resize", dessiner);
   setInterval(async () => { if (etat !== "repos") return; if (await annonceNoel() && !verifierDodo()) setEtat("repos"); }, 30000);
-  window.noelTest = { reset: () => { etatN = null; enCours = false; ov.hidden = true; videoEnCours = false; pied.innerHTML = ""; for (const o of Object.keys(montre)) { marmotte3D.objet(o, false); delete montre[o]; } }, regarder, ouvrir: (id) => ouvrirPaquet(CADEAUX.find((c) => c.id === id)), etat: () => etatN };
+  window.noelTest = { zoomer, zoom: () => zoom, reset: () => { etatN = null; enCours = false; bouge = false; if (zoom) { zoom = false; document.body.classList.remove("zsapin", "pret"); retour.hidden = true; marmotte3D.vueSapin(false, 1); } taire(); ov.hidden = true; videoEnCours = false; pied.innerHTML = ""; for (const o of Object.keys(montre)) { marmotte3D.objet(o, false); delete montre[o]; } }, regarder, ouvrir: (id) => ouvrirPaquet(CADEAUX.find((c) => c.id === id)), etat: () => etatN };
 })();

@@ -3060,13 +3060,13 @@ try {
   (function boucle() {
     requestAnimationFrame(boucle);
     const w = cv.clientWidth, h = cv.clientHeight;
-    if (w && (cv.width !== Math.round(w * rd.getPixelRatio()) || cv.height !== Math.round(h * rd.getPixelRatio()))) { rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    if (w && (cv.width !== Math.round(w * rd.getPixelRatio()) || cv.height !== Math.round(h * rd.getPixelRatio()))) cadrer();
     if (!drag) rot *= .94;
     let spin = 0;
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
     pivot.rotation.y = rot + spin;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); majLutin(dt); majDino(dt); majSapin(); rd.render(sc, cam);
+    mix.update(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -3357,7 +3357,7 @@ try {
     boite(.38, .36, .15, bleu, 0, .18, 0); boite(.4, .17, .17, fonce, 0, .29, .008); boite(.26, .13, .05, fonce, 0, .1, .085);
     for (const x of [-.1, .1]) { boite(.035, .16, .012, jaune, x, .25, .098); boite(.06, .045, .02, jaune, x, .185, .102); }
     const an = new THREE.Mesh(new THREE.TorusGeometry(.055, .014, 8, 20, Math.PI), jaune); an.position.set(0, .37, 0); a.add(an);
-    a.position.set(-.62, -.8, .62); a.rotation.y = .35; sc.add(a); return a;
+    a.position.set(.02, -.8, .8); a.rotation.y = -.12; sc.add(a); return a;
   }
   function faireBonnet() {
     if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance) return null; const os = dinoObj.o.getObjectByName("head_02") || dinoObj.o.getObjectByName("head_01"); if (!os) return null;
@@ -3366,6 +3366,23 @@ try {
     const pp = new THREE.Mesh(new THREE.SphereGeometry(.033, 12, 10), mat(0xffffff)); pp.position.y = .21; a.add(pp);
     dinoObj.o.updateMatrixWorld(true); const bt = new THREE.Box3().setFromObject(dinoObj.o), p = os.getWorldPosition(new THREE.Vector3());
     a.position.set(p.x, bt.max.y - .03, p.z); sc.add(a); os.attach(a); return a;
+  }
+  var camAnim = null, camSapin = false, plein = null, lieu = ''; // var : la boucle 3D démarre avant ces lignes
+  const CAM0 = { p: new THREE.Vector3(0, .15, 6.2), r: new THREE.Vector3(0, .12, 0) }, camRegard = CAM0.r.clone();
+  function vueSapin(oui, ms = 1500) { // zoom sur les paquets au pied du sapin, ou retour à la vue normale
+    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); }
+    camSapin = !!oui; const t = Math.tan(THREE.MathUtils.degToRad(14)) * 2, d = Math.max(1.12 / (t * cam.aspect), .95 / t), but = oui ? { p: new THREE.Vector3(-1.04, -.18, d + .2), r: new THREE.Vector3(-1.04, -.44, .1) } : CAM0;
+    return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
+  }
+  function cadrer() { // pendant le zoom, l'image 3D prend tout l'écran, sans que rien ne bouge au départ
+    const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; rd.setSize(w, h, false);
+    if (plein) { cam.aspect = plein.w / plein.h; cam.setViewOffset(plein.w, plein.h, -plein.x, -plein.y, w, h); } else { cam.aspect = w / h; } cam.updateProjectionMatrix();
+  }
+  function majCamera() {
+    if (window.apresCamera) { const k = cv.offsetTop + '/' + cv.offsetHeight + '/' + cv.offsetWidth; if (k !== lieu) { lieu = k; window.apresCamera(); } } // la bulle a poussé Marmotte : les paquets suivent
+    if (!camAnim) return; const a = camAnim, u = Math.min(1, (performance.now() - a.t0) / a.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    cam.position.lerpVectors(a.p0, a.but.p, e); camRegard.lerpVectors(a.r0, a.but.r, e); cam.lookAt(camRegard); cam.updateMatrixWorld();
+    if (window.apresCamera) window.apresCamera(); if (u >= 1) { camAnim = null; if (!camSapin && plein) { plein = null; cv.classList.remove('plein'); cam.clearViewOffset(); cadrer(); if (window.apresCamera) window.apresCamera(); } a.ok(); }
   }
   function ecranDe(x, y, z) { const v = new THREE.Vector3(x, y, z).project(cam), r = cv.getBoundingClientRect(), s = document.getElementById("scene").getBoundingClientRect(); return { x: r.left - s.left + (v.x + 1) / 2 * r.width, y: r.top - s.top + (1 - v.y) / 2 * r.height }; }
 
@@ -3380,7 +3397,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3801,7 +3818,7 @@ $o("oie-de").addEventListener("click", () => {
 $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
-<script src="noel.js?v=1"></script>
+<script src="noel.js?v=3"></script>
 <script src="ecole.js?v=1"></script>
 <script type="module" src="echelles.js?v=1"></script>
 </body>
