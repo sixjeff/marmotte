@@ -13,7 +13,7 @@ window.MODE_ATELIER = true;
   const connues = () => hectorBase.concat(appriseIci.filter((x) => !hectorBase.includes(x)));
   window.atelier = { L, force };
 
-  const TICKET = { nom: "ticket_jumanji", titre: "Séance cinéma", film: "JUMANJI", pour: "Aaron", date: "Mercredi 23 décembre\nà 16 h 30",
+  const TICKET = { nom: "ticket_jumanji", titre: "Séance cinéma", film: "JUMANJI", pour: "Aaron", date: "Mercredi 23 décembre\nà 16 h 30\nSalle 2 · Places A11 et A12",
     annonce: "Aaron ! Ton cadeau est prêt ! Tu te souviens, celui que les lutins fabriquaient depuis hier ? Ils t'ont préparé un ticket magique ! Regarde bien… Abracadabra !",
     suite: "Tadaaa ! Tu sais déjà que tu vas voir Avengers avec Papoume aujourd'hui. Eh bien moi, j'ajoute une surprise : Jumanji ! C'est la séance juste avant, à 16 heures 30 ! Deux films le même jour, quelle chance ! Tu me raconteras tout ?" };
   window.fetch = async (url, opt = {}) => {
