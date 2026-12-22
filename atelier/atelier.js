@@ -13,9 +13,10 @@ window.MODE_ATELIER = true;
   const connues = () => hectorBase.concat(appriseIci.filter((x) => !hectorBase.includes(x)));
   window.atelier = { L, force };
 
-  const TICKET = { nom: "ticket_jumanji", titre: "Soirée cinéma", film: "JUMANJI", pour: "Aaron", date: "Mercredi 23 décembre",
+  const TICKET = { nom: "ticket_jumanji", titre: "Séance cinéma", film: "JUMANJI", pour: "Aaron", date: "Mercredi 23 décembre à 16 h 30",
     annonce: "Aaron ! Ton cadeau est prêt ! Tu te souviens, celui que les lutins fabriquaient depuis hier ? Ils t'ont préparé un ticket magique ! Regarde bien… Abracadabra !",
-    suite: "Tadaaa ! Ce soir, tu vas au cinéma voir Jumanji ! Tu me raconteras tout ? Et garde-moi un peu de pop-corn !" };
+    suite: "Tadaaa ! Comme tu vas voir Doomsday avec Papoume aujourd'hui, eh bien moi, j'ajoute Jumanji ! C'est la séance juste avant, à 16 h 30 ! Deux films le même jour, quelle chance ! Tu me raconteras tout ?",
+    suite_voix: "Tadaaa ! Comme tu vas voir Doumzdé avec Papoume aujourd'hui, eh bien moi, j'ajoute Jumanji ! C'est la séance juste avant, à 16 heures 30 ! Deux films le même jour, quelle chance ! Tu me raconteras tout ?" };
   window.fetch = async (url, opt = {}) => {
     const u = typeof url === "string" ? url : url.url;
     let a = {}; try { a = JSON.parse((opt && opt.body) || "{}") || {}; } catch {}
