@@ -51,7 +51,7 @@ window.MODE_ATELIER = true;
         return rep({ session: t.session, jour: { j: t.j, sec: t.sec }, finSieste: t.finSieste, exceptionNuit: t.exceptionNuit, maintenant: Date.now() });
       }
       case "jeux_fin": case "dames_fin": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e, du_jour: 1, max: 3 }); }
-      case "dames_partie": case "uno_partie": case "chevaux_partie": case "oie_partie":
+      case "dames_partie": case "uno_partie": case "chevaux_partie": case "oie_partie": case "echelles_partie":
         if (a.etat != null) { L.set(nom, a.etat); return rep(true); }
         return rep(L.get(nom, null));
       case "dino_nourri": return rep({ grandi: false });
@@ -65,6 +65,11 @@ window.MODE_ATELIER = true;
       case "vocal_ecoute": L.set("vocalLu", true); return rep(true);
       case "ticket_etat": return rep(Object.assign({ actif: !!force.ticket, annonce_faite: L.get("ticketFait", false) }, TICKET));
       case "ticket_fait": if (L.get("ticketFait", false)) return rep(false); L.set("ticketFait", true); return rep(true);
+      case "noel_etat": return rep(L.get("noel", {}));
+      case "noel_ouvert": { const n = L.get("noel", {}); n[a.nom] = true; L.set("noel", n); return rep(n); }
+      case "ecole_etat": return rep(L.get("ecole", { horaires: null, zone: "B", faits: {} }));
+      case "ecole_fait": { const e = L.get("ecole", { horaires: null, zone: "B", faits: {} }); e.faits[a.nom] = quand().j; L.set("ecole", e); return rep(true); }
+      case "ecole_horaires": { const e = L.get("ecole", { horaires: null, zone: "B", faits: {} }); e.horaires = a.h; e.faits.horaires = quand().j; L.set("ecole", e); return rep(true); }
       case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
       default: console.warn("atelier : appel non prévu bloqué", nom); return rep(null);
     }
@@ -96,6 +101,18 @@ window.MODE_ATELIER = true;
     // après un essai, Marmotte redevient disponible (sinon le bouton reste bloqué sur « … »)
     const fin = () => { try { if (!verifierDodo()) setEtat("repos"); } catch { try { setEtat("repos"); } catch {} } };
     const ordre = () => (window.hectorTest ? Object.keys(hectorTest.TEXTES) : []);
+    const noel = async (date, etat) => {
+      if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date; L.set("noel", etat); noelTest.reset(); ecoleTest.reset();
+      const l = document.querySelector('#jeux-menu [data-jeu=echelles]'); if (l) l.hidden = true;
+      await annonceNoel(); fin();
+    };
+    const HOR = { jours: [1, 2, 4, 5], m1: 510, m2: 690, a1: 810, a2: 990, cantine: true, mercredi: null };
+    const prepEcole = async (date, e) => {
+      if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date;
+      L.set("ecole", Object.assign({ horaires: HOR, zone: "B", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true });
+      noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder();
+    };
+    const ecole = async (date, e, classe) => { await prepEcole(date, e); if (classe) { ecoleTest.surveiller(); return; } await annonceEcole(); fin(); };
     const actions = [
       ["🦖 Écouter la prochaine leçon d'Hector", async () => {
         if (!pret() || !window.hectorTest) return;
@@ -132,6 +149,19 @@ window.MODE_ATELIER = true;
         force.nouveauJeu = "oie"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
         fin();
       }],
+      ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
+      ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
+      ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "B", faits: {} })],
+      ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
+      ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],
+      ["🌅 École 4 : le matin de la rentrée", () => ecole("2027-01-04T07:45", {})],
+      ["👩‍🏫 École 5 : pendant la classe", () => ecole("2027-01-04T10:00", {}, true)],
+      ["🍽️ École 6 : à la cantine", () => ecole("2027-01-04T12:15", {}, true)],
+      ["🌙 École 7 : la leçon du soir", () => ecole("2027-01-04T17:00", {})],
+      ["📸 École 8 : la photo de classe (8 janvier)", () => ecole("2027-01-08T17:00", { faits: { annonce: 1, horaires: "2026-12-28", ok: 1, lecon_2: 0 } })],
+      ["📒 Le carnet de Marmotte", async () => { await prepEcole("2027-01-08T18:00", { faits: { ok: 1, photo: 1, "lecon_2027-01-04": 1, "lecon_2027-01-05": 1, "lecon_2027-01-07": 1, "lecon_2027-01-08": 1 } }); await ecoleTest.carnet(); fin(); }],
+      ["✏️ Les devoirs avec Marmotte", async () => { await prepEcole("2027-01-05T18:00", {}); ecoleTest.devoirs(); }],
+      ["🪜 Ouvrir le jeu des échelles", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.echellesTest) echellesTest.ouvrir(); }],
       ["📞 Annonce de l'appel du Père Noël", async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
         L.set("annonces", L.get("annonces", []).filter((x) => x !== "appel_pn"));

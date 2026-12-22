@@ -379,6 +379,8 @@
                            font-size:min(2.7vw, 1.6vh, 15px); box-shadow:0 2px 3px rgba(0,0,0,.45); }
   #chevaux-plateau .pion.b { background:#2b72d6; }
   #chevaux-plateau .pion.r { background:#e5393b; }
+  #chevaux-plateau .pion.v { background:#2fa84f; }
+  #chevaux-plateau .pion.j { background:#f2b705; }
   #chevaux-plateau .pion.peut { box-shadow:0 0 0 3px #ffd54a, 0 0 12px 3px #ffd54a; animation:damesBrille 1s ease-in-out infinite; z-index:2; }
   #chevaux-jeu .bas { display:flex; gap:14px; align-items:center; flex-wrap:wrap; justify-content:center; }
   #chevaux-de { width:84px; height:84px; border-radius:18px; border:4px solid #fff; background:#fff; box-shadow:0 5px 0 #c9b79a, 0 8px 14px rgba(0,0,0,.2); padding:8px; }
@@ -443,7 +445,7 @@ window.MODE_ATELIER = true;
         return rep({ session: t.session, jour: { j: t.j, sec: t.sec }, finSieste: t.finSieste, exceptionNuit: t.exceptionNuit, maintenant: Date.now() });
       }
       case "jeux_fin": case "dames_fin": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e, du_jour: 1, max: 3 }); }
-      case "dames_partie": case "uno_partie": case "chevaux_partie": case "oie_partie":
+      case "dames_partie": case "uno_partie": case "chevaux_partie": case "oie_partie": case "echelles_partie":
         if (a.etat != null) { L.set(nom, a.etat); return rep(true); }
         return rep(L.get(nom, null));
       case "dino_nourri": return rep({ grandi: false });
@@ -457,6 +459,11 @@ window.MODE_ATELIER = true;
       case "vocal_ecoute": L.set("vocalLu", true); return rep(true);
       case "ticket_etat": return rep(Object.assign({ actif: !!force.ticket, annonce_faite: L.get("ticketFait", false) }, TICKET));
       case "ticket_fait": if (L.get("ticketFait", false)) return rep(false); L.set("ticketFait", true); return rep(true);
+      case "noel_etat": return rep(L.get("noel", {}));
+      case "noel_ouvert": { const n = L.get("noel", {}); n[a.nom] = true; L.set("noel", n); return rep(n); }
+      case "ecole_etat": return rep(L.get("ecole", { horaires: null, zone: "B", faits: {} }));
+      case "ecole_fait": { const e = L.get("ecole", { horaires: null, zone: "B", faits: {} }); e.faits[a.nom] = quand().j; L.set("ecole", e); return rep(true); }
+      case "ecole_horaires": { const e = L.get("ecole", { horaires: null, zone: "B", faits: {} }); e.horaires = a.h; e.faits.horaires = quand().j; L.set("ecole", e); return rep(true); }
       case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
       default: console.warn("atelier : appel non prévu bloqué", nom); return rep(null);
     }
@@ -488,6 +495,18 @@ window.MODE_ATELIER = true;
     // après un essai, Marmotte redevient disponible (sinon le bouton reste bloqué sur « … »)
     const fin = () => { try { if (!verifierDodo()) setEtat("repos"); } catch { try { setEtat("repos"); } catch {} } };
     const ordre = () => (window.hectorTest ? Object.keys(hectorTest.TEXTES) : []);
+    const noel = async (date, etat) => {
+      if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date; L.set("noel", etat); noelTest.reset(); ecoleTest.reset();
+      const l = document.querySelector('#jeux-menu [data-jeu=echelles]'); if (l) l.hidden = true;
+      await annonceNoel(); fin();
+    };
+    const HOR = { jours: [1, 2, 4, 5], m1: 510, m2: 690, a1: 810, a2: 990, cantine: true, mercredi: null };
+    const prepEcole = async (date, e) => {
+      if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date;
+      L.set("ecole", Object.assign({ horaires: HOR, zone: "B", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true });
+      noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder();
+    };
+    const ecole = async (date, e, classe) => { await prepEcole(date, e); if (classe) { ecoleTest.surveiller(); return; } await annonceEcole(); fin(); };
     const actions = [
       ["🦖 Écouter la prochaine leçon d'Hector", async () => {
         if (!pret() || !window.hectorTest) return;
@@ -524,6 +543,19 @@ window.MODE_ATELIER = true;
         force.nouveauJeu = "oie"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
         fin();
       }],
+      ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
+      ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
+      ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "B", faits: {} })],
+      ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
+      ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],
+      ["🌅 École 4 : le matin de la rentrée", () => ecole("2027-01-04T07:45", {})],
+      ["👩‍🏫 École 5 : pendant la classe", () => ecole("2027-01-04T10:00", {}, true)],
+      ["🍽️ École 6 : à la cantine", () => ecole("2027-01-04T12:15", {}, true)],
+      ["🌙 École 7 : la leçon du soir", () => ecole("2027-01-04T17:00", {})],
+      ["📸 École 8 : la photo de classe (8 janvier)", () => ecole("2027-01-08T17:00", { faits: { annonce: 1, horaires: "2026-12-28", ok: 1, lecon_2: 0 } })],
+      ["📒 Le carnet de Marmotte", async () => { await prepEcole("2027-01-08T18:00", { faits: { ok: 1, photo: 1, "lecon_2027-01-04": 1, "lecon_2027-01-05": 1, "lecon_2027-01-07": 1, "lecon_2027-01-08": 1 } }); await ecoleTest.carnet(); fin(); }],
+      ["✏️ Les devoirs avec Marmotte", async () => { await prepEcole("2027-01-05T18:00", {}); ecoleTest.devoirs(); }],
+      ["🪜 Ouvrir le jeu des échelles", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.echellesTest) echellesTest.ouvrir(); }],
       ["📞 Annonce de l'appel du Père Noël", async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
         L.set("annonces", L.get("annonces", []).filter((x) => x !== "appel_pn"));
@@ -622,6 +654,9 @@ window.MODE_ATELIER = true;
 <button id="jeux" aria-label="Les jeux">🎲</button>
 <div id="jeux-menu" hidden></div>
 <button id="chevaux" aria-label="Jouer aux petits chevaux avec Marmotte">🐴</button>
+<button id="echelles" aria-label="Jouer au jeu des échelles avec Marmotte">🪜</button>
+<button id="devoirs" class="rondecole" aria-label="Faire les devoirs avec Marmotte">✏️</button>
+<button id="carnet" class="rondecole" aria-label="Le carnet de Marmotte">📒</button>
 <button id="oie" aria-label="Jouer au jeu de l'oie avec Marmotte">🪿</button>
 <div id="chevaux-jeu" aria-label="Petits chevaux magiques">
   <div class="haut"><span>🐴 Les petits chevaux</span><button class="fermer" aria-label="Fermer les petits chevaux">✕</button></div>
@@ -1210,7 +1245,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1781,7 +1816,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-22-vocal-v52"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-22-noel-v53"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2236,12 +2271,13 @@ var damesEnCours = false;
   };
 })();
 </script>
+<script src="jeux4.js?v=1"></script>
 <script>
 // ===== Menu des jeux (un seul bouton) et petits chevaux magiques : vrai jeu à 4 chevaux, sortie au 6, recul, escalier au chiffre exact =====
 (() => {
   // ---------- le menu « Jeux » : les boutons des jeux y sont rangés ----------
   const menu = $("jeux-menu");
-  const LIGNES = [["dames", "Les dames"], ["uno", "Le Uno"], ["chevaux", "Les petits chevaux"], ["oie", "Le jeu de l'oie"]];
+  const LIGNES = [["dames", "Les dames"], ["uno", "Le Uno"], ["chevaux", "Les petits chevaux"], ["oie", "Le jeu de l'oie"], ["echelles", "Les échelles"], ["devoirs", "Les devoirs"], ["carnet", "Le carnet de Marmotte"]];
   for (const [id, nom] of LIGNES) {
     const l = document.createElement("div"); l.className = "ligne"; l.dataset.jeu = id;
     const t = document.createElement("span"); t.textContent = nom; t.addEventListener("click", () => $(id).click());
@@ -2249,7 +2285,7 @@ var damesEnCours = false;
     $(id).addEventListener("click", () => { menu.hidden = true; }, true);
   }
   const ligne = (id) => menu.querySelector(`[data-jeu="${id}"]`);
-  ligne("chevaux").hidden = true; ligne("oie").hidden = true; // cachés tant que Marmotte ne les a pas annoncés
+  ligne("chevaux").hidden = true; ligne("oie").hidden = true; ligne("echelles").hidden = true; ligne("devoirs").hidden = true; ligne("carnet").hidden = true; // cachés tant que Marmotte ne les a pas annoncés
   $("jeux").addEventListener("click", (e) => { e.stopPropagation(); derniereActivite = Date.now(); if (etat !== "repos") return; menu.hidden = !menu.hidden; });
   document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== $("jeux")) menu.hidden = true; });
   rpcAvec("jeux_visibles", {}).then((j) => { if (Array.isArray(j)) for (const id of j) if (ligne(id)) ligne(id).hidden = false; }).catch(() => {});
@@ -2274,6 +2310,7 @@ var damesEnCours = false;
     annonceJeuEnCours = false; return true;
   }
   window.annonceNouveauJeu = annonceNouveauJeu;
+  window.montrerJeu = (id) => { ligne(id).hidden = false; menu.hidden = false; ligne(id).classList.add("apparait"); $("jeux").classList.add("apparait"); setTimeout(() => { ligne(id).classList.remove("apparait"); $("jeux").classList.remove("apparait"); }, 6000); };
   setInterval(async () => {
     if (etat !== "repos") return;
     if (await annonceNouveauJeu() && !verifierDodo()) setEtat("repos");
@@ -2291,23 +2328,29 @@ var damesEnCours = false;
     j: { teinte: "#f2b705", clair: "#fbecbb", depart: idx(8, 13), esc: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]], ecurie: [[10, 10], [10, 13], [13, 10], [13, 13]], zone: [9, 9] },
     b: { teinte: "#2b72d6", clair: "#cddcf5", depart: idx(13, 6), esc: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]], ecurie: [[10, 1], [10, 4], [13, 1], [13, 4]], zone: [9, 0] },
   };
-  const JOUEUR = { a: "b", m: "r" }; // Aaron : bleu, Marmotte : rouge
+  const JOUEUR = { a: "b", m: "r", c: "v", d: "j" }; // Aaron : bleu, Marmotte : rouge, 3e joueur : vert, 4e : jaune
+  let autres = []; // prénoms des 3e et 4e joueurs
+  const js = () => ["a", "m", "c", "d"].slice(0, 2 + autres.length);
+  const ordre = () => ["a", "c", "m", "d"].filter((j) => js().includes(j)); // dans le sens du plateau
+  const humain = (j) => j !== "m", prenom = (j) => autres[j === "c" ? 0 : 1];
   // position d'un cheval : -1 écurie, 0 à 50 sur le parcours (50 = pied de l'escalier), 51 à 55 marches 1 à 5, 56 arrivé au centre
-  let chev = { a: [-1, -1, -1, -1], m: [-1, -1, -1, -1] }, tour = "a", de = 0, fini = true, partie = 0, attente = false, maj = 0, bouge = false;
+  const ecurie = () => ({ a: [-1, -1, -1, -1], m: [-1, -1, -1, -1], c: [-1, -1, -1, -1], d: [-1, -1, -1, -1] });
+  let chev = ecurie(), tour = "a", de = 0, fini = true, partie = 0, attente = false, maj = 0, bouge = false;
   const absolu = (j, p) => (COUL[JOUEUR[j]].depart + p) % 52;
-  const autre = (j) => (j === "a" ? "m" : "a");
+  const autre = (j) => { const o = ordre(); return o[(o.indexOf(j) + 1) % o.length]; };
   function cible(j, p, d) { // où arrive le cheval, ou null si impossible
     if (p === -1) return d === 6 ? 0 : null;
     if (p === 56) return null;
     if (p >= 50) { const marche = p - 50; return d === marche + 1 ? p + 1 : null; } // escalier : 1, puis 2… puis 6 pour le centre
     const t = p + d; return t <= 50 ? t : 100 - t; // trop loin : il recule du surplus
   }
+  const prises = (j, t) => js().filter((o) => o !== j).flatMap((o) => chev[o].map((q, i) => ({ o, i, q })).filter((x) => x.q >= 0 && x.q <= 50 && absolu(o, x.q) === absolu(j, t)));
   function coups(j, d) {
     const out = [];
     chev[j].forEach((p, i) => {
       const t = cible(j, p, d); if (t === null) return;
       if (t <= 55 && chev[j].some((q, k) => k !== i && q === t)) return; // pas deux chevaux à moi sur la même case
-      out.push({ i, de: p, a: t, prise: t <= 50 ? chev[autre(j)].findIndex((q) => q >= 0 && q <= 50 && absolu(autre(j), q) === absolu(j, t)) : -1 });
+      out.push({ i, de: p, a: t, prise: t <= 50 ? prises(j, t).length - 1 : -1 });
     });
     return out;
   }
@@ -2331,15 +2374,15 @@ var damesEnCours = false;
   let mobiles = [];
   function dessiner() {
     for (const d of cases) d.querySelectorAll(".pion").forEach((x) => x.remove());
-    const arrives = { a: 0, m: 0 };
-    for (const j of ["a", "m"]) chev[j].forEach((p, i) => {
+    const arrives = { a: 0, m: 0, c: 0, d: 0 };
+    for (const j of js()) chev[j].forEach((p, i) => {
       if (p === 56) { arrives[j]++; return; }
       const [r, c] = caseDe(j, p, i), e = document.createElement("div");
-      e.className = "pion " + JOUEUR[j] + (j === "a" && mobiles.some((m) => m.i === i) ? " peut" : "");
+      e.className = "pion " + JOUEUR[j] + (j === tour && mobiles.some((m) => m.i === i) ? " peut" : "");
       e.dataset.j = j; e.dataset.i = i; e.textContent = "🐴"; cel(r, c).appendChild(e);
     });
-    $("chevaux-score").textContent = "🏁 Toi " + arrives.a + "/4 · Marmotte " + arrives.m + "/4";
-    $("chevaux-de").disabled = fini || tour !== "a" || attente || mobiles.length > 0 || bouge;
+    $("chevaux-score").textContent = autres.length ? "🏁 " + ordre().map((j) => ({ a: "🔵", m: "🔴", c: "🟢", d: "🟡" }[j]) + " " + arrives[j]).join("  ") : "🏁 Toi " + arrives.a + "/4 · Marmotte " + arrives.m + "/4";
+    $("chevaux-de").disabled = fini || !humain(tour) || attente || mobiles.length > 0 || bouge;
   }
   const POINTS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
   function face(n) { $("chevaux-de").innerHTML = '<span class="face">' + Array.from({ length: 9 }, (_, k) => `<i${POINTS[n].includes(k + 1) ? ' class="p"' : ""}></i>`).join("") + "</span>"; }
@@ -2354,6 +2397,7 @@ var damesEnCours = false;
     jeMange: ["Hihi, je t'ai mangé un cheval ! Retour à l'écurie !", "Oups, ton cheval retourne à l'écurie !"],
     marche: ["Ton cheval monte l'escalier !", "Une marche de plus !"],
     arriveA: ["Bravo, un cheval arrivé au centre !", "Youpi, ton cheval est arrivé !"],
+    sortieC: ["Un six ! Un cheval sort de l'écurie !"], arriveC: ["Bravo, un cheval arrivé au centre !"],
     arriveM: ["Mon cheval est arrivé au centre !", "Hihi, un de mes chevaux est arrivé !"],
     rien: ["Pas de chance, aucun cheval ne peut bouger.", "Oh, rien à faire avec ce chiffre."],
     gagne: ["Bravo champion, tes quatre chevaux sont arrivés, tu as gagné !", "Tu as gagné aux petits chevaux ! Quel champion !"],
@@ -2363,17 +2407,19 @@ var damesEnCours = false;
   const ph = (k) => { const l = PH[k]; vus[k] = ((vus[k] ?? Math.floor(Math.random() * l.length)) + 1) % l.length; return l[vus[k]]; };
   function parle(t, voix = true) { $("chevaux-bulle").textContent = t; if (voix && voixDebloquee) { try { parler(t); } catch {} } }
   // ---------- synchronisation entre les téléphones ----------
-  function sauver() { maj = Date.now(); rpcAvec("chevaux_partie", { etat: { a: chev.a, m: chev.m, tour, fini, maj } }).catch(() => {}); }
+  function sauver() { maj = Date.now(); rpcAvec("chevaux_partie", { etat: { a: chev.a, m: chev.m, c: chev.c, d: chev.d, autres, tour, fini, maj } }).catch(() => {}); }
   async function lire() {
     try {
       const r = await rpcAvec("chevaux_partie", {});
       if (r && !r.fini && Number(r.maj) > maj && Array.isArray(r.a) && Array.isArray(r.m)) {
-        chev = { a: r.a.map(Number), m: r.m.map(Number) }; tour = r.tour === "m" ? "m" : "a"; fini = false; maj = Number(r.maj); mobiles = []; attente = false; partie++; return true;
+        chev = Object.assign(ecurie(), { a: r.a.map(Number), m: r.m.map(Number) }); autres = Array.isArray(r.autres) ? r.autres.slice(0, 2) : []; if (r.c) chev.c = r.c.map(Number); if (r.d) chev.d = r.d.map(Number); tour = js().includes(r.tour) ? r.tour : "a"; fini = false; maj = Number(r.maj); mobiles = []; attente = false; partie++; return true;
       }
     } catch {}
     return false;
   }
-  function nouvelle() { chev = { a: [-1, -1, -1, -1], m: [-1, -1, -1, -1] }; tour = "a"; fini = false; mobiles = []; attente = false; bouge = false; partie++; sauver(); }
+  async function quiJoue() { partie++; mobiles = []; const l = await window.choisirJoueurs(); if (!damesEnCours) return false; autres = l; return true; }
+  const debutTexte = () => autres.length ? "Aaron a les chevaux bleus, moi les rouges, " + autres[0] + " les verts" + (autres[1] ? " et " + autres[1] + " les jaunes" : "") + " ! Aaron, lance le dé !" : ph("debut");
+  function nouvelle() { chev = ecurie(); tour = "a"; fini = false; mobiles = []; attente = false; bouge = false; partie++; sauver(); }
   // ---------- déroulement ----------
   const pause = (ms) => new Promise((f) => setTimeout(f, ms));
   async function lancer() { // le dé roule puis s'arrête
@@ -2389,9 +2435,10 @@ var damesEnCours = false;
       chev[j][m.i] = m.a; dessiner();
     }
     let t = "";
-    if (m.prise >= 0) { chev[autre(j)][m.prise] = -1; t = ph(j === "a" ? "tuManges" : "jeMange"); }
-    else if (p0 === -1) t = ph(j === "a" ? "sortieA" : "sortieM");
-    else if (m.a === 56) t = ph(j === "a" ? "arriveA" : "arriveM");
+    if (m.prise >= 0) { const pr = prises(j, m.a), dit1 = pr.some((x) => x.o === "m"); pr.forEach((x) => { chev[x.o][x.i] = -1; });
+      t = dit1 ? ph("tuManges") : j === "m" && pr.some((x) => x.o === "a") ? ph("jeMange") : "Oh ! Le cheval de " + (pr[0].o === "a" ? "Aaron" : prenom(pr[0].o)) + " retourne à l'écurie !"; }
+    else if (p0 === -1) t = ph(j === "a" ? "sortieA" : j === "m" ? "sortieM" : "sortieC");
+    else if (m.a === 56) t = ph(j === "a" ? "arriveA" : j === "m" ? "arriveM" : "arriveC");
     else if (m.a > 50 && j === "a") t = ph("marche");
     bouge = false; dessiner();
     return t;
@@ -2410,27 +2457,28 @@ var damesEnCours = false;
   }
   const gagne = (j) => chev[j].every((p) => p === 56);
   async function apres(j, t) { // après un coup : victoire, rejouer sur un 6, ou au suivant
-    if (gagne(j)) { finPartie(j === "a"); return; }
-    if (de === 6) { tour = j; sauver(); dessiner(); parle((t ? t + " " : "") + (j === "a" ? "Tu as fait 6, tu rejoues !" : "J'ai fait 6, je rejoue !"), !!t);
+    if (gagne(j)) { if (j === "c" || j === "d") { fini = true; sauver(); dessiner(); parle("Bravo ! " + prenom(j) + " a gagné, ses quatre chevaux sont arrivés ! On refait une partie ?"); } else finPartie(j === "a"); return; }
+    if (de === 6) { tour = j; sauver(); dessiner(); parle((t ? t + " " : "") + (j !== "m" ? "Tu as fait 6, tu rejoues !" : "J'ai fait 6, je rejoue !"), !!t);
       if (j === "m") { const id = partie; setTimeout(() => jouerMarmotte(id), 1500); } return; }
     tour = autre(j); sauver(); dessiner();
-    if (t) parle(t);
+    const appel = autres.length && tour !== "m" ? window.appelJoueur(tour === "a" ? "Aaron" : prenom(tour)) : "";
+    if (t || appel) parle((t + " " + appel).trim());
     if (tour === "m") { const id = partie; setTimeout(() => jouerMarmotte(id), t ? 1900 : 900); }
-    else if (!t) parle("À toi ! Lance le dé.", false);
+    else if (!t && !appel) parle("À toi ! Lance le dé.", false);
   }
   $("chevaux-de").addEventListener("click", async () => {
-    if (fini || tour !== "a" || attente || mobiles.length || bouge) return;
-    derniereActivite = Date.now(); attente = true; dessiner();
-    await lancer(); attente = false;
-    mobiles = coups("a", de);
-    if (!mobiles.length) { dessiner(); parle(ph("rien") + (de === 6 ? "" : " À moi !"), false); await pause(1200); apres("a", ""); return; }
+    if (fini || !humain(tour) || attente || mobiles.length || bouge) return;
+    const moi = tour, id = partie; derniereActivite = Date.now(); attente = true; dessiner();
+    await lancer(); if (id !== partie) return; attente = false;
+    mobiles = coups(moi, de);
+    if (!mobiles.length) { dessiner(); parle(ph("rien") + (de === 6 || autre(moi) !== "m" ? "" : " À moi !"), false); await pause(1200); if (id === partie) apres(moi, ""); return; }
     dessiner(); parle(mobiles.length === 1 ? "Tu as fait " + de + " ! Touche le cheval qui brille." : "Tu as fait " + de + " ! Choisis un cheval qui brille.", false);
   });
   plateau.addEventListener("click", async (e) => {
-    const p = e.target.closest(".pion"); if (!p || p.dataset.j !== "a" || !mobiles.length || bouge) return;
+    const p = e.target.closest(".pion"); if (!p || p.dataset.j !== tour || !humain(tour) || !mobiles.length || bouge) return;
     const m = mobiles.find((x) => x.i === +p.dataset.i); if (!m) return;
     derniereActivite = Date.now(); mobiles = [];
-    const t = await avancer("a", m); apres("a", t);
+    const moi = tour, id = partie, t = await avancer(moi, m); if (id === partie) apres(moi, t);
   });
   async function jouerMarmotte(id) {
     if (id !== partie || fini || tour !== "m") return;
@@ -2459,20 +2507,20 @@ var damesEnCours = false;
     if (portrait) document.querySelector("#chevaux-jeu .parole img").src = portrait;
     damesEnCours = true; $("chevaux-jeu").classList.add("ouvert");
     const reprise = await lire();
-    if (fini && !reprise) { nouvelle(); dessiner(); if (!(await expliquer())) parle(ph("debut")); }
-    else { dessiner(); parle(tour === "a" ? "On continue notre partie de petits chevaux ! Lance le dé !" : "On continue notre partie !"); }
+    if (fini && !reprise) { dessiner(); if (!(await quiJoue())) return; nouvelle(); dessiner(); if (!(await expliquer())) parle(debutTexte()); }
+    else { dessiner(); parle(tour !== "m" ? "On continue notre partie de petits chevaux ! Lance le dé !" : "On continue notre partie !"); }
     if (tour === "m") { const id = partie; setTimeout(() => jouerMarmotte(id), 1200); }
   });
   $("chevaux-jeu").querySelector(".fermer").addEventListener("click", () => {
-    $("chevaux-jeu").classList.remove("ouvert"); damesEnCours = false; derniereActivite = Date.now(); partie++;
+    $("chevaux-jeu").classList.remove("ouvert"); $("qui").hidden = true; damesEnCours = false; bouge = false; attente = false; derniereActivite = Date.now(); partie++;
     try { speechSynthesis.cancel(); } catch {}
     if (!fini) dire("On finira notre partie de petits chevaux plus tard !");
   });
-  $("chevaux-nouvelle").addEventListener("click", async () => { derniereActivite = Date.now(); nouvelle(); dessiner(); if (!(await expliquer())) parle(ph("debut")); });
+  $("chevaux-nouvelle").addEventListener("click", async () => { derniereActivite = Date.now(); if (!(await quiJoue())) return; nouvelle(); dessiner(); if (!(await expliquer())) parle(debutTexte()); });
   let forceDe = [];
   window.chevauxTest = { // pour les essais automatiques
-    etat: () => ({ a: [...chev.a], m: [...chev.m], tour, fini, de, mobiles: mobiles.map((m) => m.i), bouge }),
-    poser: (o) => { if (o.a) chev.a = o.a; if (o.m) chev.m = o.m; tour = o.tour || "a"; fini = false; mobiles = []; attente = false; bouge = false; partie++; dessiner(); },
+    etat: () => ({ a: [...chev.a], m: [...chev.m], c: [...chev.c], d: [...chev.d], autres, tour, fini, de, mobiles: mobiles.map((m) => m.i), bouge }),
+    poser: (o) => { if (o.a) chev.a = o.a; if (o.m) chev.m = o.m; if (o.c) chev.c = o.c; if (o.d) chev.d = o.d; if (o.autres) autres = o.autres; tour = o.tour || "a"; fini = false; mobiles = []; attente = false; bouge = false; partie++; dessiner(); },
     des: (t) => { forceDe = [...t]; }, coups: (j, d) => coups(j, d), cible: (j, p, d) => cible(j, p, d), absolu: (j, p) => absolu(j, p), piste: () => TRACK.length,
   };
 })();
@@ -2684,7 +2732,7 @@ var damesEnCours = false;
 </script>
 <div id="oie-jeu" hidden>
   <canvas id="oie-c"></canvas>
-  <div id="oie-haut"><span id="oie-info"></span><button id="oie-fermer" aria-label="Fermer le jeu de l'oie">✕</button></div>
+  <div id="oie-haut"><button class="plus4" id="oie-qui" aria-label="Choisir les joueurs">👥 +</button><span id="oie-info"></span><button id="oie-fermer" aria-label="Fermer le jeu de l'oie">✕</button></div>
   <div id="oie-bulle"></div>
   <div id="oie-defi" hidden><p></p><button>J'ai réussi ! ⭐</button></div>
   <button id="oie-de">🎲 Lance le dé !</button>
@@ -3284,6 +3332,43 @@ try {
     saute: (nb) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoObj.suite = null; const n = Math.max(1, Math.min(3, nb || 3)); dinoFait("repos", 600 * n + 100, { saut: performance.now(), sautN: n }); return true; }, // il saute sur place, sans courir (nb bonds)
   };
 
+  // ---------- cadeaux de Noël : écharpe de Marmotte, cartable posé près du sapin, mini bonnet d'Hector ----------
+  const objets = {}, voulus = {};
+  function objet(nom, oui) { // montre ou range un objet ; Hector peut arriver plus tard, on réessaie
+    voulus[nom] = oui;
+    if (!objets[nom] && oui) { const f = { echarpe: faireEcharpe, cartable: faireCartable, bonnet: faireBonnet }[nom]; objets[nom] = f ? f() : null; if (!objets[nom]) { setTimeout(() => { if (voulus[nom] && !objets[nom]) objet(nom, true); }, 3000); return; } }
+    if (objets[nom]) objets[nom].visible = !!oui;
+  }
+  function faireEcharpe() {
+    if (!dos) return null; const a = new THREE.Group(), r = mat(0xd62828), b = mat(0xffffff);
+    const tour1 = new THREE.Mesh(new THREE.TorusGeometry(.3, .068, 14, 40), r); tour1.rotation.x = Math.PI / 2; tour1.scale.set(1.12, 1.02, 1.15); a.add(tour1);
+    for (const [x, l, i] of [[.1, .34, .1], [.2, .26, .28]]) {
+      const pan = new THREE.Group(), p = new THREE.Mesh(new THREE.BoxGeometry(.12, l, .035), r); p.position.y = -l / 2; pan.add(p);
+      for (const k of [.62, .8]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.124, .028, .038), b); m.position.y = -l * k; pan.add(m); }
+      for (let f = 0; f < 5; f++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .05, 6), r); m.position.set(-.048 + f * .024, -l - .02, 0); pan.add(m); }
+      pan.position.set(x, -.01, .34); pan.rotation.set(-.12, .1, i); a.add(pan);
+    }
+    const nd = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), r); nd.scale.set(1.1, .9, .8); nd.position.set(.13, 0, .33); a.add(nd);
+    a.position.set(0, .3, .13); a.rotation.x = .12; sc.add(a); dos.attach(a); return a;
+  }
+  function faireCartable() {
+    const a = new THREE.Group(), bleu = mat(0x2f6fd6), fonce = mat(0x1f4fa0), jaune = mat(0xffc83d);
+    const boite = (l, h, p, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), m); o.position.set(x, y, z); a.add(o); return o; };
+    boite(.38, .36, .15, bleu, 0, .18, 0); boite(.4, .17, .17, fonce, 0, .29, .008); boite(.26, .13, .05, fonce, 0, .1, .085);
+    for (const x of [-.1, .1]) { boite(.035, .16, .012, jaune, x, .25, .098); boite(.06, .045, .02, jaune, x, .185, .102); }
+    const an = new THREE.Mesh(new THREE.TorusGeometry(.055, .014, 8, 20, Math.PI), jaune); an.position.set(0, .37, 0); a.add(an);
+    a.position.set(-.62, -.8, .62); a.rotation.y = .35; sc.add(a); return a;
+  }
+  function faireBonnet() {
+    if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance) return null; const os = dinoObj.o.getObjectByName("head_02") || dinoObj.o.getObjectByName("head_01"); if (!os) return null;
+    const a = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(.085, .2, 20), mat(0xd62828)); c.position.y = .1; a.add(c);
+    const bd = new THREE.Mesh(new THREE.TorusGeometry(.085, .026, 10, 24), mat(0xffffff)); bd.rotation.x = Math.PI / 2; a.add(bd);
+    const pp = new THREE.Mesh(new THREE.SphereGeometry(.033, 12, 10), mat(0xffffff)); pp.position.y = .21; a.add(pp);
+    dinoObj.o.updateMatrixWorld(true); const bt = new THREE.Box3().setFromObject(dinoObj.o), p = os.getWorldPosition(new THREE.Vector3());
+    a.position.set(p.x, bt.max.y - .03, p.z); sc.add(a); os.attach(a); return a;
+  }
+  function ecranDe(x, y, z) { const v = new THREE.Vector3(x, y, z).project(cam), r = cv.getBoundingClientRect(), s = document.getElementById("scene").getBoundingClientRect(); return { x: r.left - s.left + (v.x + 1) / 2 * r.width, y: r.top - s.top + (1 - v.y) / 2 * r.height }; }
+
   function photo(cx = 0, cy = .32, taille = .8) { // portrait de Marmotte telle qu'elle est maintenant (bonnet, accessoires…), pour le jeu de dames
     try {
       const dv = dinoObj && dinoObj.o.parent ? dinoObj.o.visible : null; if (dv !== null) dinoObj.o.visible = false; // sans Hector
@@ -3295,7 +3380,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3382,6 +3467,9 @@ function faceDe(v) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+window.outils3D = { faceDe, poser };
+const jo = () => ["a", "m", "c", "d"].slice(0, 2 + ((S && S.autres) || []).length), prenomO = (q) => (q === "a" ? "Aaron" : S.autres[q === "c" ? 0 : 1]);
+function rangerPions() { for (const q of ["a", "m", "c", "d"]) { pions[q].visible = jo().includes(q); pions[q].position.copy(placeDe(q, S.pos[q] || 0)); } }
 // ---------- la scène ----------
 async function construire() {
   const cv = $o("oie-c");
@@ -3420,7 +3508,8 @@ async function construire() {
   neige = new THREE.Points(gN, new THREE.PointsMaterial({ color: 0xffffff, size: .09, transparent: true, opacity: .85 })); sc.add(neige);
   // les pions : Hector (Aaron) et Marmotte, en vrai 3D
   const ch = new GLTFLoader();
-  const [d, m] = await Promise.all([ch.loadAsync("modeles/dino.glb?v=1"), ch.loadAsync("marmotte3d.glb?v=3")]);
+  const [d, m, l4, b4] = await Promise.all(["modeles/dino.glb?v=1", "marmotte3d.glb?v=3", "modeles/lutin.glb?v=1", "modeles/bonhomme.glb?v=1"].map((u) => ch.loadAsync(u)));
+  pions.c = poser(l4.scene, .95); pions.d = poser(b4.scene, .72);
   pions.a = poser(d.scene, .62); mixer = new THREE.AnimationMixer(d.scene);
   for (const c of d.animations) clips[c.name] = mixer.clipAction(c);
   anim("dog_idle1");
@@ -3430,7 +3519,7 @@ async function construire() {
   const bord = new THREE.Mesh(new THREE.TorusGeometry(.11, .03, 8, 20), mat(0xffffff)); bord.rotation.x = Math.PI / 2; bonnet.add(bord);
   const pp = new THREE.Mesh(new THREE.SphereGeometry(.04, 10, 8), mat(0xffffff)); pp.position.y = .27; bonnet.add(pp);
   bonnet.position.y = .66; pions.m.add(bonnet);
-  sc.add(pions.a, pions.m);
+  sc.add(pions.a, pions.m, pions.c, pions.d);
   window.addEventListener("resize", taille);
 }
 function bande(s0, s1, larg, h, div, avecUV) { // un morceau de chemin courbe : dessus (groupe 0) + bords (groupe 1)
@@ -3462,7 +3551,7 @@ function poser(o, h) { // taille et pieds au sol
   const g = new THREE.Group(); g.add(o); return g;
 }
 function anim(nom) { for (const [n, a] of Object.entries(clips)) if (n === nom) a.reset().fadeIn(.2).play(); else if (a.isRunning()) a.fadeOut(.2); }
-const decal = (qui) => new THREE.Vector3(qui === "a" ? -.2 : .2, .11, qui === "a" ? .12 : -.12);
+const decal = (qui) => new THREE.Vector3(...{ a: [-.2, .11, .12], m: [.2, .11, -.12], c: [.2, .11, .28], d: [-.2, .11, -.26] }[qui]);
 const placeDe = (qui, n) => CASES[n].clone().add(decal(qui));
 function taille() {
   if (!rd) return; const w = innerWidth, h = innerHeight;
@@ -3568,24 +3657,31 @@ function feuArtifice() {
 // ---------- la voix ----------
 async function dit(t) { $o("oie-bulle").textContent = t; try { await jouer(null, t); } catch {} }
 const hasard = (l) => l[Math.floor(Math.random() * l.length)];
-const nom = (qui, tu, elle) => (qui === "a" ? tu : elle);
+const nom = (qui, tu, elle) => (qui === "a" ? tu : qui === "m" ? elle : window.textePion(tu, qui, prenomO(qui)));
 const DEFIS_TXT = ["Fais trois bonds comme Hector !", "Dis un mot qui commence par M, comme Marmotte !", "Fais un gros câlin à ton doudou !", "Compte jusqu'à dix le plus vite possible !",
   "Rugis comme un grand dinosaure !", "Fais le bruit du vent qui souffle dans la montagne !", "Dis le nom de trois animaux de la neige !", "Fais une grimace de lutin farceur !"];
 
 // ---------- une partie ----------
-function nouvelle() { S = { pos: { a: 0, m: 0 }, bloque: { a: 0, m: 0 }, tour: "a", fini: false }; }
+function nouvelle(autres) { S = { pos: { a: 0, m: 0, c: 0, d: 0 }, bloque: { a: 0, m: 0, c: 0, d: 0 }, autres: autres || [], tour: "a", fini: false }; }
+let manche = 0;
+async function recommencer() { // choisir les joueurs, puis nouvelle partie
+  manche++; occupe = true; const l = await window.choisirJoueurs(); if (!ouvert) return;
+  nouvelle(l); rangerDe(); rangerPions(); sauver(); vueGenerale(); occupe = false; info();
+  if (l.length) await dit(l[0] + " a le lutin" + (l[1] ? ", et " + l[1] + " a le bonhomme de neige" : "") + " ! Aaron, tu commences avec Hector !"); else $o("oie-bulle").textContent = "Nouvelle partie ! À toi, lance le dé !";
+}
 function sauver() { try { rpcAvec("oie_partie", { etat: S }).catch(() => {}); } catch {} }
 function info() {
-  $o("oie-info").textContent = `🦖 case ${S.pos.a}   ·   🐻 case ${S.pos.m}`;
-  const b = $o("oie-de"); b.disabled = occupe || S.fini || S.tour !== "a";
-  b.textContent = S.fini ? "Nouvelle partie" : S.tour === "a" ? "🎲 Lance le dé !" : "C'est à Marmotte…";
+  const ICO = { a: "🦖", m: "🐻", c: "🧝", d: "⛄" };
+  $o("oie-info").textContent = jo().length > 2 ? jo().map((q) => (S.tour === q ? "▸" : "") + ICO[q] + " " + S.pos[q]).join("  ") : `🦖 case ${S.pos.a}   ·   🐻 case ${S.pos.m}`;
+  const b = $o("oie-de"); b.disabled = occupe || S.fini || S.tour === "m";
+  b.textContent = S.fini ? "Nouvelle partie" : S.tour === "a" ? "🎲 Lance le dé !" : S.tour === "m" ? "C'est à Marmotte…" : "🎲 " + window.appelJoueur(prenomO(S.tour));
   if (S.fini) b.disabled = occupe;
 }
 async function tour(qui) {
   occupe = true; info();
   if (S.bloque[qui] > 0) {
     S.bloque[qui]--;
-    await dit(nom(qui, S.bloque.a > 0 ? "Hector est encore coincé… Patience, il pourra bientôt repartir !" : "Hector attend encore ce tour-ci… La prochaine fois, il repart !",
+    await dit(nom(qui, S.bloque[qui] > 0 ? "Hector est encore coincé… Patience, il pourra bientôt repartir !" : "Hector attend encore ce tour-ci… La prochaine fois, il repart !",
       S.bloque.m > 0 ? "Je suis encore coincée ! Je passe mon tour." : "Je passe encore ce tour-ci, et après je repars !"));
     return finTour(qui, false);
   }
@@ -3640,21 +3736,23 @@ async function defi(qui) {
   await dit("Bravo, défi réussi ! Tu rejoues !"); return true;
 }
 async function cadeau(qui) {
-  if (qui === "m") { await dit("Une case cadeau ! Ce cadeau, je te l'offre, Aaron !"); return; }
+  if (qui !== "a") { await dit(qui === "m" ? "Une case cadeau ! Ce cadeau, je te l'offre, Aaron !" : "Une case cadeau ! Dedans, il y a un gros câlin magique de Marmotte !"); return; }
   let r = null; try { r = await rpcAvec("oie_cadeau", {}); } catch {}
   if (r && r.etoile) { await dit("Une case cadeau ! Dedans, il y a… une étoile pour toi !"); if (r.etoiles != null) try { afficherEtoiles(r.etoiles); } catch {} }
   else await dit("Une case cadeau ! Dedans, il y a… un gros câlin magique de Marmotte !");
 }
 async function finTour(qui, rejoue) {
-  if (!rejoue) S.tour = qui === "a" ? "m" : "a";
+  if (!ouvert) return;
+  if (!rejoue) { const l = jo(); S.tour = l[(l.indexOf(qui) + 1) % l.length]; }
   sauver(); occupe = false; vueGenerale(); info();
   if (S.tour === "m" && ouvert && !S.fini) { await pause(900); if (ouvert) tour("m"); }
-  else if (ouvert && !S.fini) $o("oie-bulle").textContent = rejoue ? "Tu rejoues ! Lance le dé !" : "À toi Aaron ! Lance le dé !";
+  else if (ouvert && !S.fini) { if (rejoue || S.tour === "a") $o("oie-bulle").textContent = rejoue ? "Tu rejoues ! Lance le dé !" : "À toi Aaron ! Lance le dé !"; if (!rejoue && jo().length > 2) dit(window.appelJoueur(prenomO(S.tour))); }
 }
 async function gagner(qui) {
   S.fini = true; sauver(); feuArtifice(); vuePion(qui);
   if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {}
-  if (qui === "m") { await dit("J'ai ouvert le grand coffre ! J'ai gagné… Mais tu as super bien joué ! On fait une revanche ?"); try { await rpcAvec("jeux_fin", { jeu: "oie", gagne: false }); } catch {} }
+  if (qui === "c" || qui === "d") await dit("Bravo " + prenomO(qui).replace(/^Une? /, "") + ", tu as ouvert le grand coffre ! On fait une revanche ?");
+  else if (qui === "m") { await dit("J'ai ouvert le grand coffre ! J'ai gagné… Mais tu as super bien joué ! On fait une revanche ?"); try { await rpcAvec("jeux_fin", { jeu: "oie", gagne: false }); } catch {} }
   else {
     let t = "Hector a ouvert le grand coffre ! Tu as gagné, bravo Aaron !";
     try {
@@ -3675,10 +3773,10 @@ async function ouvrir() {
   if (!rd) { await construire(); horloge = new THREE.Clock(); }
   taille(); regard.set(0, 0, .9);
   let r = null; try { r = await rpcAvec("oie_partie", {}); } catch {}
-  if (r && r.pos && !r.fini) S = r; else nouvelle();
-  for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, S.pos[q]));
+  const reprise = r && r.pos && !r.fini; if (reprise) S = r; else nouvelle();
+  rangerPions();
   vueGenerale(); cam.position.copy(camCible).add(new THREE.Vector3(0, 6, 4)); boucle();
-  occupe = false; info();
+  occupe = false; info(); if (!reprise) { await recommencer(); if (!ouvert) return; }
   let regles = false; try { regles = (await rpcAvec("annonce_a_faire", { nom: "oie_regles" })) === true; } catch {}
   if (regles) {
     occupe = true; info(); rpcAvec("annonce_faite", { nom: "oie_regles" }).catch(() => {});
@@ -3686,10 +3784,10 @@ async function ouvrir() {
     occupe = false;
   }
   if (S.tour === "m") tour("m");
-  else { $o("oie-bulle").textContent = r && r.pos && !r.fini ? "On reprend notre partie ! À toi, lance le dé !" : "À toi Aaron ! Lance le dé !"; info(); }
+  else { if (reprise) $o("oie-bulle").textContent = "On reprend notre partie ! " + (S.tour === "a" ? "À toi, lance le dé !" : window.appelJoueur(prenomO(S.tour))); info(); }
 }
 function fermer() {
-  ouvert = false; $o("oie-jeu").hidden = true; damesEnCours = false; derniereActivite = Date.now();
+  ouvert = false; $o("oie-jeu").hidden = true; $o("qui").hidden = true; damesEnCours = false; derniereActivite = Date.now();
   try { speechSynthesis.cancel(); } catch {} sauver();
   try { if (!verifierDodo()) setEtat("repos"); } catch {}
 }
@@ -3697,10 +3795,14 @@ $o("oie").addEventListener("click", ouvrir);
 $o("oie-fermer").addEventListener("click", fermer);
 $o("oie-de").addEventListener("click", () => {
   if (occupe) return;
-  if (S.fini) { nouvelle(); for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, 0)); sauver(); info(); $o("oie-bulle").textContent = "Nouvelle partie ! À toi, lance le dé !"; return; }
-  if (S.tour === "a") tour("a");
+  if (S.fini) return recommencer();
+  if (S.tour !== "m") tour(S.tour);
 });
-window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, S.pos[q])); info(); }, cases: CASES, occupe: () => occupe };
+$o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
+window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
+<script src="noel.js?v=1"></script>
+<script src="ecole.js?v=1"></script>
+<script type="module" src="echelles.js?v=1"></script>
 </body>
 </html>
