@@ -3339,18 +3339,18 @@ try {
     if (!objets[nom] && oui) { const f = { echarpe: faireEcharpe, cartable: faireCartable, bonnet: faireBonnet }[nom]; objets[nom] = f ? f() : null; if (!objets[nom]) { setTimeout(() => { if (voulus[nom] && !objets[nom]) objet(nom, true); }, 3000); return; } }
     if (objets[nom]) objets[nom].visible = !!oui;
   }
-  function faireEcharpe() {
-    if (!dos) return null; const a = new THREE.Group(), r = mat(0xd62828), b = mat(0xffffff);
-    const tour1 = new THREE.Mesh(new THREE.TorusGeometry(.3, .068, 14, 40), r); tour1.rotation.x = Math.PI / 2; tour1.scale.set(1.12, 1.02, 1.15); a.add(tour1);
-    for (const [x, l, i] of [[.1, .34, .1], [.2, .26, .28]]) {
-      const pan = new THREE.Group(), p = new THREE.Mesh(new THREE.BoxGeometry(.12, l, .035), r); p.position.y = -l / 2; pan.add(p);
-      for (const k of [.62, .8]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.124, .028, .038), b); m.position.y = -l * k; pan.add(m); }
-      for (let f = 0; f < 5; f++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .05, 6), r); m.position.set(-.048 + f * .024, -l - .02, 0); pan.add(m); }
-      pan.position.set(x, -.01, .34); pan.rotation.set(-.12, .1, i); a.add(pan);
-    }
-    const nd = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), r); nd.scale.set(1.1, .9, .8); nd.position.set(.13, 0, .33); a.add(nd);
-    a.position.set(0, .3, .13); a.rotation.x = .12; sc.add(a); dos.attach(a); return a;
+  function faireEcharpe() { // la vraie écharpe de la peluche devient rouge à rayures blanches ; les oreilles restent bleues
+    if (!dos) return null; const teinte = { value: 1 }; let trouve = false;
+    sc.traverse((m) => { if (!m.isSkinnedMesh || !m.material.map || !m.skeleton.bones.includes(dos)) return; trouve = true;
+      m.material.onBeforeCompile = (sh) => { sh.uniforms.teinte = teinte;
+        sh.vertexShader = "varying vec3 vRepos;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRepos = position;");
+        sh.fragmentShader = "uniform float teinte; varying vec3 vRepos;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float bl = smoothstep(.95, 1.25, c.b / max(c.r, .001)) * smoothstep(.004, .02, c.b - c.r) * max(max(1. - smoothstep(.51, .535, vRepos.y + .5 * vRepos.z), smoothstep(.31, .34, vRepos.z) * (1. - smoothstep(.42, .46, vRepos.y))), (1. - smoothstep(.17, .2, abs(vRepos.x))) * (1. - smoothstep(.5, .53, vRepos.y))); float l = dot(c, vec3(.3, .5, .2));
+          float a = atan(vRepos.x, vRepos.z - .15) * 12. / 6.2832, r = smoothstep(.3, .36, abs(fract(a) - .5)) * step(.06, vRepos.y); vec3 rouge = vec3(.05 + l * 3.1, l * .22, l * .2), blanc = vec3(.3 + l * 3.6);
+          diffuseColor.rgb = mix(c, mix(rouge, blanc, r), bl * teinte); }`); }; m.material.customProgramCacheKey = () => "echarpe"; m.material.needsUpdate = true; });
+    if (!trouve) return null; return { set visible(v) { teinte.value = v ? 1 : 0; } };
   }
+  const estDans = (m, g) => { while (m) { if (m === g) return true; m = m.parent; } return false; };
   function faireCartable() {
     const a = new THREE.Group(), bleu = mat(0x2f6fd6), fonce = mat(0x1f4fa0), jaune = mat(0xffc83d);
     const boite = (l, h, p, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), m); o.position.set(x, y, z); a.add(o); return o; };
@@ -3361,11 +3361,11 @@ try {
   }
   function faireBonnet() {
     if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance) return null; const os = dinoObj.o.getObjectByName("head_02") || dinoObj.o.getObjectByName("head_01"); if (!os) return null;
-    const a = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(.085, .2, 20), mat(0xd62828)); c.position.y = .1; a.add(c);
+    const a = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(.1, .2, 24), mat(0xd62828)); c.position.y = .1; a.add(c);
     const bd = new THREE.Mesh(new THREE.TorusGeometry(.085, .026, 10, 24), mat(0xffffff)); bd.rotation.x = Math.PI / 2; a.add(bd);
     const pp = new THREE.Mesh(new THREE.SphereGeometry(.033, 12, 10), mat(0xffffff)); pp.position.y = .21; a.add(pp);
-    dinoObj.o.updateMatrixWorld(true); const bt = new THREE.Box3().setFromObject(dinoObj.o), p = os.getWorldPosition(new THREE.Vector3());
-    a.position.set(p.x, bt.max.y - .03, p.z); sc.add(a); os.attach(a); return a;
+    // posé sur le haut du crâne, en mesures du modèle au repos : il suit la tête quelle que soit la pose
+    a.scale.setScalar(.37); a.position.set(0, .046, .02); a.rotation.set(-.12, 0, -.12); os.add(a); return a;
   }
   var camAnim = null, camSapin = false, plein = null, lieu = ''; // var : la boucle 3D démarre avant ces lignes
   const CAM0 = { p: new THREE.Vector3(0, .15, 6.2), r: new THREE.Vector3(0, .12, 0) }, camRegard = CAM0.r.clone();
