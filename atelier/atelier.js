@@ -13,6 +13,9 @@ window.MODE_ATELIER = true;
   const connues = () => hectorBase.concat(appriseIci.filter((x) => !hectorBase.includes(x)));
   window.atelier = { L, force };
 
+  const TICKET = { nom: "ticket_jumanji", titre: "Soirée cinéma", film: "JUMANJI", pour: "Aaron", date: "Mercredi 23 décembre",
+    annonce: "Aaron ! Ton cadeau est prêt ! Tu te souviens, celui que les lutins fabriquaient depuis hier ? Ils t'ont préparé un ticket magique ! Regarde bien… Abracadabra !",
+    suite: "Tadaaa ! Ce soir, tu vas au cinéma voir Jumanji ! Tu me raconteras tout ? Et garde-moi un peu de pop-corn !" };
   window.fetch = async (url, opt = {}) => {
     const u = typeof url === "string" ? url : url.url;
     let a = {}; try { a = JSON.parse((opt && opt.body) || "{}") || {}; } catch {}
@@ -57,6 +60,8 @@ window.MODE_ATELIER = true;
       case "oie_cadeau": { if (L.get("cadeauOie", false)) return rep({ etoile: false }); L.set("cadeauOie", true); const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e }); }
       case "appel_pn_etat": { const r = await json(); return rep(Object.assign({}, r || {}, { actif: !!(r && r.chemin) })); } // dans l'Atelier, le crédit est toujours là
       case "appel_pn_fait": { const p = !!a.complet && !L.get("appelVu", false); if (a.complet) L.set("appelVu", true); return rep({ premiere: p }); }
+      case "ticket_etat": return rep(Object.assign({ actif: !!force.ticket, annonce_faite: L.get("ticketFait", false) }, TICKET));
+      case "ticket_fait": if (L.get("ticketFait", false)) return rep(false); L.set("ticketFait", true); return rep(true);
       case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
       default: console.warn("atelier : appel non prévu bloqué", nom); return rep(null);
     }
@@ -130,6 +135,11 @@ window.MODE_ATELIER = true;
         if (window.appelTest) { appelTest.reset(); await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
       }],
       ["📞 Appeler le Père Noël (console magique)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
+      ["🎟️ Annonce du ticket magique", async () => {
+        if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
+        force.ticket = true; L.set("ticketFait", false);
+        if (window.annonceTicket) { ticketTest.reset(); await annonceTicket(); } fin();
+      }],
       ["🧝 Faire venir le lutin farceur", () => { if (pret()) try { essayerLutin(true); } catch {} }],
       ["🔊 Écouter les phrases d'Hector", () => {
         menu.innerHTML = '<div class="s">Touche une phrase pour l\'écouter</div>';
