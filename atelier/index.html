@@ -461,9 +461,9 @@ window.MODE_ATELIER = true;
       case "ticket_fait": if (L.get("ticketFait", false)) return rep(false); L.set("ticketFait", true); return rep(true);
       case "noel_etat": return rep(L.get("noel", {}));
       case "noel_ouvert": { const n = L.get("noel", {}); n[a.nom] = true; L.set("noel", n); return rep(n); }
-      case "ecole_etat": return rep(L.get("ecole", { horaires: null, zone: "B", faits: {} }));
-      case "ecole_fait": { const e = L.get("ecole", { horaires: null, zone: "B", faits: {} }); e.faits[a.nom] = quand().j; L.set("ecole", e); return rep(true); }
-      case "ecole_horaires": { const e = L.get("ecole", { horaires: null, zone: "B", faits: {} }); e.horaires = a.h; e.faits.horaires = quand().j; L.set("ecole", e); return rep(true); }
+      case "ecole_etat": return rep(L.get("ecole", { horaires: null, zone: "C", faits: {} }));
+      case "ecole_fait": { const e = L.get("ecole", { horaires: null, zone: "C", faits: {} }); e.faits[a.nom] = quand().j; L.set("ecole", e); return rep(true); }
+      case "ecole_horaires": { const e = L.get("ecole", { horaires: null, zone: "C", faits: {} }); e.horaires = a.h; e.faits.horaires = quand().j; L.set("ecole", e); return rep(true); }
       case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
       default: console.warn("atelier : appel non prévu bloqué", nom); return rep(null);
     }
@@ -503,7 +503,7 @@ window.MODE_ATELIER = true;
     const HOR = { jours: [1, 2, 4, 5], m1: 510, m2: 690, a1: 810, a2: 990, cantine: true, mercredi: null };
     const prepEcole = async (date, e) => {
       if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date;
-      L.set("ecole", Object.assign({ horaires: HOR, zone: "B", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true });
+      L.set("ecole", Object.assign({ horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true });
       noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder();
     };
     const ecole = async (date, e, classe) => { await prepEcole(date, e); if (classe) { ecoleTest.surveiller(); return; } await annonceEcole(); fin(); };
@@ -545,7 +545,7 @@ window.MODE_ATELIER = true;
       }],
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
       ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
-      ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "B", faits: {} })],
+      ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "C", faits: {} })],
       ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
       ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],
       ["🌅 École 4 : le matin de la rentrée", () => ecole("2027-01-04T07:45", {})],
