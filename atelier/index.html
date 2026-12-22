@@ -63,7 +63,7 @@
   #ticket .carte::before { left:-15px; } #ticket .carte::after { right:-15px; }
   #ticket .h { font-size:15px; font-weight:800; letter-spacing:3px; } #ticket .i { font-size:62px; line-height:1.25; }
   #ticket .t { font-size:24px; font-weight:700; } #ticket .f { font-size:42px; font-weight:900; letter-spacing:2px; color:#9c1c12; }
-  #ticket .b { margin-top:16px; padding-top:16px; border-top:3px dashed rgba(107,51,0,.45); font-size:19px; font-weight:700; line-height:1.5; }
+  #ticket .b { margin-top:16px; padding-top:16px; border-top:3px dashed rgba(107,51,0,.45); font-size:19px; font-weight:700; line-height:1.5; white-space:pre-line; }
   #ticket button { padding:13px 28px; border:none; border-radius:28px; background:#fff; color:#4a3b8f; font:800 19px system-ui; }
   #ticket .et { position:absolute; font-size:22px; animation:ticketEt 2.4s ease-in-out infinite; pointer-events:none; }
   @keyframes ticketEntre { from { transform:scale(.05) rotate(-540deg); opacity:0; } to { transform:none; opacity:1; } }
@@ -389,10 +389,9 @@ window.MODE_ATELIER = true;
   const connues = () => hectorBase.concat(appriseIci.filter((x) => !hectorBase.includes(x)));
   window.atelier = { L, force };
 
-  const TICKET = { nom: "ticket_jumanji", titre: "Séance cinéma", film: "JUMANJI", pour: "Aaron", date: "Mercredi 23 décembre à 16 h 30",
+  const TICKET = { nom: "ticket_jumanji", titre: "Séance cinéma", film: "JUMANJI", pour: "Aaron", date: "Mercredi 23 décembre\nà 16 h 30",
     annonce: "Aaron ! Ton cadeau est prêt ! Tu te souviens, celui que les lutins fabriquaient depuis hier ? Ils t'ont préparé un ticket magique ! Regarde bien… Abracadabra !",
-    suite: "Tadaaa ! Comme tu vas voir Doomsday avec Papoume aujourd'hui, eh bien moi, j'ajoute Jumanji ! C'est la séance juste avant, à 16 h 30 ! Deux films le même jour, quelle chance ! Tu me raconteras tout ?",
-    suite_voix: "Tadaaa ! Comme tu vas voir Doumzdé avec Papoume aujourd'hui, eh bien moi, j'ajoute Jumanji ! C'est la séance juste avant, à 16 heures 30 ! Deux films le même jour, quelle chance ! Tu me raconteras tout ?" };
+    suite: "Tadaaa ! Tu sais déjà que tu vas voir Avengers avec Papoume aujourd'hui. Eh bien moi, j'ajoute une surprise : Jumanji ! C'est la séance juste avant, à 16 heures 30 ! Deux films le même jour, quelle chance ! Tu me raconteras tout ?" };
   window.fetch = async (url, opt = {}) => {
     const u = typeof url === "string" ? url : url.url;
     let a = {}; try { a = JSON.parse((opt && opt.body) || "{}") || {}; } catch {}
@@ -1756,7 +1755,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-22-ticket-v48"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-22-ticket-v49"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
