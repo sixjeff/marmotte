@@ -60,6 +60,9 @@ window.MODE_ATELIER = true;
       case "oie_cadeau": { if (L.get("cadeauOie", false)) return rep({ etoile: false }); L.set("cadeauOie", true); const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e }); }
       case "appel_pn_etat": { const r = await json(); return rep(Object.assign({}, r || {}, { actif: !!(r && r.chemin) })); } // dans l'Atelier, le crédit est toujours là
       case "appel_pn_fait": { const p = !!a.complet && !L.get("appelVu", false); if (a.complet) L.set("appelVu", true); return rep({ premiere: p }); }
+      case "vocal_etat": { const r = await json(); return rep(Object.assign({}, r || {}, { actif: !!(force.vocal && r && r.chemin), annonce_faite: L.get("vocalDit", false), ecoute: L.get("vocalLu", false) })); }
+      case "vocal_annonce": if (L.get("vocalDit", false)) return rep(false); L.set("vocalDit", true); return rep(true);
+      case "vocal_ecoute": L.set("vocalLu", true); return rep(true);
       case "ticket_etat": return rep(Object.assign({ actif: !!force.ticket, annonce_faite: L.get("ticketFait", false) }, TICKET));
       case "ticket_fait": if (L.get("ticketFait", false)) return rep(false); L.set("ticketFait", true); return rep(true);
       case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
@@ -135,6 +138,11 @@ window.MODE_ATELIER = true;
         if (window.appelTest) { appelTest.reset(); await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
       }],
       ["📞 Appeler le Père Noël (console magique)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
+      ["🎅 Message vocal du Père Noël", async () => {
+        if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
+        force.vocal = true; L.set("vocalDit", false); L.set("vocalLu", false);
+        if (window.annonceVocal) { vocalTest.reset(); await annonceVocal(); } fin();
+      }],
       ["🎟️ Annonce du ticket magique", async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
         force.ticket = true; L.set("ticketFait", false);

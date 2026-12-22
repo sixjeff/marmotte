@@ -68,6 +68,22 @@
   #ticket .et { position:absolute; font-size:22px; animation:ticketEt 2.4s ease-in-out infinite; pointer-events:none; }
   @keyframes ticketEntre { from { transform:scale(.05) rotate(-540deg); opacity:0; } to { transform:none; opacity:1; } }
   @keyframes ticketEt { 0%,100% { opacity:.1; transform:scale(.5); } 50% { opacity:1; transform:scale(1.25); } }
+  /* ----- message vocal du Père Noël ----- */
+  #vocal-btn { display:none; position:fixed; z-index:4; left:14px; bottom:228px; width:66px; height:66px; border-radius:18px; border:3px solid #fff; background:linear-gradient(#6fdc7c, #2fae48); font-size:33px; line-height:1; padding:0; box-shadow:0 5px 14px rgba(0,0,0,.28); }
+  .vocal-ok #vocal-btn { display:block; }
+  #vocal-btn i { position:absolute; right:-10px; top:-10px; min-width:26px; height:26px; border-radius:13px; background:#ff3b30; color:#fff; font:800 16px/26px system-ui; border:2px solid #fff; }
+  .vocal-lu #vocal-btn i { display:none; }
+  .vocal-ok:not(.vocal-lu) #vocal-btn { animation:vocalBouge 1.8s ease-in-out infinite; }
+  @keyframes vocalBouge { 0%,60%,100% { transform:none; } 66%,78% { transform:rotate(-11deg) scale(1.1); } 72%,84% { transform:rotate(11deg) scale(1.1); } }
+  .ecoute #vocal-btn, .reflechit #vocal-btn, .parle #vocal-btn, .prepare #vocal-btn { pointer-events:none; }
+  #vocal { position:fixed; inset:0; z-index:60; display:none; flex-direction:column; align-items:center; justify-content:center; gap:16px; color:#fff; background:radial-gradient(circle at 50% 35%, #b3262a 0%, #5c0f12 60%, #1a3a22 100%); font-family:system-ui, -apple-system, sans-serif; }
+  #vocal.ouvert { display:flex; }
+  #vocal .av { width:140px; height:140px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:88px; }
+  #vocal b { font-size:28px; } #vocal small { font-size:17px; opacity:.85; }
+  #vocal .onde { display:flex; align-items:center; gap:5px; height:60px; } #vocal .onde u { width:6px; height:14px; border-radius:3px; background:#ffe9a8; }
+  #vocal.joue .onde u { animation:vocalOnde .7s ease-in-out infinite alternate; }
+  @keyframes vocalOnde { to { height:54px; } }
+  #vocal button { padding:14px 30px; border:none; border-radius:30px; font:800 20px system-ui; background:#fff; color:#8a1c12; } #vocal .fermer { background:rgba(255,255,255,.2); color:#fff; font-size:17px; }
   /* ----- jeu de l'oie ----- */
   #oie-jeu { position:fixed; inset:0; z-index:45; background:#dbe9f8 url(fonds/hiver.jpg?v=1) center 40% / cover no-repeat; }
   #oie-jeu[hidden] { display:none; }
@@ -436,6 +452,9 @@ window.MODE_ATELIER = true;
       case "oie_cadeau": { if (L.get("cadeauOie", false)) return rep({ etoile: false }); L.set("cadeauOie", true); const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e }); }
       case "appel_pn_etat": { const r = await json(); return rep(Object.assign({}, r || {}, { actif: !!(r && r.chemin) })); } // dans l'Atelier, le crédit est toujours là
       case "appel_pn_fait": { const p = !!a.complet && !L.get("appelVu", false); if (a.complet) L.set("appelVu", true); return rep({ premiere: p }); }
+      case "vocal_etat": { const r = await json(); return rep(Object.assign({}, r || {}, { actif: !!(force.vocal && r && r.chemin), annonce_faite: L.get("vocalDit", false), ecoute: L.get("vocalLu", false) })); }
+      case "vocal_annonce": if (L.get("vocalDit", false)) return rep(false); L.set("vocalDit", true); return rep(true);
+      case "vocal_ecoute": L.set("vocalLu", true); return rep(true);
       case "ticket_etat": return rep(Object.assign({ actif: !!force.ticket, annonce_faite: L.get("ticketFait", false) }, TICKET));
       case "ticket_fait": if (L.get("ticketFait", false)) return rep(false); L.set("ticketFait", true); return rep(true);
       case "lutin_appel": { const f = !!force.lutin; force.lutin = false; return rep(f); }
@@ -511,6 +530,11 @@ window.MODE_ATELIER = true;
         if (window.appelTest) { appelTest.reset(); await appelTest.regarder(); if (window.annonceAppelPN) await annonceAppelPN(); } fin();
       }],
       ["📞 Appeler le Père Noël (console magique)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 300)); if (window.appelTest) { await appelTest.regarder(); appelTest.appeler(); } }],
+      ["🎅 Message vocal du Père Noël", async () => {
+        if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
+        force.vocal = true; L.set("vocalDit", false); L.set("vocalLu", false);
+        if (window.annonceVocal) { vocalTest.reset(); await annonceVocal(); } fin();
+      }],
       ["🎟️ Annonce du ticket magique", async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400));
         force.ticket = true; L.set("ticketFait", false);
@@ -578,6 +602,8 @@ window.MODE_ATELIER = true;
   <button class="pour-dino" data-dino="cuisse" hidden>🍖<small>cuisse géante</small></button><button class="pour-dino" data-dino="fougere" hidden>🌿<small>fougère croquante</small></button><button class="pour-dino" data-dino="baies" hidden>🫐<small>baies du volcan</small></button>
 </div></div>
 <div id="chrono"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="fond"/><circle id="chrono-arc" cx="50" cy="50" r="44" class="arc"/></svg><div id="chrono-temps">3:00</div><div class="brosse">🪥</div><button id="chrono-stop" aria-label="Arrêter">✕</button></div>
+<button id="vocal-btn" aria-label="Message vocal du Père Noël">🎅<i>1</i></button>
+<div id="vocal"><div class="av">🎅</div><b>Père Noël</b><small>Message vocal</small><div class="onde"></div><button class="jouer">▶︎ Écouter</button><button class="fermer">Fermer</button></div>
 <button id="ticket-btn">🎟️ Mon ticket magique</button>
 <div id="ticket"><div class="carte"><div class="h">★ TICKET MAGIQUE ★</div><div class="i">🎬🍿</div><div class="t"></div><div class="f"></div><div class="b"></div></div><button>Ranger mon ticket</button></div>
 <button id="appel-btn">✨ Console magique 🎅</button>
@@ -1184,7 +1210,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1755,7 +1781,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-22-ticket-v50"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-22-vocal-v51"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2797,6 +2823,57 @@ var damesEnCours = false;
     } catch { return false; } finally { annonceEnCours = false; }
   };
   window.ticketTest = { reset: () => { info = null; ov.classList.remove("ouvert"); document.body.classList.remove("ticket-ok"); } };
+})();
+</script>
+<script>
+/* ---------- le message vocal du Père Noël : icône avec pastille, réécoutable ---------- */
+(function () {
+  const BASE = FONCTION.replace("/functions/v1/marmotte", ""), ov = document.getElementById("vocal"), q = (c) => ov.querySelector(c), son = new Audio();
+  let info = null, enCours = false, charge = null;
+  for (let i = 0; i < 17; i++) { const u = document.createElement("u"); u.style.animationDelay = -((i * 7) % 10) / 9 + "s"; q(".onde").append(u); }
+  const classes = () => { const c = document.body.classList; c.toggle("vocal-ok", !!(info && info.actif && info.annonce_faite)); c.toggle("vocal-lu", !!(info && info.ecoute)); };
+  async function charger() { // le son est chargé d'avance, pour partir dès qu'Aaron appuie
+    if (charge === info.chemin) return;
+    const h = { apikey: CLE_PUBLIQUE, Authorization: "Bearer " + CLE_PUBLIQUE, "content-type": "application/json" };
+    const d = await (await fetch(BASE + "/storage/v1/object/sign/marmotte-messages/" + info.chemin, { method: "POST", headers: h, body: JSON.stringify({ expiresIn: 600 }) })).json();
+    const r = await fetch(BASE + "/storage/v1" + d.signedURL); if (!r.ok) throw new Error("son");
+    son.src = URL.createObjectURL(await r.blob()); charge = info.chemin;
+  }
+  async function regarder() {
+    if (enCours) return;
+    try { info = await rpcAvec("vocal_etat", {}); } catch { return; }
+    classes(); if (info && info.actif) charger().catch(() => {});
+  }
+  const arret = () => { ov.classList.remove("joue"); q(".jouer").textContent = "▶︎ Écouter"; };
+  function fermer() { son.pause(); arret(); ov.classList.remove("ouvert"); videoEnCours = false; derniereActivite = Date.now(); }
+  async function lire() {
+    if (!son.paused) { son.pause(); return arret(); }
+    try { speechSynthesis.cancel(); } catch {}
+    try { if (!charge) await charger(); if (son.ended) son.currentTime = 0; await son.play(); ov.classList.add("joue"); q(".jouer").textContent = "❚❚ Pause"; } catch { q("small").textContent = "Réessaie dans un instant…"; charge = null; }
+  }
+  document.getElementById("vocal-btn").addEventListener("click", () => { if (etat !== "repos" || !info) return; q("small").textContent = "Message vocal"; ov.classList.add("ouvert"); videoEnCours = true; lire(); });
+  q(".jouer").addEventListener("click", lire); q(".fermer").addEventListener("click", fermer);
+  son.addEventListener("timeupdate", () => { derniereActivite = Date.now(); });
+  son.addEventListener("ended", async () => {
+    arret(); const premiere = !info.ecoute; info.ecoute = true; classes();
+    if (!premiere) return;
+    rpcAvec("vocal_ecoute", {}).catch(() => {});
+    await pause(900); fermer(); setEtat("parle"); if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {}
+    dire(info.suite); await jouer(null, info.suite); if (!verifierDodo()) setEtat("repos");
+  });
+  setTimeout(regarder, 5000); setInterval(regarder, 60000);
+  window.annonceVocal = async () => {
+    if (enCours || !voixDebloquee || damesEnCours) return false;
+    await regarder(); if (!info || !info.actif || info.annonce_faite) return false;
+    enCours = true;
+    try {
+      await charger(); // pas d'annonce si le son n'est pas prêt
+      if ((await rpcAvec("vocal_annonce", {})) !== true) return false;
+      derniereActivite = Date.now(); info.annonce_faite = true; classes(); setEtat("parle"); if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {}
+      dire(info.annonce); await jouer(null, info.annonce); return true;
+    } catch { return false; } finally { enCours = false; }
+  };
+  window.vocalTest = { reset: () => { fermer(); info = null; classes(); }, son };
 })();
 </script>
 <!-- Marmotte en 3D animée (si ça ne marche pas, la photo reste affichée) -->
