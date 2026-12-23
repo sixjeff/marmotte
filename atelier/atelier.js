@@ -109,7 +109,7 @@ window.MODE_ATELIER = true;
     const HOR = { jours: [1, 2, 4, 5], m1: 510, m2: 690, a1: 810, a2: 990, cantine: true, mercredi: null };
     const prepEcole = async (date, e) => {
       if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date;
-      L.set("ecole", Object.assign({ horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true });
+      L.set("ecole", Object.assign({ horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true, smoking: true });
       noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder();
     };
     const ecole = async (date, e, classe) => { await prepEcole(date, e); if (classe) { ecoleTest.surveiller(); return; } await annonceEcole(); fin(); };
@@ -152,7 +152,9 @@ window.MODE_ATELIER = true;
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
       ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
-      ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
+      ["✨ La magie du Père Noël (elle marche !)", () => noel("2026-12-25T08:30", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
+      ["🐾 Voir le mouvement suivant", async () => { if (!pret()) return; const L = [["rit", "rire"], ["calin", "câlin"], ["etire", "s'étirer et bâiller"], ["epaules", "hausser les épaules"], ["ramasse", "ramasser"], ["marche", "marcher"], ["dort", "s'endormir"]], i = window.__mv = ((window.__mv ?? -1) + 1) % L.length; dire("Mouvement : " + L[i][1]); if (L[i][0] === "marche") marmotte3D.promenade([[-.3, .75], [.3, .9]]); else if (L[i][0] === "dort") { marmotte3D.etat("dodo"); setTimeout(() => marmotte3D.etat("repos"), 11000); } else marmotte3D.une(L[i][0]); }],
+      ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true })],
       ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "C", faits: {} })],
       ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
       ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],

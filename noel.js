@@ -101,10 +101,27 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
     ov.hidden = true; derniereActivite = Date.now();
     if (c.id !== "jeu") { enCours = false; retour.hidden = false; if (c.id === "bonnet" && window.hectorDit) { try { hectorDit(["merci", "content"]); } catch {} } voix(reste().length === 1 ? "Il ne reste plus que le paquet doré ! Celui-là, il est pour toi !" : "On en ouvre un autre ?"); return; }
     await zoomer(false, true); videoEnCours = false; marmotte3D.une("joie"); try { marmotte3D.dino.saute(3); } catch {}
-    if (window.montrerJeu) montrerJeu("echelles"); rpcAvec("nouveau_jeu_fait", { nom: "echelles" }).catch(() => {}); await parle("Appuie sur Les échelles, et on fait notre première partie ! Joyeux Noël, mon copain !");
+    if (window.montrerJeu) montrerJeu("echelles"); rpcAvec("nouveau_jeu_fait", { nom: "echelles" }).catch(() => {}); if (!etatN.magie && marmotte3D.promenade) await magie(); if (window.montrerJeu) montrerJeu("echelles"); await parle("Et maintenant, appuie sur Les échelles, et on fait notre première partie ! Joyeux Noël, mon copain !");
     if (!verifierDodo()) setEtat("repos"); enCours = false;
   }
   function eclats(n) { for (let i = 0; i < n; i++) { const e = document.createElement("i"); e.textContent = ["✨", "⭐", "🎉", "❄️"][i % 4]; e.style.left = "45%"; e.style.top = "45%"; q(".b").appendChild(e); const a = Math.random() * 6.28, d = 90 + Math.random() * 130; e.animate([{ transform: "scale(.4)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1.3)`, opacity: 0 }], { duration: 900, easing: "ease-out" }).onfinish = () => e.remove(); } }
+  // ---------- la magie du Père Noël : elle se lève, marche, rit et fait un vrai câlin ----------
+  let pluie = null;
+  function magieAutour(oui) { clearInterval(pluie); pluie = null; if (!oui) return; const sc = document.getElementById("scene");
+    pluie = setInterval(() => { const e = document.createElement("i"); e.textContent = ["✨", "⭐", "💫", "❄️"][Math.floor(Math.random() * 4)]; e.style.cssText = `position:absolute;font-style:normal;pointer-events:none;z-index:4;font-size:${16 + Math.random() * 18}px;left:${15 + Math.random() * 70}%;top:${45 + Math.random() * 45}%`; sc.appendChild(e); e.animate([{ transform: "scale(.2)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "translateY(-120px) scale(1.2)", opacity: 0 }], { duration: 1500, easing: "ease-out" }).onfinish = () => e.remove(); }, 130); }
+  async function magie() {
+    const M = marmotte3D; dessiner(); rpcAvec("noel_ouvert", { nom: "magie" }).catch(() => {}); etatN.magie = true;
+    await parle("Aaron, attends… Il y a encore quelque chose ! Je sens de la magie dans mes pattes !");
+    magieAutour(true); setEtat("parle"); const t1 = "Regarde ce que le Père Noël me permet de faire maintenant !"; dire(t1); await jouer(null, t1);
+    const marche = M.promenade([[-.3, .75], [.3, .9]]); await attendre(1700); const t2 = "Je marche ! Aaron, je marche ! Regarde-moi !"; dire(t2); jouer(null, t2).catch(() => {}); await marche; magieAutour(false);
+    const rit = M.faire("rit"), t3 = "Hihihi ! Ça chatouille, la magie !"; dire(t3); await Promise.all([jouer(null, t3).catch(() => {}), rit]);
+    const t4 = "Et le plus important… maintenant, je peux te faire un vrai câlin ! Viens dans mes bras !"; dire(t4); const v = jouer(null, t4).catch(() => {}); await attendre(2600); try { M.geste("bisou"); } catch {} await M.faire("calin"); await v;
+    await parle("Merci, Père Noël ! C'est le plus beau Noël de ma vie !");
+  }
+  // ensuite, ses nouveaux gestes accompagnent ce qu'elle dit
+  const direAvant = window.dire; let dernierGeste = "";
+  window.dire = function (t) { const r = direAvant.apply(this, arguments);
+    try { if (etatN && etatN.magie && !enCours && etat === "parle" && t && t !== dernierGeste) { dernierGeste = t; const g = /hihi|haha|ha ha|rigol|trop drôle/i.test(t) ? "rit" : /câlin|dans mes bras|serre fort/i.test(t) ? "calin" : /je ne sais pas|aucune idée|je me demande/i.test(t) ? "epaules" : /bâill|fatigué|bonne nuit/i.test(t) ? "etire" : null; if (g) setTimeout(() => marmotte3D.une(g), 250); } } catch {} return r; };
   // dans la chaîne des annonces
   window.annonceNoel = async () => {
     if (enCours || !voixDebloquee || document.hidden || damesEnCours || chronoEnCours || oeufEnCours || videoEnCours || !window.marmotte3D) return false;
@@ -119,6 +136,7 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
       enCours = true; derniereActivite = Date.now(); etatN.smoking = true; rpcAvec("noel_ouvert", { nom: "smoking" }).catch(() => {}); marmotte3D.une("danse");
       await parle(quand().j === "2027-01-01" ? "Bonne année Aaron ! Regarde comme je suis élégante ! J'ai mis mon smoking et mon nœud papillon doré, rien que pour toi !" : "Aaron, ce soir c'est le réveillon ! Regarde comme je suis élégante ! J'ai mis mon smoking et mon nœud papillon doré ! On va bientôt changer d'année !"); enCours = false; return true;
     }
+    if (ph === "matin" && etatN.jeu && !etatN.magie && marmotte3D.promenade) { enCours = true; derniereActivite = Date.now(); try { await magie(); } finally { magieAutour(false); enCours = false; } return true; } // si la scène a été coupée
     if (ph === "matin" && !etatN.paquets) {
       enCours = true; derniereActivite = Date.now(); rpcAvec("noel_ouvert", { nom: "paquets" }).catch(() => {}); marmotte3D.une("joie");
       await parle("Aaron ! Aaron ! Il est passé ! Le Père Noël est passé aussi chez moi !" + (etatN.lait ? " Le verre de lait est tout vide, et les rennes ont mangé toute la carotte !" : "") + " Regarde au pied de mon sapin…"); etatN.paquets = true; dessiner();
@@ -132,5 +150,5 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
   new Image().src = "noel/cartable.webp?v=1"; for (const c of CADEAUX) new Image().src = "noel/" + c.img + ".webp?v=1"; // prêts avant qu'on les voie
   (async () => { for (let i = 0; i < 100; i++) { if (window.marmotte3D && marmotte3D.ecranDe && document.getElementById("scene").clientHeight) break; await attendre(150); } await regarder(); setTimeout(dessiner, 1500); setTimeout(dessiner, 4000); })(); // les paquets sont là dès l'ouverture setInterval(regarder, 60000); addEventListener("resize", dessiner);
   setInterval(async () => { if (etat !== "repos") return; if (await annonceNoel() && !verifierDodo()) setEtat("repos"); }, 30000);
-  window.noelTest = { zoomer, zoom: () => zoom, reset: () => { etatN = null; enCours = false; bouge = false; if (zoom) { zoom = false; document.body.classList.remove("zsapin", "pret"); retour.hidden = true; marmotte3D.vueSapin(false, 1); } taire(); ov.hidden = true; videoEnCours = false; pied.innerHTML = ""; for (const o of Object.keys(montre)) { marmotte3D.objet(o, false); delete montre[o]; } }, regarder, ouvrir: (id) => ouvrirPaquet(CADEAUX.find((c) => c.id === id)), etat: () => etatN };
+  window.noelTest = { magie, zoomer, zoom: () => zoom, reset: () => { etatN = null; enCours = false; bouge = false; if (zoom) { zoom = false; document.body.classList.remove("zsapin", "pret"); retour.hidden = true; marmotte3D.vueSapin(false, 1); } taire(); ov.hidden = true; videoEnCours = false; pied.innerHTML = ""; for (const o of Object.keys(montre)) { marmotte3D.objet(o, false); delete montre[o]; } }, regarder, ouvrir: (id) => ouvrirPaquet(CADEAUX.find((c) => c.id === id)), etat: () => etatN };
 })();

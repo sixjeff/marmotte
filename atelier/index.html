@@ -504,7 +504,7 @@ window.MODE_ATELIER = true;
     const HOR = { jours: [1, 2, 4, 5], m1: 510, m2: 690, a1: 810, a2: 990, cantine: true, mercredi: null };
     const prepEcole = async (date, e) => {
       if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date;
-      L.set("ecole", Object.assign({ horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true });
+      L.set("ecole", Object.assign({ horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true, smoking: true });
       noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder();
     };
     const ecole = async (date, e, classe) => { await prepEcole(date, e); if (classe) { ecoleTest.surveiller(); return; } await annonceEcole(); fin(); };
@@ -547,7 +547,9 @@ window.MODE_ATELIER = true;
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
       ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
-      ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
+      ["✨ La magie du Père Noël (elle marche !)", () => noel("2026-12-25T08:30", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
+      ["🐾 Voir le mouvement suivant", async () => { if (!pret()) return; const L = [["rit", "rire"], ["calin", "câlin"], ["etire", "s'étirer et bâiller"], ["epaules", "hausser les épaules"], ["ramasse", "ramasser"], ["marche", "marcher"], ["dort", "s'endormir"]], i = window.__mv = ((window.__mv ?? -1) + 1) % L.length; dire("Mouvement : " + L[i][1]); if (L[i][0] === "marche") marmotte3D.promenade([[-.3, .75], [.3, .9]]); else if (L[i][0] === "dort") { marmotte3D.etat("dodo"); setTimeout(() => marmotte3D.etat("repos"), 11000); } else marmotte3D.une(L[i][0]); }],
+      ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true })],
       ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "C", faits: {} })],
       ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
       ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],
@@ -2940,7 +2942,7 @@ try {
   sc.add(new THREE.HemisphereLight(0xfff6ea, 0xb89a7a, 3.2));
   const sol = new THREE.DirectionalLight(0xffffff, 2.2); sol.position.set(1.5, 2.5, 3); sc.add(sol);
   const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50); cam.position.set(0, 0.15, 6.2); cam.lookAt(0, 0.12, 0);
-  const g = await new GLTFLoader().loadAsync("marmotte_neuve.glb?v=1");
+  const g = await new GLTFLoader().loadAsync("marmotte_magique.glb?v=1");
   g.scene.traverse((m) => { if (m.isMesh) m.material.color.setRGB(.8, .84, .93); }); // le brun du vrai doudou
   const pivot = new THREE.Group(); pivot.add(g.scene); sc.add(pivot);
   g.scene.updateMatrixWorld(true);
@@ -3036,25 +3038,48 @@ try {
   const mix = new THREE.AnimationMixer(g.scene), A = {};
   for (const c of g.animations) A[c.name] = mix.clipAction(c);
   const BASE = { repos: "repos", ecoute: "ecoute", reflechit: "ecoute", parle: "parle", dodo: "dodo" };
-  let base = "repos", cur = null, unique = false;
+  let base = "debut", cur = null, unique = false;
   function vers(nom, fondu = .35) {
     const a = A[nom]; if (!a || a === cur) return;
     a.reset(); a.setEffectiveWeight(1); a.play();
     if (cur) cur.crossFadeTo(a, fondu, false); cur = a;
   }
-  function etat(e) { base = BASE[e] || "repos"; if (!unique) vers(base); if (typeof dino !== "undefined") dino.dodo(e === "dodo"); }
+  // paupières : elle cligne des yeux, et les ferme pour dormir
+  const paupieres = new THREE.Group(); { const poil = new THREE.MeshStandardMaterial({ color: new THREE.Color(.215, .1, .04), roughness: .95 }), cil = new THREE.MeshStandardMaterial({ color: 0x3a2413, roughness: .9 });
+    for (const [x, y, z, ry] of [[.246, .614, .33, .72], [-.258, .663, .331, -.72]]) { const o = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(.062, 24, 18), poil); b.scale.set(1, 1.06, .7); o.add(b); const l = new THREE.Mesh(new THREE.TorusGeometry(.044, .007, 8, 20, Math.PI), cil); l.rotation.z = Math.PI; l.position.set(0, .004, .039); l.scale.set(1, .6, 1); o.add(l); o.position.set(x, y, z); o.rotation.y = ry; paupieres.add(o); }
+    paupieres.visible = false; sc.add(paupieres); g.scene.updateMatrixWorld(true); tete.attach(paupieres); }
+  let clin = performance.now() + 3000, dortDepuis = 0;
+  function majPaupieres() { const t = performance.now(); if (dortDepuis) { paupieres.visible = cur !== A.endort || A.endort.time > 3.4 || (A.endort.time > 1.3 && A.endort.time < 2.1); return; } if (t > clin + 130) clin = t + 2500 + Math.random() * 4000; paupieres.visible = t > clin; }
+  // enchaîner : la promesse se termine avec le mouvement
+  let finUne = null;
+  function faire(nom) { return new Promise((ok) => { if (!A[nom]) return ok(); une(nom); finUne = ok; setTimeout(ok, A[nom].getClip().duration * 1000 + 400); }); }
+  let marcheVers = null, cap = 0;
+  async function promenade(points) { // elle se lève, marche d'un point à l'autre, puis se rassied à sa place
+    if (!A.marche || !A.leve) return; await faire("leve"); unique = true; A.marche.setLoop(THREE.LoopRepeat, Infinity); for (const x of Object.values(A)) if (x !== A.marche) x.fadeOut(.2); A.marche.reset().fadeIn(.2).play(); cur = A.marche;
+    for (const [x, z] of points.concat([[0, 0]])) await new Promise((ok) => { marcheVers = { x, z, ok }; });
+    marcheVers = null; await new Promise((ok) => setTimeout(ok, 250)); await faire("assied");
+  }
+  function majMarche(dt) {
+    let vise = 0; if (marcheVers) { const dx = marcheVers.x - pivot.position.x, dz = marcheVers.z - pivot.position.z, d = Math.hypot(dx, dz); if (d < .03) { const ok = marcheVers.ok; marcheVers = null; ok(); } else { const v = Math.min(d, .42 * dt); pivot.position.x += dx / d * v; pivot.position.z += dz / d * v; vise = Math.atan2(dx, dz); if (Math.abs(vise) > 2.2) vise = Math.sign(vise) * .9; } } // elle recule sans tourner le dos à Aaron
+    cap += (vise - cap) * Math.min(1, dt * 5);
+  }
+  function etat(e) {
+    const av = base; base = e === "dodo" && A.dort ? "dort" : BASE[e] || "repos";
+    if (base === "dort" && av !== "dort") { dortDepuis = performance.now(); if (A.endort && av !== "debut") { const a = A.endort; a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; for (const x of Object.values(A)) if (x !== a) x.fadeOut(.3); a.reset().fadeIn(.3).play(); cur = a; if (typeof dino !== "undefined") dino.dodo(true); return; } }
+    if (base !== "dort" && av === "dort") { dortDepuis = 0; if (cur === A.endort) unique = false; }
+    if (!unique) vers(base); if (typeof dino !== "undefined") dino.dodo(e === "dodo"); }
   function une(nom) {
     const a = A[nom]; if (!a || etatMarmotte === "dodo") return;
     a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; cur = null;
     for (const x of Object.values(A)) if (x !== a) x.fadeOut(.25);
     a.reset().fadeIn(.25).play(); cur = a;
   }
-  mix.addEventListener("finished", (ev) => { if (ev.action === cur && unique) { unique = false; vers(base); } });
+  mix.addEventListener("finished", (ev) => { if (ev.action === cur && unique) { unique = false; vers(BASE[base] ? BASE[base] : base === "debut" ? "repos" : base); if (finUne) { const f = finUne; finUne = null; f(); } } });
 
   // la tourner avec le doigt ; un petit appui = coucou
   let drag = null, rot = 0, tour = 0;
   // gestes demandés par Marmotte (code [GESTE:...] renvoyé par le serveur)
-  const NOMS = { coucou: "salut", oui: "oui", non: "non", danse: "danse", applaudit: "applaudit", saute: "joie", penche: "ecoute", bisou: "bisou", dodo: "dodo" };
+  const NOMS = { coucou: "salut", oui: "oui", non: "non", danse: "danse", applaudit: "applaudit", saute: "joie", penche: "ecoute", bisou: "bisou", dodo: A.etire ? "etire" : "dodo" };
   function geste(g) {
     if (g === "tourne") { tour = performance.now(); return; }
     if (g === "bisou") { const c = document.createElement("div"); c.className = "coeur"; c.textContent = "❤️"; cv.parentNode.appendChild(c); setTimeout(() => c.remove(), 2500); }
@@ -3073,9 +3098,9 @@ try {
     if (!drag) rot *= .94;
     let spin = 0;
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
-    pivot.rotation.y = rot + spin;
+    pivot.rotation.y = rot + spin + cap;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); rd.render(sc, cam);
+    mix.update(dt); majPaupieres(); majMarche(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -3355,7 +3380,7 @@ try {
       let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh) sk = x; }); inv.copy(sk.skeleton.boneInverses[sk.skeleton.bones.indexOf(os)]); const b = new THREE.Group(); inv.decompose(b.position, b.quaternion, b.scale); b.add(o); b.visible = montree(); os.add(b); affaires[nom] = b; return b; }).catch(() => null);
   }
   let costumeAct = null; const demandes = {};
-  const HABITS = { bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel.glb?v=1", null], smoking: ["modeles/smoking.glb?v=1", null] };
+  const HABITS = { bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel2.glb?v=1", null], smoking: ["modeles/smoking2.glb?v=1", null] };
   function habit(nom) { // charge un vêtement la première fois qu'on en a besoin
     if (affaires[nom] || demandes[nom] || !HABITS[nom]) return; const [f, os] = HABITS[nom]; demandes[nom] = true;
     if (os) { affaire(nom, f, os === "tete" ? tete : dos, () => false).then((b) => { if (!b) demandes[nom] = false; majHabits(); }); return; }
@@ -3440,7 +3465,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, faire, promenade };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3861,7 +3886,7 @@ $o("oie-de").addEventListener("click", () => {
 $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
-<script src="noel.js?v=5"></script>
+<script src="noel.js?v=6"></script>
 <script src="ecole.js?v=2"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>
