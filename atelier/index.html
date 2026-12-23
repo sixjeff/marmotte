@@ -2937,7 +2937,8 @@ try {
   sc.add(new THREE.HemisphereLight(0xfff6ea, 0xb89a7a, 3.2));
   const sol = new THREE.DirectionalLight(0xffffff, 2.2); sol.position.set(1.5, 2.5, 3); sc.add(sol);
   const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50); cam.position.set(0, 0.15, 6.2); cam.lookAt(0, 0.12, 0);
-  const g = await new GLTFLoader().loadAsync("marmotte3d.glb?v=3");
+  const g = await new GLTFLoader().loadAsync("marmotte_neuve.glb?v=1");
+  g.scene.traverse((m) => { if (m.isMesh) m.material.color.setRGB(.8, .84, .93); }); // le brun du vrai doudou
   const pivot = new THREE.Group(); pivot.add(g.scene); sc.add(pivot);
   g.scene.updateMatrixWorld(true);
 
@@ -2957,7 +2958,7 @@ try {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(.15, .36, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: .7 })); cone.position.y = .2; h.add(cone);
       const pompon = new THREE.Mesh(new THREE.SphereGeometry(.06, 16, 12), mat(0xffd23f)); pompon.position.y = .39; h.add(pompon);
     }
-    h.position.set(-.03, .84, .17); h.rotation.z = .18; h.rotation.x = -.12;
+    h.position.set(.0, .955, .1); h.rotation.z = -.1; h.rotation.x = -.05;
     sc.add(h); tete.attach(h); return h;
   }
   let chap = null, tenueAct = null, portes = [];
@@ -2980,7 +2981,7 @@ try {
         const pointe = new THREE.Mesh(new THREE.ConeGeometry(.04, .11, 10), or); pointe.position.set(x * .17, .095, z * .17); a.add(pointe);
         const perle = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), mat(i % 2 ? 0xd62828 : 0x3b7dd8)); perle.position.set(x * .178, 0, z * .178); a.add(perle);
       }
-      a.position.set(-.02, .86, .18); a.rotation.z = .12; a.rotation.x = -.12;
+      a.position.set(0, .97, .1); a.rotation.z = -.06; a.rotation.x = -.05;
     } else if (code === "lunettes") {
       const verre = new THREE.MeshStandardMaterial({ color: 0x1b1b30, roughness: .1, metalness: .6 });
       for (const s of [-1, 1]) {
@@ -2990,12 +2991,12 @@ try {
         const branche = new THREE.Mesh(new THREE.BoxGeometry(.014, .014, .22), noir); branche.position.set(s * .28, 0, -.16); a.add(branche);
       }
       const pont = new THREE.Mesh(new THREE.BoxGeometry(.21, .018, .018), noir); pont.position.set(0, .035, .07); a.add(pont); // passe devant le museau
-      a.position.set(0, .6, .56); a.rotation.x = -.05;
+      a.position.set(0, .655, .5); a.rotation.x = -.05; a.scale.setScalar(1.12);
     } else if (code === "noeud") {
       const rouge = mat(0xd62828);
       for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(.075, .13, 4), rouge); c.rotation.z = s * Math.PI / 2; c.position.x = s * .068; a.add(c); }
       a.add(new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 10), rouge));
-      a.position.set(0, .31, .5); os = dos || tete;
+      a.position.set(.02, .2, .6); os = dos || tete;
     } else return null;
     a.visible = false; sc.add(a); os.attach(a); return a;
   }
@@ -3339,34 +3340,36 @@ try {
     if (!objets[nom] && oui) { const f = { echarpe: faireEcharpe, cartable: faireCartable, bonnet: faireBonnet }[nom]; objets[nom] = f ? f() : null; if (!objets[nom]) { setTimeout(() => { if (voulus[nom] && !objets[nom]) objet(nom, true); }, 3000); return; } }
     if (objets[nom]) objets[nom].visible = !!oui;
   }
-  function faireEcharpe() { // la vraie écharpe de la peluche devient rouge à rayures blanches ; les oreilles restent bleues
-    if (!dos) return null; const teinte = { value: 1 }; let trouve = false;
-    sc.traverse((m) => { if (!m.isSkinnedMesh || !m.material.map || !m.skeleton.bones.includes(dos)) return; trouve = true;
-      const FIL = `float fil(vec3 p) { // le brin gris de l'ancienne écharpe, dans le dos
-          vec3 q[7]; q[0] = vec3(-.03, .40, -.13); q[1] = vec3(-.116, .345, -.135); q[2] = vec3(-.185, .285, -.115); q[3] = vec3(-.226, .215, -.10); q[4] = vec3(-.271, .175, -.09); q[5] = vec3(-.325, .135, -.07); q[6] = vec3(-.40, .095, -.05);
-          float d = 9.; for (int i = 0; i < 6; i++) { vec3 a = p - q[i], b = q[i + 1] - q[i]; d = min(d, length(a - b * clamp(dot(a, b) / dot(b, b), 0., 1.))); } return 1. - smoothstep(.09, .12, d); }`;
-      m.material.onBeforeCompile = (sh) => { sh.uniforms.teinte = teinte;
-        sh.vertexShader = "uniform float teinte; varying vec3 vRepos;\n" + FIL + "\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRepos = position;");
-        sh.fragmentShader = "uniform float teinte; varying vec3 vRepos;\n" + FIL + "\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
-        { vec3 c = diffuseColor.rgb; float bl = smoothstep(.95, 1.25, c.b / max(c.r, .001)) * smoothstep(.004, .02, c.b - c.r) * max(max(1. - smoothstep(.485, .51, vRepos.y + .5 * vRepos.z), smoothstep(.31, .34, vRepos.z) * (1. - smoothstep(.42, .46, vRepos.y))), (1. - smoothstep(.17, .2, abs(vRepos.x))) * (1. - smoothstep(.5, .53, vRepos.y))); float l = dot(c, vec3(.3, .5, .2));
-          float a = atan(vRepos.x, vRepos.z - .15) * 12. / 6.2832, r = smoothstep(.3, .36, abs(fract(a) - .5)) * step(.06, vRepos.y); vec3 rouge = vec3(.05 + l * 3.1, l * .22, l * .2), blanc = vec3(.3 + l * 3.6);
-          diffuseColor.rgb = mix(c, mix(rouge, blanc, r), bl * teinte); float gf = fil(vRepos) * teinte * (1. - bl) * smoothstep(.34, .5, c.b / max(c.r, .001)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.283, .162, .082) * clamp(.55 + l * 2.2, .8, 1.15), gf); }`); }; m.material.customProgramCacheKey = () => "echarpe"; m.material.needsUpdate = true; });
-    if (!trouve) return null; const LISSE = [[290,-0.2396,0.057,-0.1456,-0.61,0.38,-0.7],[291,-0.2938,0.0718,-0.0838,-0.71,0.36,-0.61],[296,-0.3303,0.0437,-0.0454,-0.82,0.29,-0.5],[570,-0.1757,0.2249,-0.0985,-0.59,0.41,-0.7],[571,-0.1757,0.2249,-0.0985,-0.59,0.41,-0.7],[572,-0.1781,0.2253,-0.0963,-0.58,0.41,-0.7],[573,-0.1781,0.2253,-0.0963,-0.58,0.41,-0.7],[574,-0.1825,0.2177,-0.097,-0.6,0.41,-0.69],[575,-0.1825,0.2177,-0.097,-0.6,0.41,-0.69],[576,-0.1844,0.2202,-0.0939,-0.59,0.4,-0.7],[577,-0.1844,0.2202,-0.0939,-0.59,0.4,-0.7],[578,-0.1844,0.2202,-0.0939,-0.59,0.4,-0.7],[579,-0.1642,0.2377,-0.1005,-0.59,0.42,-0.69],[580,-0.1642,0.2377,-0.1005,-0.59,0.42,-0.69],[581,-0.1835,0.2086,-0.1017,-0.64,0.44,-0.64],[582,-0.1835,0.2086,-0.1017,-0.64,0.44,-0.64],[583,-0.1702,0.2352,-0.0971,-0.57,0.4,-0.71],[584,-0.2243,0.1438,-0.1046,-0.63,0.42,-0.65],[585,-0.2243,0.1438,-0.1046,-0.63,0.42,-0.65],[586,-0.2243,0.1438,-0.1046,-0.63,0.42,-0.65],[587,-0.2315,0.1665,-0.0832,-0.64,0.41,-0.64],[588,-0.2315,0.1665,-0.0832,-0.64,0.41,-0.64],[589,-0.2315,0.1665,-0.0832,-0.64,0.41,-0.64],[590,-0.3378,0.1057,0.0121,-0.87,0.31,-0.38],[591,-0.1907,0.2094,-0.0948,-0.6,0.4,-0.69],[592,-0.1907,0.2094,-0.0948,-0.6,0.4,-0.69],[593,-0.1776,0.2285,-0.0948,-0.57,0.39,-0.72],[594,-0.2777,0.153,-0.0433,-0.73,0.34,-0.59],[595,-0.1476,0.2613,-0.1001,-0.52,0.36,-0.78],[596,-0.1476,0.2613,-0.1001,-0.52,0.36,-0.78],[597,-0.1441,0.2585,-0.1051,-0.66,0.49,-0.57],[598,-0.1441,0.2585,-0.1051,-0.66,0.49,-0.57],[599,-0.2106,0.1782,-0.0955,-0.62,0.42,-0.66],[600,-0.2032,0.1939,-0.0927,-0.61,0.4,-0.68],[601,-0.2032,0.1939,-0.0927,-0.61,0.4,-0.68],[602,-0.1778,0.2333,-0.0921,-0.55,0.34,-0.76],[603,-0.1778,0.2333,-0.0921,-0.55,0.34,-0.76],[604,-0.1998,0.2068,-0.0885,-0.59,0.38,-0.72],[605,-0.2111,0.2176,-0.0741,-0.59,0.3,-0.75],[606,-0.2111,0.2176,-0.0741,-0.59,0.3,-0.75],[607,-0.1902,0.251,-0.077,-0.56,0.28,-0.78],[608,-0.1902,0.251,-0.077,-0.56,0.28,-0.78],[609,-0.1542,0.2639,-0.0963,-0.04,-0.3,-0.95],[610,-0.1542,0.2639,-0.0963,-0.04,-0.3,-0.95],[611,-0.2463,0.2483,-0.0381,-0.68,0.37,-0.63],[612,-0.2932,0.2176,0.0092,-0.82,0.36,-0.45],[613,-0.1766,0.098,-0.1703,-0.47,0.39,-0.79],[615,-0.1758,0.1819,-0.127,-0.54,0.4,-0.74],[616,-0.1758,0.1819,-0.127,-0.54,0.4,-0.74],[617,-0.1758,0.1819,-0.127,-0.54,0.4,-0.74],[639,-0.0687,0.2359,-0.1998,-0.54,0.38,-0.76],[655,-0.1568,0.1945,-0.1343,-0.3,0.41,-0.86],[657,-0.1525,0.2414,-0.1105,-0.75,0.52,-0.41],[658,-0.1525,0.2414,-0.1105,-0.75,0.52,-0.41],[659,-0.1019,0.3068,-0.1123,-0.72,0.67,0.18],[660,-0.1019,0.3068,-0.1123,-0.72,0.67,0.18],[661,-0.1146,0.2952,-0.1056,-0.67,0.55,-0.5],[662,-0.1146,0.2952,-0.1056,-0.67,0.55,-0.5],[663,-0.1462,0.2522,-0.1157,-0.09,0.2,0.98],[664,-0.1462,0.2522,-0.1157,-0.09,0.2,0.98],[665,-0.083,0.2492,-0.1808,-0.8,0.32,-0.52],[671,-0.0893,0.2623,-0.1475,-0.96,0.26,-0.08],[680,-0.0774,0.2738,-0.121,-0.54,0.39,-0.75],[681,-0.11,0.2797,-0.1081,-0.31,0.42,-0.85],[690,-0.187,0.1808,-0.1175,-0.65,0.42,-0.63],[691,-0.187,0.1808,-0.1175,-0.65,0.42,-0.63],[692,-0.1617,0.241,-0.1046,-0.47,0.43,-0.77],[693,-0.1083,0.305,-0.1042,0.19,-0.37,-0.91],[694,-0.1628,0.2495,-0.101,0.71,-0.43,0.55],[695,-0.1628,0.2495,-0.101,0.71,-0.43,0.55],[696,-0.1628,0.2495,-0.101,0.71,-0.43,0.55],[697,-0.1346,0.2807,-0.111,0.8,-0.6,0.08],[698,-0.1346,0.2807,-0.111,0.8,-0.6,0.08],[699,-0.1767,0.2757,-0.0754,-0.51,0.36,-0.78],[708,-0.071,0.3445,-0.1064,-0.63,0.57,-0.53],[709,-0.071,0.3445,-0.1064,-0.63,0.57,-0.53],[710,-0.1089,0.3244,-0.1308,-0.36,0.59,0.72],[711,-0.1089,0.3244,-0.1308,-0.36,0.59,0.72],[712,-0.061,0.2956,-0.1552,-0.7,0.54,-0.47],[713,-0.0395,0.3171,-0.1791,-0.34,0.53,-0.77],[714,-0.0395,0.3171,-0.1791,-0.34,0.53,-0.77],[715,-0.0395,0.3171,-0.1791,-0.34,0.53,-0.77],[716,-0.0704,0.3102,-0.1249,-0.92,0.33,-0.22],[717,-0.0704,0.3102,-0.1249,-0.92,0.33,-0.22],[721,-0.006,0.3156,-0.1478,0.45,0.42,-0.79],[722,-0.006,0.3156,-0.1478,0.45,0.42,-0.79],[723,-0.0213,0.327,-0.1593,0.43,0.62,-0.66],[724,-0.0213,0.327,-0.1593,0.43,0.62,-0.66],[725,-0.0129,0.3439,-0.1236,0.26,0.7,-0.67],[726,-0.0129,0.3439,-0.1236,0.26,0.7,-0.67],[727,-0.0454,0.3564,-0.1161,-0.26,0.58,-0.77],[728,-0.0454,0.3564,-0.1161,-0.26,0.58,-0.77],[729,-0.0668,0.3259,-0.1278,-0.3,0.38,-0.88],[730,-0.0668,0.3259,-0.1278,-0.3,0.38,-0.88],[731,-0.0695,0.3257,-0.1208,-0.5,-0.54,0.67],[732,-0.0695,0.3257,-0.1208,-0.5,-0.54,0.67],[733,-0.0695,0.3257,-0.1208,-0.5,-0.54,0.67],[734,-0.0315,0.3433,-0.1264,-0.2,0.64,-0.74],[735,-0.0315,0.3433,-0.1264,-0.2,0.64,-0.74],[736,-0.0315,0.3433,-0.1264,-0.2,0.64,-0.74],[737,-0.0315,0.3433,-0.1264,-0.2,0.64,-0.74],[738,-0.0324,0.3817,-0.1082,-0.27,0.29,-0.92],[739,-0.0324,0.3817,-0.1082,-0.27,0.29,-0.92],[740,-0.0383,0.3208,-0.155,-0.61,0.74,-0.27],[741,-0.0383,0.3208,-0.155,-0.61,0.74,-0.27],[742,-0.0077,0.4262,-0.1023,-0.87,0.38,0.32],[743,-0.0077,0.4262,-0.1023,-0.87,0.38,0.32],[744,-0.0077,0.4262,-0.1023,-0.87,0.38,0.32],[745,0.0037,0.4291,-0.1098,-0.06,-0.25,-0.97],[746,0.0037,0.4291,-0.1098,-0.06,-0.25,-0.97],[747,0.0037,0.4291,-0.1098,-0.06,-0.25,-0.97],[755,-0.1634,0.3611,-0.0469,-0.53,0.42,-0.74],[756,-0.1011,0.3132,-0.1112,0.61,-0.78,-0.13],[757,-0.1011,0.3132,-0.1112,0.61,-0.78,-0.13],[758,-0.1361,0.3034,-0.0851,-0.38,0.41,-0.83],[759,-0.0613,0.3519,-0.1056,0.02,-0.16,0.99],[763,-0.1148,0.4245,-0.0342,-0.37,0.43,-0.82],[764,-0.1148,0.4245,-0.0342,-0.37,0.43,-0.82],[765,-0.0697,0.3472,-0.0919,-0.35,0.47,-0.81],[766,-0.0697,0.3472,-0.0919,-0.35,0.47,-0.81],[767,-0.0812,0.326,-0.1202,0.28,-0.96,-0.07],[768,-0.0812,0.326,-0.1202,0.28,-0.96,-0.07],[769,-0.0812,0.326,-0.1202,0.28,-0.96,-0.07],[770,-0.0595,0.3407,-0.1103,-0.12,-0.3,0.95],[771,-0.0595,0.3407,-0.1103,-0.12,-0.3,0.95],[772,-0.0595,0.3407,-0.1103,-0.12,-0.3,0.95],[773,-0.0595,0.3407,-0.1103,-0.12,-0.3,0.95],[774,-0.0342,0.3526,-0.1094,-0.29,0.77,-0.57],[775,-0.0342,0.3526,-0.1094,-0.29,0.77,-0.57],[776,-0.0342,0.3526,-0.1094,-0.29,0.77,-0.57],[777,-0.0342,0.3526,-0.1094,-0.29,0.77,-0.57],[778,-0.0278,0.3581,-0.1093,0.21,-0.58,0.78],[779,-0.0278,0.3581,-0.1093,0.21,-0.58,0.78],[780,-0.0278,0.3581,-0.1093,0.21,-0.58,0.78],[781,-0.0207,0.3571,-0.1103,-0.17,0.62,-0.76],[782,-0.0257,0.3633,-0.1053,-0.8,0.47,-0.37],[783,-0.0257,0.3633,-0.1053,-0.8,0.47,-0.37],[784,-0.0257,0.3633,-0.1053,-0.8,0.47,-0.37],[785,-0.0258,0.3669,-0.0984,-0.39,0.81,-0.44],[786,-0.0258,0.3669,-0.0984,-0.39,0.81,-0.44],[787,-0.0258,0.3669,-0.0984,-0.39,0.81,-0.44],[788,-0.0027,0.3678,-0.1037,0.43,0.53,-0.73],[789,-0.0027,0.3678,-0.1037,0.43,0.53,-0.73],[790,-0.0027,0.3678,-0.1037,0.43,0.53,-0.73],[791,-0.0042,0.385,-0.1047,0.62,-0.15,-0.77],[811,-0.0021,0.3887,-0.0805,-0.08,0.53,-0.84],[812,-0.0663,0.4312,-0.0474,-0.2,0.25,-0.95],[813,-0.0663,0.4312,-0.0474,-0.2,0.25,-0.95],[814,-0.0663,0.4312,-0.0474,-0.2,0.25,-0.95],[817,-0.0021,0.4309,-0.0844,-0.04,-0.93,0.37],[818,-0.0021,0.4309,-0.0844,-0.04,-0.93,0.37],[819,-0.0202,0.3818,-0.0993,-0.25,-0.15,0.96],[820,0.0278,0.4274,-0.1026,0.12,-0.87,-0.49],[821,0.0278,0.4274,-0.1026,0.12,-0.87,-0.49],[825,-0.0238,0.4321,-0.0549,-0.09,0.42,-0.9],[826,-0.0238,0.4321,-0.0549,-0.09,0.42,-0.9],[828,0.0309,0.4303,-0.0747,-0.0,-0.9,0.43],[829,0.0309,0.4303,-0.0747,-0.0,-0.9,0.43],[830,0.0309,0.4303,-0.0747,-0.0,-0.9,0.43],[937,0.0258,0.344,-0.1086,0.46,0.52,-0.72],[939,0.0585,0.3464,-0.1052,0.15,0.38,-0.91],[941,0.0707,0.3862,-0.0845,0.21,0.5,-0.84],[954,0.0425,0.4315,-0.058,-0.0,0.28,-0.96],[955,0.0425,0.4315,-0.058,-0.0,0.28,-0.96]]; // le relief du fil, effacé quand elle porte l'écharpe rouge
-    let g = null; sc.traverse((m) => { if (m.isSkinnedMesh && m.skeleton.bones.includes(dos)) g = m.geometry; });
-    const P = g.attributes.position, N = g.attributes.normal, avant = LISSE.map(([i]) => [i, P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i)]);
-    return { set visible(v) { teinte.value = v ? 1 : 0; for (const [i, x, y, z, a, b, c] of v ? LISSE : avant) { P.setXYZ(i, x, y, z); N.setXYZ(i, a, b, c); } P.needsUpdate = N.needsUpdate = true; } };
+  // ses affaires : posées une fois en position de repos, puis elles suivent la tête ou le corps
+  const affaires = {}; let echarpeCouleur = "bleue", couleursEcharpe = null;
+  function affaire(nom, fichier, os, montree) {
+    return new GLTFLoader().loadAsync(fichier).then((m) => { const o = m.scene, inv = new THREE.Matrix4(); // repère de repos de l'os
+      let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh) sk = x; }); inv.copy(sk.skeleton.boneInverses[sk.skeleton.bones.indexOf(os)]); const b = new THREE.Group(); inv.decompose(b.position, b.quaternion, b.scale); b.add(o); b.visible = montree(); os.add(b); affaires[nom] = b; return b; }).catch(() => null);
   }
-  const estDans = (m, g) => { while (m) { if (m === g) return true; m = m.parent; } return false; };
+  function teindreEcharpe(c) { // « bleue » (d'origine) ou « rouge » à rayures blanches
+    echarpeCouleur = c; if (!affaires.echarpe) return; let m = null; affaires.echarpe.traverse((x) => { if (x.isMesh) m = x; });
+    const P = m.geometry.attributes.position, C = m.geometry.attributes.color; if (!couleursEcharpe) couleursEcharpe = C.array.slice();
+    if (c === "bleue") C.array.set(couleursEcharpe);
+    else for (let i = 0; i < P.count; i++) {
+      const k = i * 4, l = Math.min(1, (couleursEcharpe[k] * .3 + couleursEcharpe[k + 1] * .5 + couleursEcharpe[k + 2] * .2) / 45), y = P.getY(i), x = P.getX(i), z = P.getZ(i);
+      const raye = y > .17 ? (((Math.atan2(x, z - .06) / Math.PI * 7 + 14) % 1) > .68) : (((y + 2) * 9) % 1) > .68, t = .35 + .65 * l;
+      C.array[k] = (raye ? 225 : 150) * t; C.array[k + 1] = (raye ? 215 : 8) * t; C.array[k + 2] = (raye ? 200 : 10) * t;
+    }
+    C.needsUpdate = true;
+  }
+  affaire("cache", "modeles/cache_oreilles.glb?v=1", tete, () => true);
+  affaire("echarpe", "modeles/echarpe.glb?v=1", dos, () => true).then(() => teindreEcharpe(echarpeCouleur));
+  function faireEcharpe() { return { set visible(v) { teindreEcharpe(v ? "rouge" : "bleue"); } }; }
   let sacCharge = null, sacDemande = false, sacAuDos = false; // le cartable de Meshy : posé à côté d'elle, ou sur son dos les matins d'école
   function faireCartable() {
     if (!sacCharge) { if (!sacDemande) { sacDemande = true; chargeur.loadAsync("modeles/cartable.glb?v=1").then((m) => { sacCharge = m.scene; if (voulus.cartable && !objets.cartable) objet("cartable", true); }).catch(() => { sacDemande = false; }); } return null; }
     const a = new THREE.Group(); a.add(sacCharge); objets.cartable = a; placerSac(); if (plein) setTimeout(() => { if (plein) a.visible = false; }, 0); return a;
   }
+  let sacDos = null; // sur le dos : le modèle avec les bretelles passées sur les épaules
   function placerSac() {
-    const a = objets.cartable; if (!a) return; let os = null, inv = null;
-    sc.traverse((m) => { if (m.isSkinnedMesh && m.skeleton.bones.includes(dos)) { os = m; inv = m.skeleton.boneInverses[m.skeleton.bones.indexOf(dos)]; } });
-    if (sacAuDos && os) { const M = new THREE.Matrix4().multiplyMatrices(inv, new THREE.Matrix4().compose(new THREE.Vector3(0, -.02, -.47), new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, Math.PI, 0)), new THREE.Vector3(1, 1, 1).multiplyScalar(.4))); dos.add(a); M.decompose(a.position, a.quaternion, a.scale); }
-    else { sc.add(a); a.scale.setScalar(.25); a.position.set(-.56, -.8 + .206, .72); a.rotation.set(0, .3, 0); }
+    const a = objets.cartable; if (!a) return; sc.add(a); a.scale.setScalar(.25); a.position.set(-.56, -.8 + .206, .72); a.rotation.set(0, .3, 0);
+    if (sacAuDos && !sacDos) sacDos = affaire("sac", "modeles/cartable_dos.glb?v=1", dos, () => sacAuDos).then((b) => { if (!b) sacDos = null; placerSac(); });
+    const porte = sacAuDos && affaires.sac; if (affaires.sac) affaires.sac.visible = !!porte; for (const x of a.children) x.visible = !porte;
   }
   function cartableAuDos(oui) { if (sacAuDos === !!oui) return; sacAuDos = !!oui; placerSac(); }
   function faireBonnet() {
@@ -3535,7 +3538,7 @@ async function construire() {
   neige = new THREE.Points(gN, new THREE.PointsMaterial({ color: 0xffffff, size: .09, transparent: true, opacity: .85 })); sc.add(neige);
   // les pions : Hector (Aaron) et Marmotte, en vrai 3D
   const ch = new GLTFLoader();
-  const [d, m, l4, b4] = await Promise.all(["modeles/dino.glb?v=1", "marmotte3d.glb?v=3", "modeles/lutin.glb?v=1", "modeles/bonhomme.glb?v=1"].map((u) => ch.loadAsync(u)));
+  const [d, m, l4, b4] = await Promise.all(["modeles/dino.glb?v=1", "modeles/marmotte_pion.glb?v=1", "modeles/lutin.glb?v=1", "modeles/bonhomme.glb?v=1"].map((u) => ch.loadAsync(u)));
   pions.c = poser(l4.scene, .95); pions.d = poser(b4.scene, .72);
   pions.a = poser(d.scene, .62); mixer = new THREE.AnimationMixer(d.scene);
   for (const c of d.animations) clips[c.name] = mixer.clipAction(c);
@@ -3830,6 +3833,6 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 </script>
 <script src="noel.js?v=4"></script>
 <script src="ecole.js?v=2"></script>
-<script type="module" src="echelles.js?v=1"></script>
+<script type="module" src="echelles.js?v=2"></script>
 </body>
 </html>

@@ -91,7 +91,7 @@ async function construire() {
   de = new THREE.Mesh(new THREE.BoxGeometry(T_DE, T_DE, T_DE), [3, 4, 1, 6, 2, 5].map((v) => new THREE.MeshStandardMaterial({ map: faceDe(v), roughness: .35 }))); de.visible = false; sc.add(de);
   const N = 200, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) pos.set([alea(-7, 7), alea(0, 12), alea(-10, 10)], i * 3);
   const gN = new THREE.BufferGeometry(); gN.setAttribute("position", new THREE.BufferAttribute(pos, 3)); neige = new THREE.Points(gN, new THREE.PointsMaterial({ color: 0xffffff, size: .08, transparent: true, opacity: .85 })); sc.add(neige);
-  const ch = new GLTFLoader(), [d, m, l, b] = await Promise.all(["modeles/dino.glb?v=1", "marmotte3d.glb?v=3", "modeles/lutin.glb?v=1", "modeles/bonhomme.glb?v=1"].map((u) => ch.loadAsync(u)));
+  const ch = new GLTFLoader(), [d, m, l, b] = await Promise.all(["modeles/dino.glb?v=1", "modeles/marmotte_pion.glb?v=1", "modeles/lutin.glb?v=1", "modeles/bonhomme.glb?v=1"].map((u) => ch.loadAsync(u)));
   mixer = new THREE.AnimationMixer(d.scene); for (const c of d.animations) clips[c.name] = mixer.clipAction(c);
   for (const [q, o, h] of [["a", d, .95], ["m", m, 1.05], ["c", l, 1.55], ["d", b, 1.1]]) {
     const g = poser(o.scene, h), socle = new THREE.Mesh(new THREE.CylinderGeometry(.33, .37, .08, 28), new THREE.MeshStandardMaterial({ color: TEINTE[q], roughness: .5 })); socle.position.y = .04;
