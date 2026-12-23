@@ -1825,7 +1825,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-22-noel-v53"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-23-ecole-v54"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3068,10 +3068,31 @@ try {
     for (const x of points.concat([0])) { const dir = Math.sign(x - ouX); if (!dir) continue; while (cap !== dir) await tourner(Math.sign(dir - cap)); await new Promise((ok) => { marcheVers = { x, ok }; }); }
     while (cap) await tourner(-Math.sign(cap)); await faire("assied");
   }
+  // ---- le chemin de l'école ----
+  let loin = null; const PIED = -.8, HORS = new THREE.Vector3();
+  function placerLoin(u, porte) { // u : 0 = à sa place, 1 = à la porte de l'école ; porte : { x, y } à l'écran, taille : sa taille là-bas
+    const s = Math.pow(porte.taille, u), q = (s - porte.taille) / (1 - porte.taille), r = cv.getBoundingClientRect(); // la perspective : plus elle est loin, plus elle est petite et près de la porte
+    const m = HORS.set(0, PIED, 0).project(cam), mx = r.left + (m.x + 1) / 2 * r.width, my = r.top + (1 - m.y) / 2 * r.height, X = porte.x + (mx - porte.x) * q, Y = porte.y + (my - porte.y) * q;
+    const z = -1.6 * (1 - q), v = new THREE.Vector3((X - r.left) / r.width * 2 - 1, 1 - (Y - r.top) / r.height * 2, .5).unproject(cam).sub(cam.position), k = (z - cam.position.z) / v.z, e = s * (cam.position.z - z) / cam.position.z;
+    pivot.scale.setScalar(e); pivot.position.x = cam.position.x + v.x * k + pivot.position.x * e; pivot.position.y = cam.position.y + v.y * k - PIED * e; pivot.position.z = z + pivot.position.z * e;
+  }
+  function trajet(porteEcran, de, a, ms) { // elle marche le long du chemin
+    return new Promise((ok) => { let u = de; loin = { place: (dt) => { u += (a > de ? 1 : -1) * dt * 1000 / ms; const fini = a > de ? u >= a : u <= a; if (fini) u = a; placerLoin(u, porteEcran()); if (fini && ok) { const f = ok; ok = null; f(); } } }; });
+  }
+  function absente(oui) { pivot.visible = !oui; if (oui) { cv.style.pointerEvents = "none"; } else cv.style.pointerEvents = ""; }
+  async function versEcole(porteEcran, ms = 9000) { // elle se lève, se retourne et s'en va
+    if (!A.marche || !A.leve || marcheVers || cap || loin) { absente(true); return; }
+    await faire("leve"); pas(); await tourner(1); await tourner(1); await trajet(porteEcran, 0, 1, ms); absente(true); loin = null; cap = 0; unique = false; pivot.scale.setScalar(1); cur = null; vers(BASE[base] || "repos");
+  }
+  async function reviensEcole(porteEcran, ms = 8000) { // toute petite à la porte, puis elle grandit en approchant
+    if (!A.marche || !A.assied || marcheVers || cap || loin) { absente(false); return; }
+    const p = trajet(porteEcran, 1, 0, ms); pas(0); absente(false); await p; loin = null; pivot.scale.setScalar(1); await faire("assied");
+  }
   let ouX = 0; // sa place réelle ; le corps pivote autour de l'os Racine, un peu en arrière du centre
   function majMarche(dt) {
     if (marcheVers) { const dx = marcheVers.x - ouX, v = .4 * dt; if (Math.abs(dx) <= v) { ouX = marcheVers.x; const ok = marcheVers.ok; marcheVers = null; ok(); } else ouX += Math.sign(dx) * v; }
     const a = cap * Math.PI / 2, rx = .005, rz = -.095; pivot.position.set(ouX + rx - (rx * Math.cos(a) + rz * Math.sin(a)), 0, rz - (rz * Math.cos(a) - rx * Math.sin(a)));
+    if (loin) loin.place(dt);
   }
   function etat(e) {
     const av = base; base = e === "dodo" && A.dort ? "dort" : BASE[e] || "repos";
@@ -3490,7 +3511,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, habiller, tenueActuelle: () => ({ ...tenueP }), porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, versEcole, reviensEcole, absente, estAbsente: () => !pivot.visible, tailleVue: () => pivot.scale.x, habiller, tenueActuelle: () => ({ ...tenueP }), porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3912,7 +3933,7 @@ $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
 <script src="noel.js?v=9"></script>
-<script src="ecole.js?v=2"></script>
+<script src="ecole3.js?v=1"></script>
 <script src="armoire.js?v=1"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>
