@@ -110,12 +110,22 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
   function magieAutour(oui) { clearInterval(pluie); pluie = null; if (!oui) return; const sc = document.getElementById("scene");
     pluie = setInterval(() => { const e = document.createElement("i"); e.textContent = ["✨", "⭐", "💫", "❄️"][Math.floor(Math.random() * 4)]; e.style.cssText = `position:absolute;font-style:normal;pointer-events:none;z-index:4;font-size:${16 + Math.random() * 18}px;left:${15 + Math.random() * 70}%;top:${45 + Math.random() * 45}%`; sc.appendChild(e); e.animate([{ transform: "scale(.2)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "translateY(-120px) scale(1.2)", opacity: 0 }], { duration: 1500, easing: "ease-out" }).onfinish = () => e.remove(); }, 130); }
   async function magie() {
-    const M = marmotte3D; dessiner(); rpcAvec("noel_ouvert", { nom: "magie" }).catch(() => {}); etatN.magie = true;
+    const M = marmotte3D; figerBulle(true); try { await magieScene(M); } finally { figerBulle(false); }
+  }
+  function figerBulle(oui) { // la bulle prend tout de suite la hauteur de la plus longue phrase : elle ne pousse plus Marmotte au milieu d'un mouvement
+    const b = document.getElementById("bulle"); b.style.transition = "min-height .7s ease"; if (!oui) { b.style.minHeight = "64px"; setTimeout(() => { b.style.minHeight = b.style.transition = ""; }, 800); return; }
+    b.style.minHeight = b.offsetHeight + "px"; void b.offsetHeight;
+    const c = b.cloneNode(false); c.removeAttribute("id"); c.className = ""; const st = getComputedStyle(b); c.style.cssText = `position:absolute;visibility:hidden;box-sizing:${st.boxSizing};width:${b.parentNode.clientWidth * .92}px;padding:${st.padding};font:${st.font};line-height:${st.lineHeight}`;
+    c.textContent = PLUS_LONGUE; b.parentNode.appendChild(c); const h = c.offsetHeight; c.remove(); b.style.minHeight = h + "px";
+  }
+  const PLUS_LONGUE = "Et le plus important… maintenant, je peux te faire un vrai câlin ! Viens dans mes bras !";
+  async function magieScene(M) {
+    dessiner(); rpcAvec("noel_ouvert", { nom: "magie" }).catch(() => {}); etatN.magie = true;
     await parle("Aaron, attends… Il y a encore quelque chose ! Je sens de la magie dans mes pattes !");
     magieAutour(true); setEtat("parle"); const t1 = "Regarde ce que le Père Noël me permet de faire maintenant !"; dire(t1); await jouer(null, t1);
     const marche = M.promenade([-.32, .32]); await attendre(1700); const t2 = "Je marche ! Aaron, je marche ! Regarde-moi !"; dire(t2); jouer(null, t2).catch(() => {}); await marche; magieAutour(false);
     const rit = M.faire("rit"), t3 = "Hihihi ! Ça chatouille, la magie !"; dire(t3); await Promise.all([jouer(null, t3).catch(() => {}), rit]);
-    const t4 = "Et le plus important… maintenant, je peux te faire un vrai câlin ! Viens dans mes bras !"; dire(t4); const v = jouer(null, t4).catch(() => {}); await attendre(2600); try { M.geste("bisou"); } catch {} await M.faire("calin"); await v;
+    const t4 = PLUS_LONGUE; dire(t4); const v = jouer(null, t4).catch(() => {}); await attendre(2600); const co = document.createElement("div"); co.className = "coeur"; co.textContent = "❤️"; document.getElementById("scene").appendChild(co); setTimeout(() => co.remove(), 2500); await M.faire("calin"); await v;
     await parle("Merci, Père Noël ! C'est le plus beau Noël de ma vie !");
   }
   // ensuite, ses nouveaux gestes accompagnent ce qu'elle dit
