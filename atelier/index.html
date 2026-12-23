@@ -547,6 +547,7 @@ window.MODE_ATELIER = true;
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
       ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
+      ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
       ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "C", faits: {} })],
       ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
       ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],
@@ -2963,11 +2964,13 @@ try {
     h.position.set(.0, .955, .1); h.rotation.z = -.1; h.rotation.x = -.05;
     sc.add(h); tete.attach(h); return h;
   }
+  const affaires = {}; let echarpeCouleur = "bleue", couleursEcharpe = null;
   let chap = null, tenueAct = null, portes = [];
   function tenue(t) {
     if (t === tenueAct) return; tenueAct = t; // ne refait le chapeau que s'il change
     if (chap) { chap.parent.remove(chap); chap = null; } if (t && tete) chap = chapeau(t);
     if (chap) chap.visible = !portes.includes("couronne");
+    majHabits();
   }
 
   // accessoires gagnés dans les coffres : fabriqués une fois en position de repos, puis montrés ou cachés
@@ -3011,7 +3014,7 @@ try {
   function versionMeshy(code) {
     if (charges[code] || !ACC[code] || !REGLAGE[code]) return; charges[code] = true;
     const NEUF = { lunettes: ["modeles/lunettes_rondes.glb?v=1", tete], noeud: ["modeles/noeud_papillon.glb?v=1", dos] }[code];
-    if (NEUF) { affaire(code, NEUF[0], NEUF[1], () => portes.includes(code)).then((b) => { if (!b) { charges[code] = false; return; } for (const x of ACC[code].children) x.visible = false; b.visible = portes.includes(code); }); return; }
+    if (NEUF) { affaire(code, NEUF[0], NEUF[1], () => portes.includes(code)).then((b) => { if (!b) { charges[code] = false; return; } for (const x of ACC[code].children) x.visible = false; demandes[code] = true; majHabits(); }); return; }
     chargeur.loadAsync("modeles/" + code + ".glb?v=1").then((m) => {
       const o = m.scene, r = REGLAGE[code], b = new THREE.Box3().setFromObject(o);
       const t = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = r.l / t.x;
@@ -3026,6 +3029,7 @@ try {
     for (const [c, o] of Object.entries(ACC)) { if (o) o.visible = portes.includes(c); if (affaires[c]) affaires[c].visible = portes.includes(c); }
     portes.forEach(versionMeshy);
     if (chap) chap.visible = !portes.includes("couronne"); // la couronne remplace le chapeau de fête
+    majHabits();
   }
 
   // animations
@@ -3345,11 +3349,33 @@ try {
     if (objets[nom]) objets[nom].visible = !!oui;
   }
   // ses affaires : posées une fois en position de repos, puis elles suivent la tête ou le corps
-  const affaires = {}; let echarpeCouleur = "bleue", couleursEcharpe = null;
+  
   function affaire(nom, fichier, os, montree) {
     return new GLTFLoader().loadAsync(fichier).then((m) => { const o = m.scene, inv = new THREE.Matrix4(); // repère de repos de l'os
       let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh) sk = x; }); inv.copy(sk.skeleton.boneInverses[sk.skeleton.bones.indexOf(os)]); const b = new THREE.Group(); inv.decompose(b.position, b.quaternion, b.scale); b.add(o); b.visible = montree(); os.add(b); affaires[nom] = b; return b; }).catch(() => null);
   }
+  let costumeAct = null; const demandes = {};
+  const HABITS = { bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel.glb?v=1", null], smoking: ["modeles/smoking.glb?v=1", null] };
+  function habit(nom) { // charge un vêtement la première fois qu'on en a besoin
+    if (affaires[nom] || demandes[nom] || !HABITS[nom]) return; const [f, os] = HABITS[nom]; demandes[nom] = true;
+    if (os) { affaire(nom, f, os === "tete" ? tete : dos, () => false).then((b) => { if (!b) demandes[nom] = false; majHabits(); }); return; }
+    new GLTFLoader().loadAsync(f).then((m) => { // vêtement souple : il partage le squelette de Marmotte, donc il suit ses bras
+      let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh && !sk) sk = x; }); const gr = new THREE.Group(); m.scene.updateMatrixWorld(true); const l = []; m.scene.traverse((x) => { if (x.isMesh) l.push(x); });
+      for (const x of l) { const v = new THREE.SkinnedMesh(x.geometry, x.material); v.frustumCulled = false; v.bind(sk.skeleton, new THREE.Matrix4()); gr.add(v); }
+      sk.parent.add(gr); affaires[nom] = gr; majHabits();
+    }).catch(() => { demandes[nom] = false; });
+  }
+  function majHabits() { // qui porte quoi : une seule chose par endroit
+    const noel = costumeAct === "noel", soir = costumeAct === "nouvel_an", couronne = portes.includes("couronne");
+    const veut = { bonnet: (noel || (tenueAct === "noel" && !soir)) && !couronne, veste_noel: noel, smoking: soir, noeud_dore: soir, lunettes: soir || portes.includes("lunettes"), noeud: portes.includes("noeud") && !soir, cache: !soir };
+    veut.echarpe = !soir && !veut.noeud && !(noel && echarpeCouleur !== "rouge");
+    for (const [n, v] of Object.entries(veut)) { if (v) habit(n); if (affaires[n]) affaires[n].visible = v; }
+    if (affaires.cache) { let m = null; affaires.cache.traverse((x) => { if (x.isMesh) m = x; }); // sous le bonnet, on ne garde que les coussinets
+      if (m && !m.userData.tout) { m.userData.tout = m.geometry.index; const P = m.geometry.attributes.position, I = m.geometry.index, k = []; for (let i = 0; i < I.count; i += 3) if (Math.max(P.getY(I.getX(i)), P.getY(I.getX(i + 1)), P.getY(I.getX(i + 2))) < .74) k.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); m.userData.bas = new THREE.BufferAttribute(new Uint32Array(k), 1); }
+      if (m) m.geometry.setIndex(veut.bonnet && affaires.bonnet ? m.userData.bas : m.userData.tout); }
+    if (chap) chap.visible = !couronne && !costumeAct && !(tenueAct === "noel" && affaires.bonnet);
+  }
+  function costume(c) { if (costumeAct === (c || null)) return; costumeAct = c || null; majHabits(); }
   function teindreEcharpe(c) { // « bleue » (d'origine) ou « rouge » à rayures blanches
     echarpeCouleur = c; if (!affaires.echarpe) return; let m = null; affaires.echarpe.traverse((x) => { if (x.isMesh) m = x; });
     const P = m.geometry.attributes.position, C = m.geometry.attributes.color; if (!couleursEcharpe) couleursEcharpe = C.array.slice();
@@ -3361,9 +3387,9 @@ try {
     }
     C.needsUpdate = true;
   }
-  affaire("cache", "modeles/cache_oreilles.glb?v=1", tete, () => true);
-  affaire("echarpe", "modeles/echarpe.glb?v=1", dos, () => true).then(() => teindreEcharpe(echarpeCouleur));
-  function faireEcharpe() { return { set visible(v) { teindreEcharpe(v ? "rouge" : "bleue"); } }; }
+  affaire("cache", "modeles/cache_oreilles.glb?v=1", tete, () => true).then(() => majHabits());
+  affaire("echarpe", "modeles/echarpe.glb?v=1", dos, () => true).then(() => { teindreEcharpe(echarpeCouleur); majHabits(); });
+  function faireEcharpe() { return { set visible(v) { teindreEcharpe(v ? "rouge" : "bleue"); majHabits(); } }; }
   let sacCharge = null, sacDemande = false, sacAuDos = false; // le cartable de Meshy : posé à côté d'elle, ou sur son dos les matins d'école
   function faireCartable() {
     if (!sacCharge) { if (!sacDemande) { sacDemande = true; chargeur.loadAsync("modeles/cartable.glb?v=1").then((m) => { sacCharge = m.scene; if (voulus.cartable && !objets.cartable) objet("cartable", true); }).catch(() => { sacDemande = false; }); } return null; }
@@ -3414,7 +3440,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3835,7 +3861,7 @@ $o("oie-de").addEventListener("click", () => {
 $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
-<script src="noel.js?v=4"></script>
+<script src="noel.js?v=5"></script>
 <script src="ecole.js?v=2"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>

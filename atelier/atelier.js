@@ -152,6 +152,7 @@ window.MODE_ATELIER = true;
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
       ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
+      ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
       ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "C", faits: {} })],
       ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
       ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],

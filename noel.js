@@ -108,12 +108,16 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
   // dans la chaîne des annonces
   window.annonceNoel = async () => {
     if (enCours || !voixDebloquee || document.hidden || damesEnCours || chronoEnCours || oeufEnCours || videoEnCours || !window.marmotte3D) return false;
-    const ph = phase(); if (ph !== "veille" && ph !== "matin") return false;
+    habiller(); const ph = phase(); if (ph !== "veille" && ph !== "matin") return false;
     if (!(await lire())) return false;
     if (ph === "veille" && !etatN.lait) {
       enCours = true; derniereActivite = Date.now(); rpcAvec("noel_ouvert", { nom: "lait" }).catch(() => {}); marmotte3D.une("joie");
-      await parle("Aaron, c'est ce soir ! Le Père Noël va passer ! Regarde, j'ai préparé quelque chose au pied de mon sapin…"); etatN.lait = true; dessiner(); await zoomer(true, true);
+      await parle("Aaron, c'est ce soir ! Le Père Noël va passer ! J'ai mis mon beau costume de Noël, tu as vu ? Et regarde, j'ai préparé quelque chose au pied de mon sapin…"); etatN.lait = true; dessiner(); await zoomer(true, true);
       await parle("Un verre de lait pour le Père Noël, et une carotte pour ses rennes ! Ce soir, il faut aller au dodo bien vite, sinon il ne passera pas ! Je suis trop excitée !"); await zoomer(false, true); enCours = false; return true;
+    }
+    if (costumeDuJour() === "nouvel_an" && !etatN.smoking) {
+      enCours = true; derniereActivite = Date.now(); etatN.smoking = true; rpcAvec("noel_ouvert", { nom: "smoking" }).catch(() => {}); marmotte3D.une("danse");
+      await parle(quand().j === "2027-01-01" ? "Bonne année Aaron ! Regarde comme je suis élégante ! J'ai mis mon smoking et mon nœud papillon doré, rien que pour toi !" : "Aaron, ce soir c'est le réveillon ! Regarde comme je suis élégante ! J'ai mis mon smoking et mon nœud papillon doré ! On va bientôt changer d'année !"); enCours = false; return true;
     }
     if (ph === "matin" && !etatN.paquets) {
       enCours = true; derniereActivite = Date.now(); rpcAvec("noel_ouvert", { nom: "paquets" }).catch(() => {}); marmotte3D.une("joie");
@@ -122,7 +126,9 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
     }
     return false;
   };
-  async function regarder() { if (enCours || !phase()) { return; } if (zoom && verifierDodo()) { await zoomer(false); } await lire(); if (!enCours && !bouge) dessiner(); }
+  const costumeDuJour = () => { const { j, h } = quand(); return (j === "2026-12-24" && h >= 17) || j === "2026-12-25" || j === "2026-12-26" ? "noel" : (j === "2026-12-31" && h >= 17) || j === "2027-01-01" ? "nouvel_an" : null; };
+  function habiller() { if (window.marmotte3D && marmotte3D.costume) marmotte3D.costume(costumeDuJour()); }
+  async function regarder() { habiller(); if (enCours || !phase()) { return; } if (zoom && verifierDodo()) { await zoomer(false); } await lire(); if (!enCours && !bouge) dessiner(); }
   new Image().src = "noel/cartable.webp?v=1"; for (const c of CADEAUX) new Image().src = "noel/" + c.img + ".webp?v=1"; // prêts avant qu'on les voie
   (async () => { for (let i = 0; i < 100; i++) { if (window.marmotte3D && marmotte3D.ecranDe && document.getElementById("scene").clientHeight) break; await attendre(150); } await regarder(); setTimeout(dessiner, 1500); setTimeout(dessiner, 4000); })(); // les paquets sont là dès l'ouverture setInterval(regarder, 60000); addEventListener("resize", dessiner);
   setInterval(async () => { if (etat !== "repos") return; if (await annonceNoel() && !verifierDodo()) setEtat("repos"); }, 30000);
