@@ -104,7 +104,7 @@ body.en-classe>#bouton,body.en-classe>#repas,body.en-classe>#jeux,body.en-classe
       if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(true); if (phrase) { marmotte3D.une("salut"); await parle(phrase); } setEtat("prepare"); dire("À tout à l'heure, Aaron !"); await marmotte3D.versEcole(porteEcole);
     } catch { marmotte3D.absente(true); } absente = true; enChemin = false; decor(); setEtat("repos");
   }
-  async function revenir(ms) { // elle sort de l'école et revient s'asseoir
+  async function revenir(ms = 11000) { // elle sort de l'école et revient s'asseoir
     if (!absente || enChemin) return; enChemin = true; occuper(true); cl.hidden = true; document.body.classList.remove("en-classe"); setEtat("prepare"); dire("Oh ! Regarde, là-bas…");
     try { if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(true); await marmotte3D.reviensEcole(porteEcole, ms); } catch { marmotte3D.absente(false); } absente = false; enChemin = false; if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(sacAuDos()); decor(); occuper(false); setEtat("repos");
   }
@@ -114,7 +114,7 @@ body.en-classe>#bouton,body.en-classe>#repas,body.en-classe>#jeux,body.en-classe
     const c = classe(quand().j), retour = o === "matin" && !E.horaires.cantine ? c[0][1] : c[c.length - 1][1];
     cl.innerHTML = ""; cl.append(el(`<div class="t"><h2>École des marmottes</h2><p>${o === "cantine" ? "Marmotte mange à la cantine 🍽️<br>Miam, de la purée de noisettes !" : "Marmotte est en classe 🎒"}</p><p style="margin-top:8px">Elle revient à <b>${hTxt(retour)}</b>, et elle pense à toi !</p></div>`));
     const b = el('<button class="go">🔔 Appeler Marmotte</button>'); cl.appendChild(b);
-    b.onclick = async () => { sorti = Date.now(); cl.hidden = true; if (!voixDebloquee) { try { debloquerVoix(); } catch {} } await revenir(6000); if (verifierDodo()) return; await parle("Coucou Aaron ! Madame Noisette m'a laissée sortir un petit moment pour te voir ! Tout va bien ?"); if (!verifierDodo()) setEtat("repos"); };
+    b.onclick = async () => { sorti = Date.now(); cl.hidden = true; if (!voixDebloquee) { try { debloquerVoix(); } catch {} } await revenir(); if (verifierDodo()) return; await parle("Coucou Aaron ! Madame Noisette m'a laissée sortir un petit moment pour te voir ! Tout va bien ?"); if (!verifierDodo()) setEtat("repos"); };
   }
   const sacAuDos = () => { const { j, h } = quand(), c = classe(j); return !!(c && fait("ok") && h >= 6.5 && h * 60 < c[0][0]); }; // le matin, prête à partir ; en classe il est posé à côté d'elle
   async function surveiller() {
