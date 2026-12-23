@@ -3013,7 +3013,7 @@ try {
   const charges = {};
   function versionMeshy(code) {
     if (charges[code] || !ACC[code] || !REGLAGE[code]) return; charges[code] = true;
-    const NEUF = { lunettes: ["modeles/lunettes_rondes.glb?v=1", tete], noeud: ["modeles/noeud_papillon.glb?v=1", dos] }[code];
+    const NEUF = { lunettes: ["modeles/lunettes_rondes.glb?v=1", tete], noeud: ["modeles/noeud_papillon.glb?v=2", dos] }[code];
     if (NEUF) { affaire(code, NEUF[0], NEUF[1], () => portes.includes(code)).then((b) => { if (!b) { charges[code] = false; return; } for (const x of ACC[code].children) x.visible = false; demandes[code] = true; majHabits(); }); return; }
     chargeur.loadAsync("modeles/" + code + ".glb?v=1").then((m) => {
       const o = m.scene, r = REGLAGE[code], b = new THREE.Box3().setFromObject(o);
