@@ -113,7 +113,7 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
     const M = marmotte3D; dessiner(); rpcAvec("noel_ouvert", { nom: "magie" }).catch(() => {}); etatN.magie = true;
     await parle("Aaron, attends… Il y a encore quelque chose ! Je sens de la magie dans mes pattes !");
     magieAutour(true); setEtat("parle"); const t1 = "Regarde ce que le Père Noël me permet de faire maintenant !"; dire(t1); await jouer(null, t1);
-    const marche = M.promenade([[-.3, .75], [.3, .9]]); await attendre(1700); const t2 = "Je marche ! Aaron, je marche ! Regarde-moi !"; dire(t2); jouer(null, t2).catch(() => {}); await marche; magieAutour(false);
+    const marche = M.promenade([-.32, .32]); await attendre(1700); const t2 = "Je marche ! Aaron, je marche ! Regarde-moi !"; dire(t2); jouer(null, t2).catch(() => {}); await marche; magieAutour(false);
     const rit = M.faire("rit"), t3 = "Hihihi ! Ça chatouille, la magie !"; dire(t3); await Promise.all([jouer(null, t3).catch(() => {}), rit]);
     const t4 = "Et le plus important… maintenant, je peux te faire un vrai câlin ! Viens dans mes bras !"; dire(t4); const v = jouer(null, t4).catch(() => {}); await attendre(2600); try { M.geste("bisou"); } catch {} await M.faire("calin"); await v;
     await parle("Merci, Père Noël ! C'est le plus beau Noël de ma vie !");

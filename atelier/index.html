@@ -548,7 +548,7 @@ window.MODE_ATELIER = true;
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
       ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
       ["✨ La magie du Père Noël (elle marche !)", () => noel("2026-12-25T08:30", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
-      ["🐾 Voir le mouvement suivant", async () => { if (!pret()) return; const L = [["rit", "rire"], ["calin", "câlin"], ["etire", "s'étirer et bâiller"], ["epaules", "hausser les épaules"], ["ramasse", "ramasser"], ["marche", "marcher"], ["dort", "s'endormir, puis se réveiller"]], i = window.__mv = ((window.__mv ?? -1) + 1) % L.length; dire("Mouvement : " + L[i][1]); if (L[i][0] === "marche") marmotte3D.promenade([[-.3, .75], [.3, .9]]); else if (L[i][0] === "dort") { marmotte3D.etat("dodo"); setTimeout(() => marmotte3D.etat("repos"), 11000); } else marmotte3D.une(L[i][0]); }],
+      ["🐾 Voir le mouvement suivant", async () => { if (!pret()) return; const L = [["rit", "rire"], ["calin", "câlin"], ["etire", "s'étirer et bâiller"], ["epaules", "hausser les épaules"], ["ramasse", "ramasser"], ["marche", "marcher"], ["dort", "s'endormir, puis se réveiller"]], i = window.__mv = ((window.__mv ?? -1) + 1) % L.length; dire("Mouvement : " + L[i][1]); if (L[i][0] === "marche") marmotte3D.promenade([-.32, .32]); else if (L[i][0] === "dort") { marmotte3D.etat("dodo"); setTimeout(() => marmotte3D.etat("repos"), 11000); } else marmotte3D.une(L[i][0]); }],
       ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true })],
       ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "C", faits: {} })],
       ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
@@ -2942,7 +2942,7 @@ try {
   sc.add(new THREE.HemisphereLight(0xfff6ea, 0xb89a7a, 3.2));
   const sol = new THREE.DirectionalLight(0xffffff, 2.2); sol.position.set(1.5, 2.5, 3); sc.add(sol);
   const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50); cam.position.set(0, 0.15, 6.2); cam.lookAt(0, 0.12, 0);
-  const g = await new GLTFLoader().loadAsync("marmotte_magique.glb?v=2");
+  const g = await new GLTFLoader().loadAsync("marmotte_magique.glb?v=3");
   g.scene.traverse((m) => { if (m.isMesh) m.material.color.setRGB(.8, .84, .93); }); // le brun du vrai doudou
   const pivot = new THREE.Group(); pivot.add(g.scene); sc.add(pivot);
   g.scene.updateMatrixWorld(true);
@@ -3038,7 +3038,7 @@ try {
   const mix = new THREE.AnimationMixer(g.scene), A = {};
   for (const c of g.animations) A[c.name] = mix.clipAction(c);
   const BASE = { repos: "repos", ecoute: "ecoute", reflechit: "ecoute", parle: "parle", dodo: "dodo" };
-  let base = "debut", cur = null, unique = false;
+  let base = "debut", cur = null, unique = false, apresMix = null;
   function vers(nom, fondu = .35) {
     const a = A[nom]; if (!a || a === cur) return;
     a.reset(); a.setEffectiveWeight(1); a.play();
@@ -3053,15 +3053,21 @@ try {
   // enchaîner : la promesse se termine avec le mouvement
   let finUne = null;
   function faire(nom) { return new Promise((ok) => { if (!A[nom]) return ok(); une(nom); finUne = ok; setTimeout(ok, A[nom].getClip().duration * 1000 + 400); }); }
-  let marcheVers = null, cap = 0;
-  async function promenade(points) { // elle se lève, marche d'un point à l'autre, puis se rassied à sa place
-    if (!A.marche || !A.leve) return; await faire("leve"); unique = true; A.marche.setLoop(THREE.LoopRepeat, Infinity); for (const x of Object.values(A)) if (x !== A.marche) x.fadeOut(.2); A.marche.reset().fadeIn(.2).play(); cur = A.marche;
-    for (const [x, z] of points.concat([[0, 0]])) await new Promise((ok) => { marcheVers = { x, z, ok }; });
-    marcheVers = null; await new Promise((ok) => setTimeout(ok, 250)); await faire("assied");
+  let marcheVers = null, cap = 0, tourneFin = null; // cap : où elle regarde (0 = vers Aaron, -1 = vers le sapin, 1 = vers Hector)
+  function pas(t = .15) { unique = true; A.marche.setLoop(THREE.LoopRepeat, Infinity); for (const x of Object.values(A)) if (x !== A.marche) { if (t) x.fadeOut(t); else x.stop(); } A.marche.reset(); if (t) A.marche.fadeIn(t); else A.marche.setEffectiveWeight(1); A.marche.play(); cur = A.marche; }
+  function tourner(sens) { // un quart de tour sur place : 1 = vers sa gauche, -1 = vers sa droite
+    const a = A[sens > 0 ? "tourne_gauche" : "tourne_droite"]; if (!a) { cap += sens; return Promise.resolve(); }
+    return new Promise((ok) => { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; for (const x of Object.values(A)) if (x !== a) x.fadeOut(.15); a.reset().fadeIn(.15).play(); cur = a; tourneFin = () => { cap += sens; pivot.rotation.y = rot + cap * Math.PI / 2; pas(0); mix.update(0); ok(); }; });
   }
+  async function promenade(points) { // elle se lève, va d'un point à l'autre en se tournant, puis se rassied à sa place
+    if (!A.marche || !A.leve || marcheVers || cap) return; await faire("leve"); pas();
+    for (const x of points.concat([0])) { const dir = Math.sign(x - ouX); if (!dir) continue; while (cap !== dir) await tourner(Math.sign(dir - cap)); await new Promise((ok) => { marcheVers = { x, ok }; }); }
+    while (cap) await tourner(-Math.sign(cap)); await faire("assied");
+  }
+  let ouX = 0; // sa place réelle ; le corps pivote autour de l'os Racine, un peu en arrière du centre
   function majMarche(dt) {
-    let vise = 0; if (marcheVers) { const dx = marcheVers.x - pivot.position.x, dz = marcheVers.z - pivot.position.z, d = Math.hypot(dx, dz); if (d < .03) { const ok = marcheVers.ok; marcheVers = null; ok(); } else { const v = Math.min(d, .42 * dt); pivot.position.x += dx / d * v; pivot.position.z += dz / d * v; vise = Math.atan2(dx, dz); if (Math.abs(vise) > 2.2) vise = Math.sign(vise) * .9; } } // elle recule sans tourner le dos à Aaron
-    cap += (vise - cap) * Math.min(1, dt * 5);
+    if (marcheVers) { const dx = marcheVers.x - ouX, v = .4 * dt; if (Math.abs(dx) <= v) { ouX = marcheVers.x; const ok = marcheVers.ok; marcheVers = null; ok(); } else ouX += Math.sign(dx) * v; }
+    const a = cap * Math.PI / 2, rx = .005, rz = -.095; pivot.position.set(ouX + rx - (rx * Math.cos(a) + rz * Math.sin(a)), 0, rz - (rz * Math.cos(a) - rx * Math.sin(a)));
   }
   function etat(e) {
     const av = base; base = e === "dodo" && A.dort ? "dort" : BASE[e] || "repos";
@@ -3069,12 +3075,12 @@ try {
     if (base !== "dort" && av === "dort") { dortDepuis = 0; if (cur === A.endort) unique = false; if (A.reveil) { const a = A.reveil; a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; for (const x of Object.values(A)) if (x !== a) x.fadeOut(.3); a.reset().fadeIn(.3).play(); cur = a; } }
     if (!unique) vers(base); if (typeof dino !== "undefined") dino.dodo(e === "dodo"); }
   function une(nom) {
-    const a = A[nom]; if (!a || etatMarmotte === "dodo" || (cur === A.reveil && unique && A.reveil.isRunning())) return; // on la laisse se réveiller
+    const a = A[nom]; if (!a || etatMarmotte === "dodo" || ((cap || marcheVers || tourneFin) && nom !== "assied") || (cur === A.reveil && unique && A.reveil.isRunning())) return; // on la laisse se réveiller
     a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; cur = null;
     for (const x of Object.values(A)) if (x !== a) x.fadeOut(.25);
     a.reset().fadeIn(.25).play(); cur = a;
   }
-  mix.addEventListener("finished", (ev) => { if (ev.action === cur && unique) { unique = false; vers(BASE[base] ? BASE[base] : base === "debut" ? "repos" : base); if (finUne) { const f = finUne; finUne = null; f(); } } });
+  mix.addEventListener("finished", (ev) => { if (ev.action === cur && tourneFin) { apresMix = tourneFin; return; } if (ev.action === cur && unique) { unique = false; vers(BASE[base] ? BASE[base] : base === "debut" ? "repos" : base); if (finUne) { const f = finUne; finUne = null; f(); } } });
 
   // la tourner avec le doigt ; un petit appui = coucou
   let drag = null, rot = 0, tour = 0;
@@ -3098,9 +3104,9 @@ try {
     if (!drag) rot *= .94;
     let spin = 0;
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
-    pivot.rotation.y = rot + spin + cap;
+    pivot.rotation.y = rot + spin + cap * Math.PI / 2;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); majPaupieres(); majMarche(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); rd.render(sc, cam);
+    mix.update(dt); if (apresMix) { const f = apresMix; apresMix = null; tourneFin = null; f(); } majPaupieres(); majMarche(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -3465,7 +3471,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, faire, promenade };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3886,7 +3892,7 @@ $o("oie-de").addEventListener("click", () => {
 $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
-<script src="noel.js?v=6"></script>
+<script src="noel.js?v=7"></script>
 <script src="ecole.js?v=2"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>
