@@ -3381,9 +3381,11 @@ try {
   }
   // ses affaires : posées une fois en position de repos, puis elles suivent la tête ou le corps
   
+  const chargeAffaire = {}; // une affaire n'est jamais chargée deux fois
   function affaire(nom, fichier, os, montree) {
-    return new GLTFLoader().loadAsync(fichier).then((m) => { const o = m.scene, inv = new THREE.Matrix4(); // repère de repos de l'os
-      let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh) sk = x; }); inv.copy(sk.skeleton.boneInverses[sk.skeleton.bones.indexOf(os)]); const b = new THREE.Group(); inv.decompose(b.position, b.quaternion, b.scale); b.add(o); b.visible = montree(); os.add(b); affaires[nom] = b; return b; }).catch(() => null);
+    if (chargeAffaire[nom]) return chargeAffaire[nom];
+    return chargeAffaire[nom] = new GLTFLoader().loadAsync(fichier).then((m) => { const o = m.scene, inv = new THREE.Matrix4(); // repère de repos de l'os
+      let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh) sk = x; }); inv.copy(sk.skeleton.boneInverses[sk.skeleton.bones.indexOf(os)]); const b = new THREE.Group(); inv.decompose(b.position, b.quaternion, b.scale); b.add(o); b.visible = montree(); os.add(b); affaires[nom] = b; return b; }).catch(() => { chargeAffaire[nom] = null; return null; });
   }
   let costumeAct = null; const demandes = {};
   const HABITS = { bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel2.glb?v=1", null], smoking: ["modeles/smoking2.glb?v=1", null] };
@@ -3398,14 +3400,13 @@ try {
   }
   function majHabits() { // qui porte quoi : une seule chose par endroit
     const noel = costumeAct === "noel", soir = costumeAct === "nouvel_an", couronne = portes.includes("couronne");
-    const veut = { bonnet: (noel || (tenueAct === "noel" && !soir)) && !couronne, veste_noel: noel, smoking: soir, noeud_dore: soir, lunettes: soir || portes.includes("lunettes"), noeud: portes.includes("noeud") && !soir, cache: !soir };
+    const veut = { bonnet: (noel || (tenueAct === "noel" && !soir)) && !couronne, veste_noel: noel, smoking: soir, noeud_dore: soir, lunettes: soir || portes.includes("lunettes"), noeud: portes.includes("noeud") && !soir && !(noel && echarpeCouleur === "rouge") };
+    veut.cache = !soir && !couronne && !veut.bonnet; // tête : bonnet OU couronne OU cache-oreilles
     veut.echarpe = !soir && !veut.noeud && !(noel && echarpeCouleur !== "rouge");
     for (const [n, v] of Object.entries(veut)) { if (v) habit(n); if (affaires[n]) affaires[n].visible = v; }
-    if (affaires.cache) { let m = null; affaires.cache.traverse((x) => { if (x.isMesh) m = x; }); // sous le bonnet, on ne garde que les coussinets
-      if (m && !m.userData.tout) { m.userData.tout = m.geometry.index; const P = m.geometry.attributes.position, I = m.geometry.index, k = []; for (let i = 0; i < I.count; i += 3) if (Math.max(P.getY(I.getX(i)), P.getY(I.getX(i + 1)), P.getY(I.getX(i + 2))) < .74) k.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); m.userData.bas = new THREE.BufferAttribute(new Uint32Array(k), 1); }
-      if (m) m.geometry.setIndex(veut.bonnet && affaires.bonnet ? m.userData.bas : m.userData.tout); }
     if (chap) chap.visible = !couronne && !costumeAct && !(tenueAct === "noel" && affaires.bonnet);
   }
+  function porte() { const o = {}; for (const [n, x] of Object.entries(affaires)) if (x.visible) o[n] = 1; let enPlus = 0; for (const os of [tete, dos]) enPlus += os.children.filter((x) => x.isGroup && x.visible && !Object.values(affaires).includes(x) && !Object.values(ACC).includes(x) && x !== chap).length; return { habits: Object.keys(o), enPlus, chapeauDessine: !!(chap && chap.visible) }; }
   function costume(c) { if (costumeAct === (c || null)) return; costumeAct = c || null; majHabits(); }
   function teindreEcharpe(c) { // « bleue » (d'origine) ou « rouge » à rayures blanches
     echarpeCouleur = c; if (!affaires.echarpe) return; let m = null; affaires.echarpe.traverse((x) => { if (x.isMesh) m = x; });
@@ -3471,7 +3472,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, porte, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
