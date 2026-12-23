@@ -449,6 +449,7 @@ window.MODE_ATELIER = true;
       case "dames_partie": case "uno_partie": case "chevaux_partie": case "oie_partie": case "echelles_partie":
         if (a.etat != null) { L.set(nom, a.etat); return rep(true); }
         return rep(L.get(nom, null));
+      case "garde_robe": if (a.choix) L.set("garde_robe", a.choix); return rep(L.get("garde_robe", {}));
       case "dino_nourri": return rep({ grandi: false });
       case "dino_eclore": return rep(true);
       case "lutin_attrape": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ ok: true, etoiles: e }); }
@@ -474,8 +475,8 @@ window.MODE_ATELIER = true;
   document.addEventListener("DOMContentLoaded", () => {
     const st = document.createElement("style");
     st.textContent = `#atl-band{position:fixed;left:0;right:0;top:0;z-index:9999;background:#e8590c;color:#fff;font:600 11px -apple-system,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;pointer-events:none}
-#atl-btn{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom) + 175px);z-index:9999;width:40px;height:40px;border-radius:50%;border:0;background:#495057;color:#fff;font-size:20px;box-shadow:0 2px 6px #0004}
-#atl-menu{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom) + 222px);z-index:9999;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0005;padding:6px;width:250px;max-height:60vh;overflow:auto;font:15px -apple-system,sans-serif}
+#atl-btn{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 245px);z-index:9999;width:40px;height:40px;border-radius:50%;border:0;background:#495057;color:#fff;font-size:20px;box-shadow:0 2px 6px #0004}
+#atl-menu{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 292px);z-index:9999;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0005;padding:6px;width:250px;max-height:52vh;overflow:auto;font:15px -apple-system,sans-serif}
 #atl-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 10px;font-size:15px;border-radius:10px}
 #atl-menu button:active{background:#f1f3f5}#atl-menu .s{font-size:12px;color:#868e96;padding:6px 10px 2px}`;
     document.head.appendChild(st);
@@ -544,6 +545,9 @@ window.MODE_ATELIER = true;
         force.nouveauJeu = "oie"; if (window.annonceNouveauJeu) await annonceNouveauJeu();
         fin();
       }],
+      ["🚪 L'armoire (comme Aaron aujourd'hui)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); delete force.date; armoire.tout = false; L.set("garde_robe", {}); L.set("noel", {}); armoire.reset(); noelTest.reset(); await noelTest.regarder(); await armoire.lire(); armoire.ouvrir(); }],
+      ["🚪 L'armoire (tout est gagné)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); armoire.tout = true; await armoire.lire(); armoire.ouvrir(); }],
+      ["🚪 L'annonce de l'armoire", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); L.set("annonces", L.get("annonces", []).filter((x) => x !== "armoire")); armoire.fermer(true); await annonceArmoire(); fin(); }],
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
       ["🎁 Noël : le 25 au matin (les 4 paquets)", () => noel("2026-12-25T08:00", { lait: true })],
@@ -954,7 +958,7 @@ $("tresor").addEventListener("click", async (e) => {
   const a = e.target.closest("[data-acc]"), h = e.target.closest("[data-hist]");
   if (a) {
     const code = a.dataset.acc, porte = !coffres.accessoires.find((x) => x.code === code)?.porte;
-    try { majCoffres(await appelCoffre({ action: "coffre_accessoire", code, porte })); } catch {}
+    try { majCoffres(await appelCoffre({ action: "coffre_accessoire", code, porte })); if (window.armoire) armoire.suit(code, porte); } catch {}
     if (porte && window.marmotte3D) marmotte3D.une("joie");
   }
   if (h) lireHistoire(h.dataset.hist);
@@ -1250,7 +1254,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -3028,9 +3032,6 @@ try {
   }
   function accessoires(liste) {
     portes = Array.isArray(liste) ? liste : [];
-    for (const [c, o] of Object.entries(ACC)) { if (o) o.visible = portes.includes(c); if (affaires[c]) affaires[c].visible = portes.includes(c); }
-    portes.forEach(versionMeshy);
-    if (chap) chap.visible = !portes.includes("couronne"); // la couronne remplace le chapeau de fête
     majHabits();
   }
 
@@ -3390,7 +3391,7 @@ try {
       let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh) sk = x; }); inv.copy(sk.skeleton.boneInverses[sk.skeleton.bones.indexOf(os)]); const b = new THREE.Group(); inv.decompose(b.position, b.quaternion, b.scale); b.add(o); b.visible = montree(); os.add(b); affaires[nom] = b; return b; }).catch(() => { chargeAffaire[nom] = null; return null; });
   }
   let costumeAct = null; const demandes = {};
-  const HABITS = { chapeau_soir: ["modeles/chapeau_soir.glb?v=1", "tete"], bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel2.glb?v=1", null], smoking: ["modeles/smoking2.glb?v=1", null] };
+  const HABITS = { chapeau_soir: ["modeles/chapeau_soir.glb?v=1", "tete"], bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], noeud: ["modeles/noeud_papillon.glb?v=2", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel2.glb?v=1", null], smoking: ["modeles/smoking2.glb?v=1", null] };
   function habit(nom) { // charge un vêtement la première fois qu'on en a besoin
     if (affaires[nom] || demandes[nom] || !HABITS[nom]) return; const [f, os] = HABITS[nom]; demandes[nom] = true;
     if (os) { affaire(nom, f, os === "tete" ? tete : dos, () => false).then((b) => { if (!b) demandes[nom] = false; majHabits(); }); return; }
@@ -3400,19 +3401,29 @@ try {
       sk.parent.add(gr); affaires[nom] = gr; majHabits();
     }).catch(() => { demandes[nom] = false; });
   }
+  let choisis = {}, rougeGagnee = false, tenueP = {}; // choisis : ce qu'Aaron a pris dans l'armoire ; tenueP : ce qu'elle porte vraiment
   function majHabits() { // qui porte quoi : une seule chose par endroit
-    const noel = costumeAct === "noel", soir = costumeAct === "nouvel_an", couronne = portes.includes("couronne");
-    const veut = { bonnet: (noel || (tenueAct === "noel" && !soir)) && !couronne, veste_noel: noel, smoking: soir, noeud_dore: soir, lunettes: soir || portes.includes("lunettes"), noeud: portes.includes("noeud") && !soir && !(noel && echarpeCouleur === "rouge") };
-    veut.chapeau_soir = soir && !couronne;
-    veut.cache = !soir && !couronne && !veut.bonnet; // tête : bonnet OU couronne OU cache-oreilles
-    veut.echarpe = !soir && !veut.noeud && !(noel && echarpeCouleur !== "rouge");
+    const noel = costumeAct === "noel", soir = costumeAct === "nouvel_an", bleue = rougeGagnee ? "echarpe_rouge" : "echarpe_bleue";
+    const auto = {
+      tete: portes.includes("couronne") ? "couronne" : soir ? "chapeau_soir" : noel || tenueAct === "noel" ? "bonnet" : tenueAct ? "fete" : "cache",
+      yeux: soir || portes.includes("lunettes") ? "lunettes" : "rien",
+      cou: soir ? "noeud_dore" : noel && rougeGagnee ? "echarpe_rouge" : portes.includes("noeud") ? "noeud" : noel ? "rien" : bleue,
+      corps: noel ? "veste_noel" : soir ? "smoking" : "rien" };
+    const t = tenueP = { ...auto, ...choisis }, veut = {};
+    for (const n of ["bonnet", "chapeau_soir", "cache"]) veut[n] = t.tete === n;
+    veut.lunettes = t.yeux === "lunettes"; veut.noeud = t.cou === "noeud"; veut.noeud_dore = t.cou === "noeud_dore"; veut.echarpe = /^echarpe/.test(t.cou);
+    veut.veste_noel = t.corps === "veste_noel"; veut.smoking = t.corps === "smoking";
+    if (veut.echarpe) { const c = t.cou === "echarpe_rouge" ? "rouge" : "bleue"; if (c !== echarpeCouleur) teindreEcharpe(c); }
     for (const [n, v] of Object.entries(veut)) { if (v) habit(n); if (affaires[n]) affaires[n].visible = v; }
+    if (t.tete === "couronne") versionMeshy("couronne");
+    if (ACC.couronne) ACC.couronne.visible = t.tete === "couronne"; if (ACC.lunettes) ACC.lunettes.visible = false; if (ACC.noeud) ACC.noeud.visible = false;
     if (affaires.bonnet) { const o = affaires.bonnet.children[0], a = veut.lunettes ? -.11 : 0, y = .76, z = -.05; o.rotation.x = a; o.position.set(0, y - (y * Math.cos(a) - z * Math.sin(a)) + (a ? .016 : 0), z - (y * Math.sin(a) + z * Math.cos(a)) - (a ? .025 : 0)); }
-    if (chap) chap.visible = !couronne && !costumeAct && !(tenueAct === "noel" && affaires.bonnet);
+    if (chap) chap.visible = t.tete === "fete" || (t.tete === "bonnet" && tenueAct === "noel" && !affaires.bonnet);
   }
+  function habiller(c) { choisis = c && typeof c === "object" ? { ...c } : {}; majHabits(); }
   function poids() { const o = {}; for (const [n, x] of Object.entries(A)) if (x.isRunning() || x.paused) { const p = x.getEffectiveWeight(); if (p > .001) o[n] = +p.toFixed(2); } return o; }
   function os(n) { const v = new THREE.Vector3(); g.scene.getObjectByName(n).getWorldPosition(v); return [v.x, v.y, v.z]; }
-  function porte() { const o = {}; for (const [n, x] of Object.entries(affaires)) if (x.visible) o[n] = 1; let enPlus = 0; for (const os of [tete, dos]) enPlus += os.children.filter((x) => x.isGroup && x.visible && !Object.values(affaires).includes(x) && !Object.values(ACC).includes(x) && x !== chap).length; return { habits: Object.keys(o), enPlus, chapeauDessine: !!(chap && chap.visible) }; }
+  function porte() { const o = {}; for (const [n, x] of Object.entries(affaires)) if (x.visible) o[n] = 1; for (const [n, x] of Object.entries(ACC)) if (x && x.visible) o[n] = 1; let enPlus = 0; for (const os of [tete, dos]) enPlus += os.children.filter((x) => x.isGroup && x.visible && !Object.values(affaires).includes(x) && !Object.values(ACC).includes(x) && x !== chap).length; return { habits: Object.keys(o), enPlus, chapeauDessine: !!(chap && chap.visible) }; }
   function costume(c) { if (costumeAct === (c || null)) return; costumeAct = c || null; majHabits(); }
   function teindreEcharpe(c) { // « bleue » (d'origine) ou « rouge » à rayures blanches
     echarpeCouleur = c; if (!affaires.echarpe) return; let m = null; affaires.echarpe.traverse((x) => { if (x.isMesh) m = x; });
@@ -3427,7 +3438,7 @@ try {
   }
   affaire("cache", "modeles/cache_oreilles.glb?v=1", tete, () => true).then(() => majHabits());
   affaire("echarpe", "modeles/echarpe.glb?v=1", dos, () => true).then(() => { teindreEcharpe(echarpeCouleur); majHabits(); });
-  function faireEcharpe() { return { set visible(v) { teindreEcharpe(v ? "rouge" : "bleue"); majHabits(); } }; }
+  function faireEcharpe() { return { set visible(v) { rougeGagnee = !!v; majHabits(); } }; }
   let sacCharge = null, sacDemande = false, sacAuDos = false; // le cartable de Meshy : posé à côté d'elle, ou sur son dos les matins d'école
   function faireCartable() {
     if (!sacCharge) { if (!sacDemande) { sacDemande = true; chargeur.loadAsync("modeles/cartable.glb?v=1").then((m) => { sacCharge = m.scene; if (voulus.cartable && !objets.cartable) objet("cartable", true); }).catch(() => { sacDemande = false; }); } return null; }
@@ -3478,7 +3489,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, habiller, tenueActuelle: () => ({ ...tenueP }), porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3899,8 +3910,9 @@ $o("oie-de").addEventListener("click", () => {
 $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
-<script src="noel.js?v=8"></script>
+<script src="noel.js?v=9"></script>
 <script src="ecole.js?v=2"></script>
+<script src="armoire.js?v=1"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>
 </html>
