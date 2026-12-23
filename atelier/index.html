@@ -392,6 +392,7 @@
   #chevaux-score { font-weight:bold; font-size:15px; color:#5a3e1b; background:#fff; border-radius:14px; padding:6px 10px; }
   #chevaux-nouvelle { padding:10px 14px; border-radius:22px; border:3px solid #fff; background:#3aa76d; color:#fff; font-size:15px; font-weight:bold; }
 </style>
+<style>#m3d:not(.plein){width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important}#scene{overflow:visible}</style>
 <script>/* ===== ATELIER (essais de Papoume) : rien n'est enregistré pour de vrai ===== */
 window.MODE_ATELIER = true;
 (function () {
@@ -3174,7 +3175,7 @@ try {
 
 
   // ---------- le bébé dinosaure (récompense du coffre) : l'œuf arrive, tremble, éclot, puis le dino vit à côté de Marmotte ----------
-  const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.8, -.8, .7);
+  const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.97, -.8, .7);
   const DN = { marche: "cattle_Fwalk", alerte: "cattle_alert", marche2: "dog_walk", court: "dog_run", couche: "dog_beifumo", repos: "dog_idle1",
     sprint: "horse_Sprint", mange: "dog_chigouliang", regarde: "rabbit_ANIM_Rabbit_IdleAlertLookAround", assis: "rabbit_ANIM_Rabbit_IdleAlertBreathe" };
   var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false, dinoTaille = 1; // var : la boucle 3D démarre avant ces lignes
@@ -3296,7 +3297,7 @@ try {
     else if (r < .7) dinoFait("regarde", 2700);
     else if (r < .85) dinoFait("assis", 5000 + Math.random() * 4000);
     else { // petite promenade puis retour à la maison
-      const ici = MAISON.clone(), loin = MAISON.clone().add(new THREE.Vector3((Math.random() - .5) * .5, 0, (Math.random() - .3) * .35));
+      const ici = MAISON.clone(), loin = MAISON.clone().add(new THREE.Vector3((Math.random() - .6) * .3, 0, Math.random() * .3));
       dinoFait(Math.random() < .5 ? "marche" : "marche2", 1e9, { cible: loin, suite: [ici], vitesse: .22 });
     }
   }
@@ -3307,7 +3308,7 @@ try {
   };
   function dinoCourt() { // touché : il fait un grand tour en courant autour de Marmotte, puis revient
     const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort) return;
-    const tour = [new THREE.Vector3(1.15, MAISON.y, .75), new THREE.Vector3(.45, MAISON.y, 1.0), new THREE.Vector3(1.0, MAISON.y, .35), MAISON.clone()]; // toujours devant Marmotte
+    const tour = [new THREE.Vector3(MAISON.x + .15, MAISON.y, .85), new THREE.Vector3(.3, MAISON.y, 1.35), new THREE.Vector3(MAISON.x, MAISON.y, .5), MAISON.clone()]; // toujours devant Marmotte
     d.tapes = (d.tapes || 0) + 1;
     if (d.tapes % 2 === 1) { dinoFait("repos", 1900, { saut: performance.now(), sautN: 3 }); if (window.hectorTouche) hectorTouche(true); return; } // un coup sur deux : il saute de joie
     if (window.hectorTouche) hectorTouche(false);
@@ -3327,7 +3328,7 @@ try {
       if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance || (dinoObj.cible && !force)) return false;
       dinoObj.cible = null; dinoObj.suite = null; dinoFait("mange", 4200); return true; },
     taille: (f, anime) => { // taille d'Hector (1 = bébé), réglée par la base
-      const avant = dinoTaille; dinoTaille = f;
+      const avant = dinoTaille; dinoTaille = f; MAISON.x = Math.min(1.15, .97 + .35 * (f - 1)); if (dinoObj && dinoObj.o.parent && !dinoObj.cible && Math.abs(dinoObj.o.position.x - MAISON.x) > .05) { if (anime) dinoFait("marche", 1e9, { cible: MAISON.clone(), suite: [], vitesse: .22 }); else dinoObj.o.position.x = MAISON.x; }
       if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance || dinoObj.grandit || avant === f) return;
       if (anime) dinoObj.grandit = { t0: performance.now(), de: avant, a: f }; else dinoObj.o.scale.setScalar(f);
     },
