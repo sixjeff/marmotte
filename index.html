@@ -378,6 +378,8 @@
                            font-size:min(2.7vw, 1.6vh, 15px); box-shadow:0 2px 3px rgba(0,0,0,.45); }
   #chevaux-plateau .pion.b { background:#2b72d6; }
   #chevaux-plateau .pion.r { background:#e5393b; }
+  #chevaux-plateau .pion.v { background:#2fa84f; }
+  #chevaux-plateau .pion.j { background:#f2b705; }
   #chevaux-plateau .pion.peut { box-shadow:0 0 0 3px #ffd54a, 0 0 12px 3px #ffd54a; animation:damesBrille 1s ease-in-out infinite; z-index:2; }
   #chevaux-jeu .bas { display:flex; gap:14px; align-items:center; flex-wrap:wrap; justify-content:center; }
   #chevaux-de { width:84px; height:84px; border-radius:18px; border:4px solid #fff; background:#fff; box-shadow:0 5px 0 #c9b79a, 0 8px 14px rgba(0,0,0,.2); padding:8px; }
@@ -389,6 +391,7 @@
   #chevaux-score { font-weight:bold; font-size:15px; color:#5a3e1b; background:#fff; border-radius:14px; padding:6px 10px; }
   #chevaux-nouvelle { padding:10px 14px; border-radius:22px; border:3px solid #fff; background:#3aa76d; color:#fff; font-size:15px; font-weight:bold; }
 </style>
+<style>#m3d:not(.plein){width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important}#scene{overflow:visible}</style>
 </head>
 <body>
 <svg class="montagnes" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
@@ -448,6 +451,9 @@
 <button id="jeux" aria-label="Les jeux">🎲</button>
 <div id="jeux-menu" hidden></div>
 <button id="chevaux" aria-label="Jouer aux petits chevaux avec Marmotte">🐴</button>
+<button id="echelles" aria-label="Jouer au jeu des échelles avec Marmotte">🪜</button>
+<button id="devoirs" class="rondecole" aria-label="Faire les devoirs avec Marmotte">✏️</button>
+<button id="carnet" class="rondecole" aria-label="Le carnet de Marmotte">📒</button>
 <button id="oie" aria-label="Jouer au jeu de l'oie avec Marmotte">🪿</button>
 <div id="chevaux-jeu" aria-label="Petits chevaux magiques">
   <div class="haut"><span>🐴 Les petits chevaux</span><button class="fermer" aria-label="Fermer les petits chevaux">✕</button></div>
@@ -740,7 +746,7 @@ $("tresor").addEventListener("click", async (e) => {
   const a = e.target.closest("[data-acc]"), h = e.target.closest("[data-hist]");
   if (a) {
     const code = a.dataset.acc, porte = !coffres.accessoires.find((x) => x.code === code)?.porte;
-    try { majCoffres(await appelCoffre({ action: "coffre_accessoire", code, porte })); } catch {}
+    try { majCoffres(await appelCoffre({ action: "coffre_accessoire", code, porte })); if (window.armoire) armoire.suit(code, porte); } catch {}
     if (porte && window.marmotte3D) marmotte3D.une("joie");
   }
   if (h) lireHistoire(h.dataset.hist);
@@ -1036,7 +1042,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1607,7 +1613,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-22-vocal-v52"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-22-noel-v53"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2062,12 +2068,13 @@ var damesEnCours = false;
   };
 })();
 </script>
+<script src="jeux4.js?v=1"></script>
 <script>
 // ===== Menu des jeux (un seul bouton) et petits chevaux magiques : vrai jeu à 4 chevaux, sortie au 6, recul, escalier au chiffre exact =====
 (() => {
   // ---------- le menu « Jeux » : les boutons des jeux y sont rangés ----------
   const menu = $("jeux-menu");
-  const LIGNES = [["dames", "Les dames"], ["uno", "Le Uno"], ["chevaux", "Les petits chevaux"], ["oie", "Le jeu de l'oie"]];
+  const LIGNES = [["dames", "Les dames"], ["uno", "Le Uno"], ["chevaux", "Les petits chevaux"], ["oie", "Le jeu de l'oie"], ["echelles", "Les échelles"], ["devoirs", "Les devoirs"], ["carnet", "Le carnet de Marmotte"]];
   for (const [id, nom] of LIGNES) {
     const l = document.createElement("div"); l.className = "ligne"; l.dataset.jeu = id;
     const t = document.createElement("span"); t.textContent = nom; t.addEventListener("click", () => $(id).click());
@@ -2075,7 +2082,7 @@ var damesEnCours = false;
     $(id).addEventListener("click", () => { menu.hidden = true; }, true);
   }
   const ligne = (id) => menu.querySelector(`[data-jeu="${id}"]`);
-  ligne("chevaux").hidden = true; ligne("oie").hidden = true; // cachés tant que Marmotte ne les a pas annoncés
+  ligne("chevaux").hidden = true; ligne("oie").hidden = true; ligne("echelles").hidden = true; ligne("devoirs").hidden = true; ligne("carnet").hidden = true; // cachés tant que Marmotte ne les a pas annoncés
   $("jeux").addEventListener("click", (e) => { e.stopPropagation(); derniereActivite = Date.now(); if (etat !== "repos") return; menu.hidden = !menu.hidden; });
   document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== $("jeux")) menu.hidden = true; });
   rpcAvec("jeux_visibles", {}).then((j) => { if (Array.isArray(j)) for (const id of j) if (ligne(id)) ligne(id).hidden = false; }).catch(() => {});
@@ -2100,6 +2107,7 @@ var damesEnCours = false;
     annonceJeuEnCours = false; return true;
   }
   window.annonceNouveauJeu = annonceNouveauJeu;
+  window.montrerJeu = (id) => { ligne(id).hidden = false; menu.hidden = false; ligne(id).classList.add("apparait"); $("jeux").classList.add("apparait"); setTimeout(() => { ligne(id).classList.remove("apparait"); $("jeux").classList.remove("apparait"); }, 6000); };
   setInterval(async () => {
     if (etat !== "repos") return;
     if (await annonceNouveauJeu() && !verifierDodo()) setEtat("repos");
@@ -2117,23 +2125,29 @@ var damesEnCours = false;
     j: { teinte: "#f2b705", clair: "#fbecbb", depart: idx(8, 13), esc: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]], ecurie: [[10, 10], [10, 13], [13, 10], [13, 13]], zone: [9, 9] },
     b: { teinte: "#2b72d6", clair: "#cddcf5", depart: idx(13, 6), esc: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]], ecurie: [[10, 1], [10, 4], [13, 1], [13, 4]], zone: [9, 0] },
   };
-  const JOUEUR = { a: "b", m: "r" }; // Aaron : bleu, Marmotte : rouge
+  const JOUEUR = { a: "b", m: "r", c: "v", d: "j" }; // Aaron : bleu, Marmotte : rouge, 3e joueur : vert, 4e : jaune
+  let autres = []; // prénoms des 3e et 4e joueurs
+  const js = () => ["a", "m", "c", "d"].slice(0, 2 + autres.length);
+  const ordre = () => ["a", "c", "m", "d"].filter((j) => js().includes(j)); // dans le sens du plateau
+  const humain = (j) => j !== "m", prenom = (j) => autres[j === "c" ? 0 : 1];
   // position d'un cheval : -1 écurie, 0 à 50 sur le parcours (50 = pied de l'escalier), 51 à 55 marches 1 à 5, 56 arrivé au centre
-  let chev = { a: [-1, -1, -1, -1], m: [-1, -1, -1, -1] }, tour = "a", de = 0, fini = true, partie = 0, attente = false, maj = 0, bouge = false;
+  const ecurie = () => ({ a: [-1, -1, -1, -1], m: [-1, -1, -1, -1], c: [-1, -1, -1, -1], d: [-1, -1, -1, -1] });
+  let chev = ecurie(), tour = "a", de = 0, fini = true, partie = 0, attente = false, maj = 0, bouge = false;
   const absolu = (j, p) => (COUL[JOUEUR[j]].depart + p) % 52;
-  const autre = (j) => (j === "a" ? "m" : "a");
+  const autre = (j) => { const o = ordre(); return o[(o.indexOf(j) + 1) % o.length]; };
   function cible(j, p, d) { // où arrive le cheval, ou null si impossible
     if (p === -1) return d === 6 ? 0 : null;
     if (p === 56) return null;
     if (p >= 50) { const marche = p - 50; return d === marche + 1 ? p + 1 : null; } // escalier : 1, puis 2… puis 6 pour le centre
     const t = p + d; return t <= 50 ? t : 100 - t; // trop loin : il recule du surplus
   }
+  const prises = (j, t) => js().filter((o) => o !== j).flatMap((o) => chev[o].map((q, i) => ({ o, i, q })).filter((x) => x.q >= 0 && x.q <= 50 && absolu(o, x.q) === absolu(j, t)));
   function coups(j, d) {
     const out = [];
     chev[j].forEach((p, i) => {
       const t = cible(j, p, d); if (t === null) return;
       if (t <= 55 && chev[j].some((q, k) => k !== i && q === t)) return; // pas deux chevaux à moi sur la même case
-      out.push({ i, de: p, a: t, prise: t <= 50 ? chev[autre(j)].findIndex((q) => q >= 0 && q <= 50 && absolu(autre(j), q) === absolu(j, t)) : -1 });
+      out.push({ i, de: p, a: t, prise: t <= 50 ? prises(j, t).length - 1 : -1 });
     });
     return out;
   }
@@ -2157,15 +2171,15 @@ var damesEnCours = false;
   let mobiles = [];
   function dessiner() {
     for (const d of cases) d.querySelectorAll(".pion").forEach((x) => x.remove());
-    const arrives = { a: 0, m: 0 };
-    for (const j of ["a", "m"]) chev[j].forEach((p, i) => {
+    const arrives = { a: 0, m: 0, c: 0, d: 0 };
+    for (const j of js()) chev[j].forEach((p, i) => {
       if (p === 56) { arrives[j]++; return; }
       const [r, c] = caseDe(j, p, i), e = document.createElement("div");
-      e.className = "pion " + JOUEUR[j] + (j === "a" && mobiles.some((m) => m.i === i) ? " peut" : "");
+      e.className = "pion " + JOUEUR[j] + (j === tour && mobiles.some((m) => m.i === i) ? " peut" : "");
       e.dataset.j = j; e.dataset.i = i; e.textContent = "🐴"; cel(r, c).appendChild(e);
     });
-    $("chevaux-score").textContent = "🏁 Toi " + arrives.a + "/4 · Marmotte " + arrives.m + "/4";
-    $("chevaux-de").disabled = fini || tour !== "a" || attente || mobiles.length > 0 || bouge;
+    $("chevaux-score").textContent = autres.length ? "🏁 " + ordre().map((j) => ({ a: "🔵", m: "🔴", c: "🟢", d: "🟡" }[j]) + " " + arrives[j]).join("  ") : "🏁 Toi " + arrives.a + "/4 · Marmotte " + arrives.m + "/4";
+    $("chevaux-de").disabled = fini || !humain(tour) || attente || mobiles.length > 0 || bouge;
   }
   const POINTS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
   function face(n) { $("chevaux-de").innerHTML = '<span class="face">' + Array.from({ length: 9 }, (_, k) => `<i${POINTS[n].includes(k + 1) ? ' class="p"' : ""}></i>`).join("") + "</span>"; }
@@ -2180,6 +2194,7 @@ var damesEnCours = false;
     jeMange: ["Hihi, je t'ai mangé un cheval ! Retour à l'écurie !", "Oups, ton cheval retourne à l'écurie !"],
     marche: ["Ton cheval monte l'escalier !", "Une marche de plus !"],
     arriveA: ["Bravo, un cheval arrivé au centre !", "Youpi, ton cheval est arrivé !"],
+    sortieC: ["Un six ! Un cheval sort de l'écurie !"], arriveC: ["Bravo, un cheval arrivé au centre !"],
     arriveM: ["Mon cheval est arrivé au centre !", "Hihi, un de mes chevaux est arrivé !"],
     rien: ["Pas de chance, aucun cheval ne peut bouger.", "Oh, rien à faire avec ce chiffre."],
     gagne: ["Bravo champion, tes quatre chevaux sont arrivés, tu as gagné !", "Tu as gagné aux petits chevaux ! Quel champion !"],
@@ -2189,17 +2204,19 @@ var damesEnCours = false;
   const ph = (k) => { const l = PH[k]; vus[k] = ((vus[k] ?? Math.floor(Math.random() * l.length)) + 1) % l.length; return l[vus[k]]; };
   function parle(t, voix = true) { $("chevaux-bulle").textContent = t; if (voix && voixDebloquee) { try { parler(t); } catch {} } }
   // ---------- synchronisation entre les téléphones ----------
-  function sauver() { maj = Date.now(); rpcAvec("chevaux_partie", { etat: { a: chev.a, m: chev.m, tour, fini, maj } }).catch(() => {}); }
+  function sauver() { maj = Date.now(); rpcAvec("chevaux_partie", { etat: { a: chev.a, m: chev.m, c: chev.c, d: chev.d, autres, tour, fini, maj } }).catch(() => {}); }
   async function lire() {
     try {
       const r = await rpcAvec("chevaux_partie", {});
       if (r && !r.fini && Number(r.maj) > maj && Array.isArray(r.a) && Array.isArray(r.m)) {
-        chev = { a: r.a.map(Number), m: r.m.map(Number) }; tour = r.tour === "m" ? "m" : "a"; fini = false; maj = Number(r.maj); mobiles = []; attente = false; partie++; return true;
+        chev = Object.assign(ecurie(), { a: r.a.map(Number), m: r.m.map(Number) }); autres = Array.isArray(r.autres) ? r.autres.slice(0, 2) : []; if (r.c) chev.c = r.c.map(Number); if (r.d) chev.d = r.d.map(Number); tour = js().includes(r.tour) ? r.tour : "a"; fini = false; maj = Number(r.maj); mobiles = []; attente = false; partie++; return true;
       }
     } catch {}
     return false;
   }
-  function nouvelle() { chev = { a: [-1, -1, -1, -1], m: [-1, -1, -1, -1] }; tour = "a"; fini = false; mobiles = []; attente = false; bouge = false; partie++; sauver(); }
+  async function quiJoue() { partie++; mobiles = []; const l = await window.choisirJoueurs(); if (!damesEnCours) return false; autres = l; return true; }
+  const debutTexte = () => autres.length ? "Aaron a les chevaux bleus, moi les rouges, " + autres[0] + " les verts" + (autres[1] ? " et " + autres[1] + " les jaunes" : "") + " ! Aaron, lance le dé !" : ph("debut");
+  function nouvelle() { chev = ecurie(); tour = "a"; fini = false; mobiles = []; attente = false; bouge = false; partie++; sauver(); }
   // ---------- déroulement ----------
   const pause = (ms) => new Promise((f) => setTimeout(f, ms));
   async function lancer() { // le dé roule puis s'arrête
@@ -2215,9 +2232,10 @@ var damesEnCours = false;
       chev[j][m.i] = m.a; dessiner();
     }
     let t = "";
-    if (m.prise >= 0) { chev[autre(j)][m.prise] = -1; t = ph(j === "a" ? "tuManges" : "jeMange"); }
-    else if (p0 === -1) t = ph(j === "a" ? "sortieA" : "sortieM");
-    else if (m.a === 56) t = ph(j === "a" ? "arriveA" : "arriveM");
+    if (m.prise >= 0) { const pr = prises(j, m.a), dit1 = pr.some((x) => x.o === "m"); pr.forEach((x) => { chev[x.o][x.i] = -1; });
+      t = dit1 ? ph("tuManges") : j === "m" && pr.some((x) => x.o === "a") ? ph("jeMange") : "Oh ! Le cheval de " + (pr[0].o === "a" ? "Aaron" : prenom(pr[0].o)) + " retourne à l'écurie !"; }
+    else if (p0 === -1) t = ph(j === "a" ? "sortieA" : j === "m" ? "sortieM" : "sortieC");
+    else if (m.a === 56) t = ph(j === "a" ? "arriveA" : j === "m" ? "arriveM" : "arriveC");
     else if (m.a > 50 && j === "a") t = ph("marche");
     bouge = false; dessiner();
     return t;
@@ -2236,27 +2254,28 @@ var damesEnCours = false;
   }
   const gagne = (j) => chev[j].every((p) => p === 56);
   async function apres(j, t) { // après un coup : victoire, rejouer sur un 6, ou au suivant
-    if (gagne(j)) { finPartie(j === "a"); return; }
-    if (de === 6) { tour = j; sauver(); dessiner(); parle((t ? t + " " : "") + (j === "a" ? "Tu as fait 6, tu rejoues !" : "J'ai fait 6, je rejoue !"), !!t);
+    if (gagne(j)) { if (j === "c" || j === "d") { fini = true; sauver(); dessiner(); parle("Bravo ! " + prenom(j) + " a gagné, ses quatre chevaux sont arrivés ! On refait une partie ?"); } else finPartie(j === "a"); return; }
+    if (de === 6) { tour = j; sauver(); dessiner(); parle((t ? t + " " : "") + (j !== "m" ? "Tu as fait 6, tu rejoues !" : "J'ai fait 6, je rejoue !"), !!t);
       if (j === "m") { const id = partie; setTimeout(() => jouerMarmotte(id), 1500); } return; }
     tour = autre(j); sauver(); dessiner();
-    if (t) parle(t);
+    const appel = autres.length && tour !== "m" ? window.appelJoueur(tour === "a" ? "Aaron" : prenom(tour)) : "";
+    if (t || appel) parle((t + " " + appel).trim());
     if (tour === "m") { const id = partie; setTimeout(() => jouerMarmotte(id), t ? 1900 : 900); }
-    else if (!t) parle("À toi ! Lance le dé.", false);
+    else if (!t && !appel) parle("À toi ! Lance le dé.", false);
   }
   $("chevaux-de").addEventListener("click", async () => {
-    if (fini || tour !== "a" || attente || mobiles.length || bouge) return;
-    derniereActivite = Date.now(); attente = true; dessiner();
-    await lancer(); attente = false;
-    mobiles = coups("a", de);
-    if (!mobiles.length) { dessiner(); parle(ph("rien") + (de === 6 ? "" : " À moi !"), false); await pause(1200); apres("a", ""); return; }
+    if (fini || !humain(tour) || attente || mobiles.length || bouge) return;
+    const moi = tour, id = partie; derniereActivite = Date.now(); attente = true; dessiner();
+    await lancer(); if (id !== partie) return; attente = false;
+    mobiles = coups(moi, de);
+    if (!mobiles.length) { dessiner(); parle(ph("rien") + (de === 6 || autre(moi) !== "m" ? "" : " À moi !"), false); await pause(1200); if (id === partie) apres(moi, ""); return; }
     dessiner(); parle(mobiles.length === 1 ? "Tu as fait " + de + " ! Touche le cheval qui brille." : "Tu as fait " + de + " ! Choisis un cheval qui brille.", false);
   });
   plateau.addEventListener("click", async (e) => {
-    const p = e.target.closest(".pion"); if (!p || p.dataset.j !== "a" || !mobiles.length || bouge) return;
+    const p = e.target.closest(".pion"); if (!p || p.dataset.j !== tour || !humain(tour) || !mobiles.length || bouge) return;
     const m = mobiles.find((x) => x.i === +p.dataset.i); if (!m) return;
     derniereActivite = Date.now(); mobiles = [];
-    const t = await avancer("a", m); apres("a", t);
+    const moi = tour, id = partie, t = await avancer(moi, m); if (id === partie) apres(moi, t);
   });
   async function jouerMarmotte(id) {
     if (id !== partie || fini || tour !== "m") return;
@@ -2285,20 +2304,20 @@ var damesEnCours = false;
     if (portrait) document.querySelector("#chevaux-jeu .parole img").src = portrait;
     damesEnCours = true; $("chevaux-jeu").classList.add("ouvert");
     const reprise = await lire();
-    if (fini && !reprise) { nouvelle(); dessiner(); if (!(await expliquer())) parle(ph("debut")); }
-    else { dessiner(); parle(tour === "a" ? "On continue notre partie de petits chevaux ! Lance le dé !" : "On continue notre partie !"); }
+    if (fini && !reprise) { dessiner(); if (!(await quiJoue())) return; nouvelle(); dessiner(); if (!(await expliquer())) parle(debutTexte()); }
+    else { dessiner(); parle(tour !== "m" ? "On continue notre partie de petits chevaux ! Lance le dé !" : "On continue notre partie !"); }
     if (tour === "m") { const id = partie; setTimeout(() => jouerMarmotte(id), 1200); }
   });
   $("chevaux-jeu").querySelector(".fermer").addEventListener("click", () => {
-    $("chevaux-jeu").classList.remove("ouvert"); damesEnCours = false; derniereActivite = Date.now(); partie++;
+    $("chevaux-jeu").classList.remove("ouvert"); $("qui").hidden = true; damesEnCours = false; bouge = false; attente = false; derniereActivite = Date.now(); partie++;
     try { speechSynthesis.cancel(); } catch {}
     if (!fini) dire("On finira notre partie de petits chevaux plus tard !");
   });
-  $("chevaux-nouvelle").addEventListener("click", async () => { derniereActivite = Date.now(); nouvelle(); dessiner(); if (!(await expliquer())) parle(ph("debut")); });
+  $("chevaux-nouvelle").addEventListener("click", async () => { derniereActivite = Date.now(); if (!(await quiJoue())) return; nouvelle(); dessiner(); if (!(await expliquer())) parle(debutTexte()); });
   let forceDe = [];
   window.chevauxTest = { // pour les essais automatiques
-    etat: () => ({ a: [...chev.a], m: [...chev.m], tour, fini, de, mobiles: mobiles.map((m) => m.i), bouge }),
-    poser: (o) => { if (o.a) chev.a = o.a; if (o.m) chev.m = o.m; tour = o.tour || "a"; fini = false; mobiles = []; attente = false; bouge = false; partie++; dessiner(); },
+    etat: () => ({ a: [...chev.a], m: [...chev.m], c: [...chev.c], d: [...chev.d], autres, tour, fini, de, mobiles: mobiles.map((m) => m.i), bouge }),
+    poser: (o) => { if (o.a) chev.a = o.a; if (o.m) chev.m = o.m; if (o.c) chev.c = o.c; if (o.d) chev.d = o.d; if (o.autres) autres = o.autres; tour = o.tour || "a"; fini = false; mobiles = []; attente = false; bouge = false; partie++; dessiner(); },
     des: (t) => { forceDe = [...t]; }, coups: (j, d) => coups(j, d), cible: (j, p, d) => cible(j, p, d), absolu: (j, p) => absolu(j, p), piste: () => TRACK.length,
   };
 })();
@@ -2510,7 +2529,7 @@ var damesEnCours = false;
 </script>
 <div id="oie-jeu" hidden>
   <canvas id="oie-c"></canvas>
-  <div id="oie-haut"><span id="oie-info"></span><button id="oie-fermer" aria-label="Fermer le jeu de l'oie">✕</button></div>
+  <div id="oie-haut"><button class="plus4" id="oie-qui" aria-label="Choisir les joueurs">👥 +</button><span id="oie-info"></span><button id="oie-fermer" aria-label="Fermer le jeu de l'oie">✕</button></div>
   <div id="oie-bulle"></div>
   <div id="oie-defi" hidden><p></p><button>J'ai réussi ! ⭐</button></div>
   <button id="oie-de">🎲 Lance le dé !</button>
@@ -2532,7 +2551,8 @@ var damesEnCours = false;
   let annonceFaite = false;
   async function regarder() { // le bouton n'apparaît qu'une fois que Marmotte a annoncé le crédit magique
     try { info = await rpcAvec("appel_pn_etat", {}); } catch { return; }
-    const actif = !!(info && info.actif && info.chemin);
+    const q = window.quand ? quand() : null, placeAuxCadeaux = !!q && (q.j > "2026-12-24" || (q.j === "2026-12-24" && q.h >= 17));
+    const actif = !!(info && info.actif && info.chemin) && !placeAuxCadeaux;
     if (actif && !annonceFaite) { try { annonceFaite = (await rpcAvec("annonce_a_faire", { nom: "appel_pn" })) !== true; } catch {} }
     document.body.classList.toggle("appel-pn", actif && annonceFaite && !annonceEnCours);
     if (actif) obtenirLien().catch(() => {});
@@ -2715,7 +2735,8 @@ try {
   sc.add(new THREE.HemisphereLight(0xfff6ea, 0xb89a7a, 3.2));
   const sol = new THREE.DirectionalLight(0xffffff, 2.2); sol.position.set(1.5, 2.5, 3); sc.add(sol);
   const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50); cam.position.set(0, 0.15, 6.2); cam.lookAt(0, 0.12, 0);
-  const g = await new GLTFLoader().loadAsync("marmotte3d.glb?v=3");
+  const g = await new GLTFLoader().loadAsync("marmotte_magique.glb?v=3");
+  g.scene.traverse((m) => { if (m.isMesh) m.material.color.setRGB(.8, .84, .93); }); // le brun du vrai doudou
   const pivot = new THREE.Group(); pivot.add(g.scene); sc.add(pivot);
   g.scene.updateMatrixWorld(true);
 
@@ -2735,14 +2756,16 @@ try {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(.15, .36, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: .7 })); cone.position.y = .2; h.add(cone);
       const pompon = new THREE.Mesh(new THREE.SphereGeometry(.06, 16, 12), mat(0xffd23f)); pompon.position.y = .39; h.add(pompon);
     }
-    h.position.set(-.03, .84, .17); h.rotation.z = .18; h.rotation.x = -.12;
+    h.position.set(.0, .955, .1); h.rotation.z = -.1; h.rotation.x = -.05;
     sc.add(h); tete.attach(h); return h;
   }
+  const affaires = {}; let echarpeCouleur = "bleue", couleursEcharpe = null;
   let chap = null, tenueAct = null, portes = [];
   function tenue(t) {
     if (t === tenueAct) return; tenueAct = t; // ne refait le chapeau que s'il change
     if (chap) { chap.parent.remove(chap); chap = null; } if (t && tete) chap = chapeau(t);
     if (chap) chap.visible = !portes.includes("couronne");
+    majHabits();
   }
 
   // accessoires gagnés dans les coffres : fabriqués une fois en position de repos, puis montrés ou cachés
@@ -2758,7 +2781,7 @@ try {
         const pointe = new THREE.Mesh(new THREE.ConeGeometry(.04, .11, 10), or); pointe.position.set(x * .17, .095, z * .17); a.add(pointe);
         const perle = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), mat(i % 2 ? 0xd62828 : 0x3b7dd8)); perle.position.set(x * .178, 0, z * .178); a.add(perle);
       }
-      a.position.set(-.02, .86, .18); a.rotation.z = .12; a.rotation.x = -.12;
+      a.position.set(0, .97, .1); a.rotation.z = -.06; a.rotation.x = -.05;
     } else if (code === "lunettes") {
       const verre = new THREE.MeshStandardMaterial({ color: 0x1b1b30, roughness: .1, metalness: .6 });
       for (const s of [-1, 1]) {
@@ -2768,12 +2791,12 @@ try {
         const branche = new THREE.Mesh(new THREE.BoxGeometry(.014, .014, .22), noir); branche.position.set(s * .28, 0, -.16); a.add(branche);
       }
       const pont = new THREE.Mesh(new THREE.BoxGeometry(.21, .018, .018), noir); pont.position.set(0, .035, .07); a.add(pont); // passe devant le museau
-      a.position.set(0, .6, .56); a.rotation.x = -.05;
+      a.position.set(0, .655, .5); a.rotation.x = -.05; a.scale.setScalar(1.12);
     } else if (code === "noeud") {
       const rouge = mat(0xd62828);
       for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(.075, .13, 4), rouge); c.rotation.z = s * Math.PI / 2; c.position.x = s * .068; a.add(c); }
       a.add(new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 10), rouge));
-      a.position.set(0, .31, .5); os = dos || tete;
+      a.position.set(.02, .2, .6); os = dos || tete;
     } else return null;
     a.visible = false; sc.add(a); os.attach(a); return a;
   }
@@ -2785,6 +2808,8 @@ try {
   const charges = {};
   function versionMeshy(code) {
     if (charges[code] || !ACC[code] || !REGLAGE[code]) return; charges[code] = true;
+    const NEUF = { lunettes: ["modeles/lunettes_rondes.glb?v=1", tete], noeud: ["modeles/noeud_papillon.glb?v=2", dos] }[code];
+    if (NEUF) { affaire(code, NEUF[0], NEUF[1], () => portes.includes(code)).then((b) => { if (!b) { charges[code] = false; return; } for (const x of ACC[code].children) x.visible = false; demandes[code] = true; majHabits(); }); return; }
     chargeur.loadAsync("modeles/" + code + ".glb?v=1").then((m) => {
       const o = m.scene, r = REGLAGE[code], b = new THREE.Box3().setFromObject(o);
       const t = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = r.l / t.x;
@@ -2796,34 +2821,63 @@ try {
   }
   function accessoires(liste) {
     portes = Array.isArray(liste) ? liste : [];
-    for (const [c, o] of Object.entries(ACC)) if (o) o.visible = portes.includes(c);
-    portes.forEach(versionMeshy);
-    if (chap) chap.visible = !portes.includes("couronne"); // la couronne remplace le chapeau de fête
+    majHabits();
   }
 
   // animations
   const mix = new THREE.AnimationMixer(g.scene), A = {};
   for (const c of g.animations) A[c.name] = mix.clipAction(c);
   const BASE = { repos: "repos", ecoute: "ecoute", reflechit: "ecoute", parle: "parle", dodo: "dodo" };
-  let base = "repos", cur = null, unique = false;
+  let base = "debut", cur = null, unique = false, apresMix = null;
+  function sortir(x, t) { const p = x.enabled && (x.isRunning() || x.paused) ? x.getEffectiveWeight() : 0; if (p < .002 || !t) { x.stop(); return; } x.weight = 1; x._scheduleFading(t, p, 0); }
+  function entrer(a, t) { const p = a.isRunning() ? a.getEffectiveWeight() : 0; if (p < .002) a.reset(); a.paused = false; a.enabled = true; a.weight = 1; if (t) a._scheduleFading(t, p < .002 ? 0 : p, 1); else a.stopFading(); a._effectiveWeight = t ? (p < .002 ? 0 : p) : 1; a.play(); }
+  function enchainer(a, t) { for (const x of Object.values(A)) if (x !== a) sortir(x, t); entrer(a, t); cur = a; }
   function vers(nom, fondu = .35) {
     const a = A[nom]; if (!a || a === cur) return;
-    a.reset(); a.setEffectiveWeight(1); a.play();
-    if (cur) cur.crossFadeTo(a, fondu, false); cur = a;
+    enchainer(a, cur ? fondu : 0);
   }
-  function etat(e) { base = BASE[e] || "repos"; if (!unique) vers(base); if (typeof dino !== "undefined") dino.dodo(e === "dodo"); }
+  // paupières : elle cligne des yeux, et les ferme pour dormir
+  const paupieres = new THREE.Group(); { const poil = new THREE.MeshStandardMaterial({ color: new THREE.Color(.215, .1, .04), roughness: .95 }), cil = new THREE.MeshStandardMaterial({ color: 0x3a2413, roughness: .9 });
+    for (const [x, y, z, ry] of [[.246, .614, .33, .72], [-.258, .663, .331, -.72]]) { const o = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(.062, 24, 18), poil); b.scale.set(1, 1.06, .7); o.add(b); const l = new THREE.Mesh(new THREE.TorusGeometry(.044, .007, 8, 20, Math.PI), cil); l.rotation.z = Math.PI; l.position.set(0, .004, .039); l.scale.set(1, .6, 1); o.add(l); o.position.set(x, y, z); o.rotation.y = ry; paupieres.add(o); }
+    paupieres.visible = false; sc.add(paupieres); g.scene.updateMatrixWorld(true); tete.attach(paupieres); }
+  let clin = performance.now() + 3000, dortDepuis = 0;
+  function majPaupieres() { const t = performance.now(); if (dortDepuis) { paupieres.visible = cur !== A.endort || A.endort.time > 3.4 || (A.endort.time > 1.3 && A.endort.time < 2.1); return; } if (cur === A.reveil && A.reveil.isRunning()) { const k = A.reveil.time; paupieres.visible = k < 1 || (k > 1.35 && k < 1.6); return; } if (t > clin + 130) clin = t + 2500 + Math.random() * 4000; paupieres.visible = t > clin; }
+  // enchaîner : la promesse se termine avec le mouvement
+  let finUne = null;
+  function faire(nom) { return new Promise((ok) => { if (!A[nom]) return ok(); une(nom); finUne = ok; setTimeout(ok, A[nom].getClip().duration * 1000 + 400); }); }
+  let marcheVers = null, cap = 0, tourneFin = null; // cap : où elle regarde (0 = vers Aaron, -1 = vers le sapin, 1 = vers Hector)
+  function pas(t = .15) { unique = true; A.marche.setLoop(THREE.LoopRepeat, Infinity); if (!t) A.marche.stop(); enchainer(A.marche, t); }
+  function tourner(sens) { // un quart de tour sur place : 1 = vers sa gauche, -1 = vers sa droite
+    const a = A[sens > 0 ? "tourne_gauche" : "tourne_droite"]; if (!a) { cap += sens; return Promise.resolve(); }
+    return new Promise((ok) => { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.stop(); enchainer(a, .15); tourneFin = () => { cap += sens; pivot.rotation.y = rot + cap * Math.PI / 2; pas(0); mix.update(0); ok(); }; });
+  }
+  async function promenade(points) { // elle se lève, va d'un point à l'autre en se tournant, puis se rassied à sa place
+    if (!A.marche || !A.leve || marcheVers || cap) return; await faire("leve"); pas();
+    for (const x of points.concat([0])) { const dir = Math.sign(x - ouX); if (!dir) continue; while (cap !== dir) await tourner(Math.sign(dir - cap)); await new Promise((ok) => { marcheVers = { x, ok }; }); }
+    while (cap) await tourner(-Math.sign(cap)); await faire("assied");
+  }
+  let ouX = 0; // sa place réelle ; le corps pivote autour de l'os Racine, un peu en arrière du centre
+  function majMarche(dt) {
+    if (marcheVers) { const dx = marcheVers.x - ouX, v = .4 * dt; if (Math.abs(dx) <= v) { ouX = marcheVers.x; const ok = marcheVers.ok; marcheVers = null; ok(); } else ouX += Math.sign(dx) * v; }
+    const a = cap * Math.PI / 2, rx = .005, rz = -.095; pivot.position.set(ouX + rx - (rx * Math.cos(a) + rz * Math.sin(a)), 0, rz - (rz * Math.cos(a) - rx * Math.sin(a)));
+  }
+  function etat(e) {
+    const av = base; base = e === "dodo" && A.dort ? "dort" : BASE[e] || "repos";
+    if (base === "dort" && av !== "dort") { dortDepuis = performance.now(); if (A.endort && av !== "debut") { const a = A.endort; a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; a.stop(); enchainer(a, .3); if (typeof dino !== "undefined") dino.dodo(true); return; } }
+    if (base !== "dort" && av === "dort") { dortDepuis = 0; if (cur === A.endort) unique = false; if (A.reveil) { const a = A.reveil; a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; a.stop(); enchainer(a, .3); } }
+    if (!unique) vers(base); if (typeof dino !== "undefined") dino.dodo(e === "dodo"); }
   function une(nom) {
-    const a = A[nom]; if (!a || etatMarmotte === "dodo") return;
-    a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; cur = null;
-    for (const x of Object.values(A)) if (x !== a) x.fadeOut(.25);
-    a.reset().fadeIn(.25).play(); cur = a;
+    const a = A[nom]; if (!a || etatMarmotte === "dodo" || ((cap || marcheVers || tourneFin) && nom !== "assied") || (cur === A.reveil && unique && A.reveil.isRunning())) return; // on la laisse se réveiller
+    if (cur === a && unique && a.isRunning()) return; // déjà en train de le faire : on ne recommence pas au milieu
+    a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; unique = true; a.stop();
+    enchainer(a, .3);
   }
-  mix.addEventListener("finished", (ev) => { if (ev.action === cur && unique) { unique = false; vers(base); } });
+  mix.addEventListener("finished", (ev) => { if (ev.action === cur && tourneFin) { apresMix = tourneFin; return; } if (ev.action === cur && unique) { unique = false; vers(BASE[base] ? BASE[base] : base === "debut" ? "repos" : base); if (finUne) { const f = finUne; finUne = null; f(); } } });
 
   // la tourner avec le doigt ; un petit appui = coucou
   let drag = null, rot = 0, tour = 0;
   // gestes demandés par Marmotte (code [GESTE:...] renvoyé par le serveur)
-  const NOMS = { coucou: "salut", oui: "oui", non: "non", danse: "danse", applaudit: "applaudit", saute: "joie", penche: "ecoute", bisou: "bisou", dodo: "dodo" };
+  const NOMS = { coucou: "salut", oui: "oui", non: "non", danse: "danse", applaudit: "applaudit", saute: "joie", penche: "ecoute", bisou: "bisou", dodo: A.etire ? "etire" : "dodo" };
   function geste(g) {
     if (g === "tourne") { tour = performance.now(); return; }
     if (g === "bisou") { const c = document.createElement("div"); c.className = "coeur"; c.textContent = "❤️"; cv.parentNode.appendChild(c); setTimeout(() => c.remove(), 2500); }
@@ -2838,13 +2892,13 @@ try {
   (function boucle() {
     requestAnimationFrame(boucle);
     const w = cv.clientWidth, h = cv.clientHeight;
-    if (w && (cv.width !== Math.round(w * rd.getPixelRatio()) || cv.height !== Math.round(h * rd.getPixelRatio()))) { rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    if (w && (cv.width !== Math.round(w * rd.getPixelRatio()) || cv.height !== Math.round(h * rd.getPixelRatio()))) cadrer();
     if (!drag) rot *= .94;
     let spin = 0;
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
-    pivot.rotation.y = rot + spin;
+    pivot.rotation.y = rot + spin + cap * Math.PI / 2;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); majLutin(dt); majDino(dt); majSapin(); rd.render(sc, cam);
+    mix.update(dt); if (apresMix) { const f = apresMix; apresMix = null; tourneFin = null; f(); } majPaupieres(); majMarche(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -2948,7 +3002,7 @@ try {
 
 
   // ---------- le bébé dinosaure (récompense du coffre) : l'œuf arrive, tremble, éclot, puis le dino vit à côté de Marmotte ----------
-  const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.8, -.8, .7);
+  const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.97, -.8, .7);
   const DN = { marche: "cattle_Fwalk", alerte: "cattle_alert", marche2: "dog_walk", court: "dog_run", couche: "dog_beifumo", repos: "dog_idle1",
     sprint: "horse_Sprint", mange: "dog_chigouliang", regarde: "rabbit_ANIM_Rabbit_IdleAlertLookAround", assis: "rabbit_ANIM_Rabbit_IdleAlertBreathe" };
   var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false, dinoTaille = 1; // var : la boucle 3D démarre avant ces lignes
@@ -3070,7 +3124,7 @@ try {
     else if (r < .7) dinoFait("regarde", 2700);
     else if (r < .85) dinoFait("assis", 5000 + Math.random() * 4000);
     else { // petite promenade puis retour à la maison
-      const ici = MAISON.clone(), loin = MAISON.clone().add(new THREE.Vector3((Math.random() - .5) * .5, 0, (Math.random() - .3) * .35));
+      const ici = MAISON.clone(), loin = MAISON.clone().add(new THREE.Vector3((Math.random() - .6) * .3, 0, Math.random() * .3));
       dinoFait(Math.random() < .5 ? "marche" : "marche2", 1e9, { cible: loin, suite: [ici], vitesse: .22 });
     }
   }
@@ -3081,7 +3135,7 @@ try {
   };
   function dinoCourt() { // touché : il fait un grand tour en courant autour de Marmotte, puis revient
     const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort) return;
-    const tour = [new THREE.Vector3(1.15, MAISON.y, .75), new THREE.Vector3(.45, MAISON.y, 1.0), new THREE.Vector3(1.0, MAISON.y, .35), MAISON.clone()]; // toujours devant Marmotte
+    const tour = [new THREE.Vector3(MAISON.x + .15, MAISON.y, .85), new THREE.Vector3(.3, MAISON.y, 1.35), new THREE.Vector3(MAISON.x, MAISON.y, .5), MAISON.clone()]; // toujours devant Marmotte
     d.tapes = (d.tapes || 0) + 1;
     if (d.tapes % 2 === 1) { dinoFait("repos", 1900, { saut: performance.now(), sautN: 3 }); if (window.hectorTouche) hectorTouche(true); return; } // un coup sur deux : il saute de joie
     if (window.hectorTouche) hectorTouche(false);
@@ -3101,7 +3155,7 @@ try {
       if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance || (dinoObj.cible && !force)) return false;
       dinoObj.cible = null; dinoObj.suite = null; dinoFait("mange", 4200); return true; },
     taille: (f, anime) => { // taille d'Hector (1 = bébé), réglée par la base
-      const avant = dinoTaille; dinoTaille = f;
+      const avant = dinoTaille; dinoTaille = f; MAISON.x = Math.min(1.15, .97 + .35 * (f - 1)); if (dinoObj && dinoObj.o.parent && !dinoObj.cible && Math.abs(dinoObj.o.position.x - MAISON.x) > .05) { if (anime) dinoFait("marche", 1e9, { cible: MAISON.clone(), suite: [], vitesse: .22 }); else dinoObj.o.position.x = MAISON.x; }
       if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance || dinoObj.grandit || avant === f) return;
       if (anime) dinoObj.grandit = { t0: performance.now(), de: avant, a: f }; else dinoObj.o.scale.setScalar(f);
     },
@@ -3109,6 +3163,109 @@ try {
     dort: () => dinoDort,
     saute: (nb) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoObj.suite = null; const n = Math.max(1, Math.min(3, nb || 3)); dinoFait("repos", 600 * n + 100, { saut: performance.now(), sautN: n }); return true; }, // il saute sur place, sans courir (nb bonds)
   };
+
+  // ---------- cadeaux de Noël : écharpe de Marmotte, cartable posé près du sapin, mini bonnet d'Hector ----------
+  const objets = {}, voulus = {};
+  function objet(nom, oui) { // montre ou range un objet ; Hector peut arriver plus tard, on réessaie
+    voulus[nom] = oui;
+    if (!objets[nom] && oui) { const f = { echarpe: faireEcharpe, cartable: faireCartable, bonnet: faireBonnet }[nom]; objets[nom] = f ? f() : null; if (!objets[nom]) { setTimeout(() => { if (voulus[nom] && !objets[nom]) objet(nom, true); }, 3000); return; } }
+    if (objets[nom]) objets[nom].visible = !!oui;
+  }
+  // ses affaires : posées une fois en position de repos, puis elles suivent la tête ou le corps
+  
+  const chargeAffaire = {}; // une affaire n'est jamais chargée deux fois
+  function affaire(nom, fichier, os, montree) {
+    if (chargeAffaire[nom]) return chargeAffaire[nom];
+    return chargeAffaire[nom] = new GLTFLoader().loadAsync(fichier).then((m) => { const o = m.scene, inv = new THREE.Matrix4(); // repère de repos de l'os
+      let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh) sk = x; }); inv.copy(sk.skeleton.boneInverses[sk.skeleton.bones.indexOf(os)]); const b = new THREE.Group(); inv.decompose(b.position, b.quaternion, b.scale); b.add(o); b.visible = montree(); os.add(b); affaires[nom] = b; return b; }).catch(() => { chargeAffaire[nom] = null; return null; });
+  }
+  let costumeAct = null; const demandes = {};
+  const HABITS = { chapeau_soir: ["modeles/chapeau_soir.glb?v=1", "tete"], bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], noeud: ["modeles/noeud_papillon.glb?v=2", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel2.glb?v=1", null], smoking: ["modeles/smoking2.glb?v=1", null] };
+  function habit(nom) { // charge un vêtement la première fois qu'on en a besoin
+    if (affaires[nom] || demandes[nom] || !HABITS[nom]) return; const [f, os] = HABITS[nom]; demandes[nom] = true;
+    if (os) { affaire(nom, f, os === "tete" ? tete : dos, () => false).then((b) => { if (!b) demandes[nom] = false; majHabits(); }); return; }
+    new GLTFLoader().loadAsync(f).then((m) => { // vêtement souple : il partage le squelette de Marmotte, donc il suit ses bras
+      let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh && !sk) sk = x; }); const gr = new THREE.Group(); m.scene.updateMatrixWorld(true); const l = []; m.scene.traverse((x) => { if (x.isMesh) l.push(x); });
+      for (const x of l) { const v = new THREE.SkinnedMesh(x.geometry, x.material); v.frustumCulled = false; v.bind(sk.skeleton, new THREE.Matrix4()); gr.add(v); }
+      sk.parent.add(gr); affaires[nom] = gr; majHabits();
+    }).catch(() => { demandes[nom] = false; });
+  }
+  let choisis = {}, rougeGagnee = false, tenueP = {}; // choisis : ce qu'Aaron a pris dans l'armoire ; tenueP : ce qu'elle porte vraiment
+  function majHabits() { // qui porte quoi : une seule chose par endroit
+    const noel = costumeAct === "noel", soir = costumeAct === "nouvel_an", bleue = rougeGagnee ? "echarpe_rouge" : "echarpe_bleue";
+    const auto = {
+      tete: portes.includes("couronne") ? "couronne" : soir ? "chapeau_soir" : noel || tenueAct === "noel" ? "bonnet" : tenueAct ? "fete" : "cache",
+      yeux: soir || portes.includes("lunettes") ? "lunettes" : "rien",
+      cou: soir ? "noeud_dore" : noel && rougeGagnee ? "echarpe_rouge" : portes.includes("noeud") ? "noeud" : noel ? "rien" : bleue,
+      corps: noel ? "veste_noel" : soir ? "smoking" : "rien" };
+    const t = tenueP = { ...auto, ...choisis }, veut = {};
+    for (const n of ["bonnet", "chapeau_soir", "cache"]) veut[n] = t.tete === n;
+    veut.lunettes = t.yeux === "lunettes"; veut.noeud = t.cou === "noeud"; veut.noeud_dore = t.cou === "noeud_dore"; veut.echarpe = /^echarpe/.test(t.cou);
+    veut.veste_noel = t.corps === "veste_noel"; veut.smoking = t.corps === "smoking";
+    if (veut.echarpe) { const c = t.cou === "echarpe_rouge" ? "rouge" : "bleue"; if (c !== echarpeCouleur) teindreEcharpe(c); }
+    for (const [n, v] of Object.entries(veut)) { if (v) habit(n); if (affaires[n]) affaires[n].visible = v; }
+    if (t.tete === "couronne") versionMeshy("couronne");
+    if (ACC.couronne) ACC.couronne.visible = t.tete === "couronne"; if (ACC.lunettes) ACC.lunettes.visible = false; if (ACC.noeud) ACC.noeud.visible = false;
+    if (affaires.bonnet) { const o = affaires.bonnet.children[0], a = veut.lunettes ? -.11 : 0, y = .76, z = -.05; o.rotation.x = a; o.position.set(0, y - (y * Math.cos(a) - z * Math.sin(a)) + (a ? .016 : 0), z - (y * Math.sin(a) + z * Math.cos(a)) - (a ? .025 : 0)); }
+    if (chap) chap.visible = t.tete === "fete" || (t.tete === "bonnet" && tenueAct === "noel" && !affaires.bonnet);
+  }
+  function habiller(c) { choisis = c && typeof c === "object" ? { ...c } : {}; majHabits(); }
+  function poids() { const o = {}; for (const [n, x] of Object.entries(A)) if (x.isRunning() || x.paused) { const p = x.getEffectiveWeight(); if (p > .001) o[n] = +p.toFixed(2); } return o; }
+  function os(n) { const v = new THREE.Vector3(); g.scene.getObjectByName(n).getWorldPosition(v); return [v.x, v.y, v.z]; }
+  function porte() { const o = {}; for (const [n, x] of Object.entries(affaires)) if (x.visible) o[n] = 1; for (const [n, x] of Object.entries(ACC)) if (x && x.visible) o[n] = 1; let enPlus = 0; for (const os of [tete, dos]) enPlus += os.children.filter((x) => x.isGroup && x.visible && !Object.values(affaires).includes(x) && !Object.values(ACC).includes(x) && x !== chap).length; return { habits: Object.keys(o), enPlus, chapeauDessine: !!(chap && chap.visible) }; }
+  function costume(c) { if (costumeAct === (c || null)) return; costumeAct = c || null; majHabits(); }
+  function teindreEcharpe(c) { // « bleue » (d'origine) ou « rouge » à rayures blanches
+    echarpeCouleur = c; if (!affaires.echarpe) return; let m = null; affaires.echarpe.traverse((x) => { if (x.isMesh) m = x; });
+    const P = m.geometry.attributes.position, C = m.geometry.attributes.color; if (!couleursEcharpe) couleursEcharpe = C.array.slice();
+    if (c === "bleue") C.array.set(couleursEcharpe);
+    else for (let i = 0; i < P.count; i++) {
+      const k = i * 4, l = Math.min(1, (couleursEcharpe[k] * .3 + couleursEcharpe[k + 1] * .5 + couleursEcharpe[k + 2] * .2) / 45), y = P.getY(i), x = P.getX(i), z = P.getZ(i);
+      const raye = y > .17 ? (((Math.atan2(x, z - .06) / Math.PI * 7 + 14) % 1) > .68) : (((y + 2) * 9) % 1) > .68, t = .35 + .65 * l;
+      C.array[k] = (raye ? 225 : 150) * t; C.array[k + 1] = (raye ? 215 : 8) * t; C.array[k + 2] = (raye ? 200 : 10) * t;
+    }
+    C.needsUpdate = true;
+  }
+  affaire("cache", "modeles/cache_oreilles.glb?v=1", tete, () => true).then(() => majHabits());
+  affaire("echarpe", "modeles/echarpe.glb?v=1", dos, () => true).then(() => { teindreEcharpe(echarpeCouleur); majHabits(); });
+  function faireEcharpe() { return { set visible(v) { rougeGagnee = !!v; majHabits(); } }; }
+  let sacCharge = null, sacDemande = false, sacAuDos = false; // le cartable de Meshy : posé à côté d'elle, ou sur son dos les matins d'école
+  function faireCartable() {
+    if (!sacCharge) { if (!sacDemande) { sacDemande = true; chargeur.loadAsync("modeles/cartable.glb?v=1").then((m) => { sacCharge = m.scene; if (voulus.cartable && !objets.cartable) objet("cartable", true); }).catch(() => { sacDemande = false; }); } return null; }
+    const a = new THREE.Group(); a.add(sacCharge); objets.cartable = a; placerSac(); if (plein) setTimeout(() => { if (plein) a.visible = false; }, 0); return a;
+  }
+  let sacDos = null; // sur le dos : le modèle avec les bretelles passées sur les épaules
+  function placerSac() {
+    const a = objets.cartable; if (!a) return; sc.add(a); a.scale.setScalar(.25); a.position.set(-.56, -.8 + .206, .72); a.rotation.set(0, .3, 0);
+    if (sacAuDos && !sacDos) sacDos = affaire("sac", "modeles/cartable_dos.glb?v=1", dos, () => sacAuDos).then((b) => { if (!b) sacDos = null; placerSac(); });
+    const porte = sacAuDos && affaires.sac; if (affaires.sac) affaires.sac.visible = !!porte; for (const x of a.children) x.visible = !porte;
+  }
+  function cartableAuDos(oui) { if (sacAuDos === !!oui) return; sacAuDos = !!oui; placerSac(); }
+  function faireBonnet() {
+    if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance) return null; const os = dinoObj.o.getObjectByName("head_02") || dinoObj.o.getObjectByName("head_01"); if (!os) return null;
+    const a = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(.1, .2, 24), mat(0xd62828)); c.position.y = .1; a.add(c);
+    const bd = new THREE.Mesh(new THREE.TorusGeometry(.085, .026, 10, 24), mat(0xffffff)); bd.rotation.x = Math.PI / 2; a.add(bd);
+    const pp = new THREE.Mesh(new THREE.SphereGeometry(.033, 12, 10), mat(0xffffff)); pp.position.y = .21; a.add(pp);
+    // posé sur le haut du crâne, en mesures du modèle au repos : il suit la tête quelle que soit la pose
+    a.scale.setScalar(.37); a.position.set(0, .046, .02); a.rotation.set(-.12, 0, -.12); os.add(a); return a;
+  }
+  var camAnim = null, camSapin = false, plein = null, lieu = ''; // var : la boucle 3D démarre avant ces lignes
+  const CAM0 = { p: new THREE.Vector3(0, .15, 6.2), r: new THREE.Vector3(0, .12, 0) }, camRegard = CAM0.r.clone();
+  function vueSapin(oui, ms = 1500) { // zoom sur les paquets au pied du sapin, ou retour à la vue normale
+    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); if (objets.cartable) objets.cartable.visible = false; }
+    camSapin = !!oui; const t = Math.tan(THREE.MathUtils.degToRad(14)) * 2, d = Math.max(1.12 / (t * cam.aspect), .95 / t), but = oui ? { p: new THREE.Vector3(-1.04, -.18, d + .2), r: new THREE.Vector3(-1.04, -.44, .1) } : CAM0;
+    return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
+  }
+  function cadrer() { // pendant le zoom, l'image 3D prend tout l'écran, sans que rien ne bouge au départ
+    const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; rd.setSize(w, h, false);
+    if (plein) { cam.aspect = plein.w / plein.h; cam.setViewOffset(plein.w, plein.h, -plein.x, -plein.y, w, h); } else { cam.aspect = w / h; } cam.updateProjectionMatrix();
+  }
+  function majCamera() {
+    if (window.apresCamera) { const k = cv.offsetTop + '/' + cv.offsetHeight + '/' + cv.offsetWidth; if (k !== lieu) { lieu = k; window.apresCamera(); } } // la bulle a poussé Marmotte : les paquets suivent
+    if (!camAnim) return; const a = camAnim, u = Math.min(1, (performance.now() - a.t0) / a.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    cam.position.lerpVectors(a.p0, a.but.p, e); camRegard.lerpVectors(a.r0, a.but.r, e); cam.lookAt(camRegard); cam.updateMatrixWorld();
+    if (window.apresCamera) window.apresCamera(); if (u >= 1) { camAnim = null; if (!camSapin && plein) { plein = null; cv.classList.remove('plein'); cam.clearViewOffset(); cadrer(); if (objets.cartable) objets.cartable.visible = !!voulus.cartable; if (window.apresCamera) window.apresCamera(); } a.ok(); }
+  }
+  function ecranDe(x, y, z) { const v = new THREE.Vector3(x, y, z).project(cam), r = cv.getBoundingClientRect(), s = document.getElementById("scene").getBoundingClientRect(); return { x: r.left - s.left + (v.x + 1) / 2 * r.width, y: r.top - s.top + (1 - v.y) / 2 * r.height }; }
 
   function photo(cx = 0, cy = .32, taille = .8) { // portrait de Marmotte telle qu'elle est maintenant (bonnet, accessoires…), pour le jeu de dames
     try {
@@ -3121,7 +3278,7 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin };
+  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, habiller, tenueActuelle: () => ({ ...tenueP }), porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3208,6 +3365,9 @@ function faceDe(v) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+window.outils3D = { faceDe, poser };
+const jo = () => ["a", "m", "c", "d"].slice(0, 2 + ((S && S.autres) || []).length), prenomO = (q) => (q === "a" ? "Aaron" : S.autres[q === "c" ? 0 : 1]);
+function rangerPions() { for (const q of ["a", "m", "c", "d"]) { pions[q].visible = jo().includes(q); pions[q].position.copy(placeDe(q, S.pos[q] || 0)); } }
 // ---------- la scène ----------
 async function construire() {
   const cv = $o("oie-c");
@@ -3246,7 +3406,8 @@ async function construire() {
   neige = new THREE.Points(gN, new THREE.PointsMaterial({ color: 0xffffff, size: .09, transparent: true, opacity: .85 })); sc.add(neige);
   // les pions : Hector (Aaron) et Marmotte, en vrai 3D
   const ch = new GLTFLoader();
-  const [d, m] = await Promise.all([ch.loadAsync("modeles/dino.glb?v=1"), ch.loadAsync("marmotte3d.glb?v=3")]);
+  const [d, m, l4, b4] = await Promise.all(["modeles/dino.glb?v=1", "modeles/marmotte_pion.glb?v=1", "modeles/lutin.glb?v=1", "modeles/bonhomme.glb?v=1"].map((u) => ch.loadAsync(u)));
+  pions.c = poser(l4.scene, .95); pions.d = poser(b4.scene, .72);
   pions.a = poser(d.scene, .62); mixer = new THREE.AnimationMixer(d.scene);
   for (const c of d.animations) clips[c.name] = mixer.clipAction(c);
   anim("dog_idle1");
@@ -3256,7 +3417,7 @@ async function construire() {
   const bord = new THREE.Mesh(new THREE.TorusGeometry(.11, .03, 8, 20), mat(0xffffff)); bord.rotation.x = Math.PI / 2; bonnet.add(bord);
   const pp = new THREE.Mesh(new THREE.SphereGeometry(.04, 10, 8), mat(0xffffff)); pp.position.y = .27; bonnet.add(pp);
   bonnet.position.y = .66; pions.m.add(bonnet);
-  sc.add(pions.a, pions.m);
+  sc.add(pions.a, pions.m, pions.c, pions.d);
   window.addEventListener("resize", taille);
 }
 function bande(s0, s1, larg, h, div, avecUV) { // un morceau de chemin courbe : dessus (groupe 0) + bords (groupe 1)
@@ -3288,7 +3449,7 @@ function poser(o, h) { // taille et pieds au sol
   const g = new THREE.Group(); g.add(o); return g;
 }
 function anim(nom) { for (const [n, a] of Object.entries(clips)) if (n === nom) a.reset().fadeIn(.2).play(); else if (a.isRunning()) a.fadeOut(.2); }
-const decal = (qui) => new THREE.Vector3(qui === "a" ? -.2 : .2, .11, qui === "a" ? .12 : -.12);
+const decal = (qui) => new THREE.Vector3(...{ a: [-.2, .11, .12], m: [.2, .11, -.12], c: [.2, .11, .28], d: [-.2, .11, -.26] }[qui]);
 const placeDe = (qui, n) => CASES[n].clone().add(decal(qui));
 function taille() {
   if (!rd) return; const w = innerWidth, h = innerHeight;
@@ -3394,24 +3555,31 @@ function feuArtifice() {
 // ---------- la voix ----------
 async function dit(t) { $o("oie-bulle").textContent = t; try { await jouer(null, t); } catch {} }
 const hasard = (l) => l[Math.floor(Math.random() * l.length)];
-const nom = (qui, tu, elle) => (qui === "a" ? tu : elle);
+const nom = (qui, tu, elle) => (qui === "a" ? tu : qui === "m" ? elle : window.textePion(tu, qui, prenomO(qui)));
 const DEFIS_TXT = ["Fais trois bonds comme Hector !", "Dis un mot qui commence par M, comme Marmotte !", "Fais un gros câlin à ton doudou !", "Compte jusqu'à dix le plus vite possible !",
   "Rugis comme un grand dinosaure !", "Fais le bruit du vent qui souffle dans la montagne !", "Dis le nom de trois animaux de la neige !", "Fais une grimace de lutin farceur !"];
 
 // ---------- une partie ----------
-function nouvelle() { S = { pos: { a: 0, m: 0 }, bloque: { a: 0, m: 0 }, tour: "a", fini: false }; }
+function nouvelle(autres) { S = { pos: { a: 0, m: 0, c: 0, d: 0 }, bloque: { a: 0, m: 0, c: 0, d: 0 }, autres: autres || [], tour: "a", fini: false }; }
+let manche = 0;
+async function recommencer() { // choisir les joueurs, puis nouvelle partie
+  manche++; occupe = true; const l = await window.choisirJoueurs(); if (!ouvert) return;
+  nouvelle(l); rangerDe(); rangerPions(); sauver(); vueGenerale(); occupe = false; info();
+  if (l.length) await dit(l[0] + " a le lutin" + (l[1] ? ", et " + l[1] + " a le bonhomme de neige" : "") + " ! Aaron, tu commences avec Hector !"); else $o("oie-bulle").textContent = "Nouvelle partie ! À toi, lance le dé !";
+}
 function sauver() { try { rpcAvec("oie_partie", { etat: S }).catch(() => {}); } catch {} }
 function info() {
-  $o("oie-info").textContent = `🦖 case ${S.pos.a}   ·   🐻 case ${S.pos.m}`;
-  const b = $o("oie-de"); b.disabled = occupe || S.fini || S.tour !== "a";
-  b.textContent = S.fini ? "Nouvelle partie" : S.tour === "a" ? "🎲 Lance le dé !" : "C'est à Marmotte…";
+  const ICO = { a: "🦖", m: "🐻", c: "🧝", d: "⛄" };
+  $o("oie-info").textContent = jo().length > 2 ? jo().map((q) => (S.tour === q ? "▸" : "") + ICO[q] + " " + S.pos[q]).join("  ") : `🦖 case ${S.pos.a}   ·   🐻 case ${S.pos.m}`;
+  const b = $o("oie-de"); b.disabled = occupe || S.fini || S.tour === "m";
+  b.textContent = S.fini ? "Nouvelle partie" : S.tour === "a" ? "🎲 Lance le dé !" : S.tour === "m" ? "C'est à Marmotte…" : "🎲 " + window.appelJoueur(prenomO(S.tour));
   if (S.fini) b.disabled = occupe;
 }
 async function tour(qui) {
   occupe = true; info();
   if (S.bloque[qui] > 0) {
     S.bloque[qui]--;
-    await dit(nom(qui, S.bloque.a > 0 ? "Hector est encore coincé… Patience, il pourra bientôt repartir !" : "Hector attend encore ce tour-ci… La prochaine fois, il repart !",
+    await dit(nom(qui, S.bloque[qui] > 0 ? "Hector est encore coincé… Patience, il pourra bientôt repartir !" : "Hector attend encore ce tour-ci… La prochaine fois, il repart !",
       S.bloque.m > 0 ? "Je suis encore coincée ! Je passe mon tour." : "Je passe encore ce tour-ci, et après je repars !"));
     return finTour(qui, false);
   }
@@ -3466,21 +3634,23 @@ async function defi(qui) {
   await dit("Bravo, défi réussi ! Tu rejoues !"); return true;
 }
 async function cadeau(qui) {
-  if (qui === "m") { await dit("Une case cadeau ! Ce cadeau, je te l'offre, Aaron !"); return; }
+  if (qui !== "a") { await dit(qui === "m" ? "Une case cadeau ! Ce cadeau, je te l'offre, Aaron !" : "Une case cadeau ! Dedans, il y a un gros câlin magique de Marmotte !"); return; }
   let r = null; try { r = await rpcAvec("oie_cadeau", {}); } catch {}
   if (r && r.etoile) { await dit("Une case cadeau ! Dedans, il y a… une étoile pour toi !"); if (r.etoiles != null) try { afficherEtoiles(r.etoiles); } catch {} }
   else await dit("Une case cadeau ! Dedans, il y a… un gros câlin magique de Marmotte !");
 }
 async function finTour(qui, rejoue) {
-  if (!rejoue) S.tour = qui === "a" ? "m" : "a";
+  if (!ouvert) return;
+  if (!rejoue) { const l = jo(); S.tour = l[(l.indexOf(qui) + 1) % l.length]; }
   sauver(); occupe = false; vueGenerale(); info();
   if (S.tour === "m" && ouvert && !S.fini) { await pause(900); if (ouvert) tour("m"); }
-  else if (ouvert && !S.fini) $o("oie-bulle").textContent = rejoue ? "Tu rejoues ! Lance le dé !" : "À toi Aaron ! Lance le dé !";
+  else if (ouvert && !S.fini) { if (rejoue || S.tour === "a") $o("oie-bulle").textContent = rejoue ? "Tu rejoues ! Lance le dé !" : "À toi Aaron ! Lance le dé !"; if (!rejoue && jo().length > 2) dit(window.appelJoueur(prenomO(S.tour))); }
 }
 async function gagner(qui) {
   S.fini = true; sauver(); feuArtifice(); vuePion(qui);
   if (window.marmotte3D) try { marmotte3D.une("joie"); } catch {}
-  if (qui === "m") { await dit("J'ai ouvert le grand coffre ! J'ai gagné… Mais tu as super bien joué ! On fait une revanche ?"); try { await rpcAvec("jeux_fin", { jeu: "oie", gagne: false }); } catch {} }
+  if (qui === "c" || qui === "d") await dit("Bravo " + prenomO(qui).replace(/^Une? /, "") + ", tu as ouvert le grand coffre ! On fait une revanche ?");
+  else if (qui === "m") { await dit("J'ai ouvert le grand coffre ! J'ai gagné… Mais tu as super bien joué ! On fait une revanche ?"); try { await rpcAvec("jeux_fin", { jeu: "oie", gagne: false }); } catch {} }
   else {
     let t = "Hector a ouvert le grand coffre ! Tu as gagné, bravo Aaron !";
     try {
@@ -3501,10 +3671,10 @@ async function ouvrir() {
   if (!rd) { await construire(); horloge = new THREE.Clock(); }
   taille(); regard.set(0, 0, .9);
   let r = null; try { r = await rpcAvec("oie_partie", {}); } catch {}
-  if (r && r.pos && !r.fini) S = r; else nouvelle();
-  for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, S.pos[q]));
+  const reprise = r && r.pos && !r.fini; if (reprise) S = r; else nouvelle();
+  rangerPions();
   vueGenerale(); cam.position.copy(camCible).add(new THREE.Vector3(0, 6, 4)); boucle();
-  occupe = false; info();
+  occupe = false; info(); if (!reprise) { await recommencer(); if (!ouvert) return; }
   let regles = false; try { regles = (await rpcAvec("annonce_a_faire", { nom: "oie_regles" })) === true; } catch {}
   if (regles) {
     occupe = true; info(); rpcAvec("annonce_faite", { nom: "oie_regles" }).catch(() => {});
@@ -3512,10 +3682,10 @@ async function ouvrir() {
     occupe = false;
   }
   if (S.tour === "m") tour("m");
-  else { $o("oie-bulle").textContent = r && r.pos && !r.fini ? "On reprend notre partie ! À toi, lance le dé !" : "À toi Aaron ! Lance le dé !"; info(); }
+  else { if (reprise) $o("oie-bulle").textContent = "On reprend notre partie ! " + (S.tour === "a" ? "À toi, lance le dé !" : window.appelJoueur(prenomO(S.tour))); info(); }
 }
 function fermer() {
-  ouvert = false; $o("oie-jeu").hidden = true; damesEnCours = false; derniereActivite = Date.now();
+  ouvert = false; $o("oie-jeu").hidden = true; $o("qui").hidden = true; damesEnCours = false; derniereActivite = Date.now();
   try { speechSynthesis.cancel(); } catch {} sauver();
   try { if (!verifierDodo()) setEtat("repos"); } catch {}
 }
@@ -3523,10 +3693,15 @@ $o("oie").addEventListener("click", ouvrir);
 $o("oie-fermer").addEventListener("click", fermer);
 $o("oie-de").addEventListener("click", () => {
   if (occupe) return;
-  if (S.fini) { nouvelle(); for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, 0)); sauver(); info(); $o("oie-bulle").textContent = "Nouvelle partie ! À toi, lance le dé !"; return; }
-  if (S.tour === "a") tour("a");
+  if (S.fini) return recommencer();
+  if (S.tour !== "m") tour(S.tour);
 });
-window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; for (const q of ["a", "m"]) pions[q].position.copy(placeDe(q, S.pos[q])); info(); }, cases: CASES, occupe: () => occupe };
+$o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
+window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
+<script src="noel.js?v=9"></script>
+<script src="ecole.js?v=2"></script>
+<script src="armoire.js?v=1"></script>
+<script type="module" src="echelles.js?v=2"></script>
 </body>
 </html>

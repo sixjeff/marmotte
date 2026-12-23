@@ -105,7 +105,7 @@ window.MODE_ATELIER = true;
     const noel = async (date, etat) => {
       if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date; L.set("noel", etat); noelTest.reset(); ecoleTest.reset();
       const l = document.querySelector('#jeux-menu [data-jeu=echelles]'); if (l) l.hidden = true;
-      await annonceNoel(); fin();
+      if (window.appelTest) await appelTest.regarder(); await annonceNoel(); fin();
     };
     const HOR = { jours: [1, 2, 4, 5], m1: 510, m2: 690, a1: 810, a2: 990, cantine: true, mercredi: null };
     const prepEcole = async (date, e) => {
