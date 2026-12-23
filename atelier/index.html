@@ -3390,7 +3390,7 @@ try {
       let sk = null; g.scene.traverse((x) => { if (x.isSkinnedMesh) sk = x; }); inv.copy(sk.skeleton.boneInverses[sk.skeleton.bones.indexOf(os)]); const b = new THREE.Group(); inv.decompose(b.position, b.quaternion, b.scale); b.add(o); b.visible = montree(); os.add(b); affaires[nom] = b; return b; }).catch(() => { chargeAffaire[nom] = null; return null; });
   }
   let costumeAct = null; const demandes = {};
-  const HABITS = { bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel2.glb?v=1", null], smoking: ["modeles/smoking2.glb?v=1", null] };
+  const HABITS = { chapeau_soir: ["modeles/chapeau_soir.glb?v=1", "tete"], bonnet: ["modeles/bonnet_noel.glb?v=1", "tete"], noeud_dore: ["modeles/noeud_dore.glb?v=1", "dos"], lunettes: ["modeles/lunettes_rondes.glb?v=1", "tete"], veste_noel: ["modeles/veste_noel2.glb?v=1", null], smoking: ["modeles/smoking2.glb?v=1", null] };
   function habit(nom) { // charge un vêtement la première fois qu'on en a besoin
     if (affaires[nom] || demandes[nom] || !HABITS[nom]) return; const [f, os] = HABITS[nom]; demandes[nom] = true;
     if (os) { affaire(nom, f, os === "tete" ? tete : dos, () => false).then((b) => { if (!b) demandes[nom] = false; majHabits(); }); return; }
@@ -3403,6 +3403,7 @@ try {
   function majHabits() { // qui porte quoi : une seule chose par endroit
     const noel = costumeAct === "noel", soir = costumeAct === "nouvel_an", couronne = portes.includes("couronne");
     const veut = { bonnet: (noel || (tenueAct === "noel" && !soir)) && !couronne, veste_noel: noel, smoking: soir, noeud_dore: soir, lunettes: soir || portes.includes("lunettes"), noeud: portes.includes("noeud") && !soir && !(noel && echarpeCouleur === "rouge") };
+    veut.chapeau_soir = soir && !couronne;
     veut.cache = !soir && !couronne && !veut.bonnet; // tête : bonnet OU couronne OU cache-oreilles
     veut.echarpe = !soir && !veut.noeud && !(noel && echarpeCouleur !== "rouge");
     for (const [n, v] of Object.entries(veut)) { if (v) habit(n); if (affaires[n]) affaires[n].visible = v; }
