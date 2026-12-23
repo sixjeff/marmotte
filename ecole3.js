@@ -40,7 +40,7 @@
 .cahier table{border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;font-size:17px}.cahier td{border:1.5px solid #cfe0f2;padding:9px 12px}
 #ec-classe{inset:auto 0 0 0;z-index:7;background:none;justify-content:flex-end;gap:16px;overflow:visible;padding-top:0}#ec-classe .t{background:#2f6b4a;border:10px solid #b98148;border-radius:14px;color:#fff;padding:18px 14px;width:min(100%,350px);box-sizing:border-box;box-shadow:0 8px 20px #0003}#ec-classe .t h2{color:#fff}
 #ec-classe .t p{font-size:17px}
-#ecole-loin{position:fixed;z-index:0;left:62vw;top:calc(47vh - 62px);width:112px;pointer-events:none;opacity:0;transition:opacity 1.2s;filter:saturate(.86) brightness(1.03)}#ecole-loin.la{opacity:1}#ecole-loin img{display:block;width:100%}#ecole-loin .nuit{position:absolute;inset:0;opacity:0;transition:opacity 1.2s}#ecole-loin.allumee .nuit{opacity:1}
+#ecole-loin{position:fixed;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.2s;filter:saturate(.86) brightness(1.03)}#ecole-loin.la{opacity:1}#ecole-loin img{display:block;width:100%}#ecole-loin .nuit{position:absolute;inset:0;opacity:0;transition:opacity 1.2s}#ecole-loin.allumee .nuit{opacity:1}
 #ecole-loin::after{content:"";position:absolute;left:-14%;right:-14%;bottom:-9px;height:18px;border-radius:50%;background:radial-gradient(closest-side,#fff 45%,#fff0)}
 body.en-classe>#bouton,body.en-classe>#repas,body.en-classe>#jeux,body.en-classe>#coffre,body.en-classe>#armoire-b,body.en-classe #bulle{visibility:hidden}
 #ec-sac{background:linear-gradient(#ffe8c9,#ffd0a0)}#ec-sac .obj{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(100%,350px)}#ec-sac .obj button{height:92px;border-radius:20px;border:3px solid #fff;background:#fffaf0;font-size:42px;line-height:1}#ec-sac .obj small{display:block;font-size:13px;font-weight:bold;color:#7a4a1f;margin-top:4px}#ec-sac .obj button.d{visibility:hidden}
@@ -96,17 +96,20 @@ body.en-classe>#bouton,body.en-classe>#repas,body.en-classe>#jeux,body.en-classe
 
   // ---------- l'école au loin, et le chemin ----------
   const batiment = el('<div id="ecole-loin" aria-hidden="true"><img src="ecole/ecole.webp?v=1" alt=""><img class="nuit" src="ecole/ecole_allumee.webp?v=1" alt=""></div>'); document.body.insertBefore(batiment, document.body.firstChild);
-  const porteEcole = () => { const r = batiment.getBoundingClientRect(); return { x: r.left + r.width * .612, y: r.top + r.height * .86, taille: .078 }; }; // le bas de la porte
+const repereBox = el('<div style="position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1"></div>'); document.body.appendChild(repereBox);
+  const repere = () => { const W = repereBox.offsetWidth, H = repereBox.offsetHeight, k = Math.max(W / 864, H / 1536); return { k, x: (W - 864 * k) / 2, y: (H - 1536 * k) * .58 }; }; // où est l'image du décor à l'écran (« cover », 58 %)
+  const poserEcole = () => { const p = repere(); batiment.style.left = p.x + 516 * p.k + "px"; batiment.style.top = p.y + 603 * p.k + "px"; batiment.style.width = 212 * p.k + "px"; }; poserEcole(); addEventListener("resize", poserEcole);
+  const CARTE = { repere, pres: [[531, 984], [590, 902], [630, 891], [686, 832], [726, 811], [751, 808], [860, 800]], loin: [[850, 728], [751, 732], [726, 737], [679, 742], [656, 721]], sapin: [[826,561],[814,571],[810,589],[805,605],[792,627],[796,636],[777,670],[780,676],[764,704],[763,723],[771,725],[753,750],[755,757],[770,754],[742,779],[737,798],[739,809],[751,808],[728,843],[733,848],[735,859],[699,866],[692,881],[667,893],[664,925],[662,928],[721,928],[771,938],[880,941],[880,627],[860,627],[846,602],[839,568]] };
   let absente = false, enChemin = false;
   function decor() { const { j } = quand(); batiment.classList.toggle("la", !!(E && fait("annonce") && j >= "2026-12-28" && j <= FIN)); batiment.classList.toggle("allumee", absente); document.body.classList.toggle("en-classe", absente && !enChemin); }
   async function partir(phrase) { // au revoir, puis elle s'éloigne
     if (absente || enChemin) return; enChemin = true; occuper(true); try {
-      if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(true); if (phrase) { marmotte3D.une("salut"); await parle(phrase); } setEtat("prepare"); dire("À tout à l'heure, Aaron !"); await marmotte3D.versEcole(porteEcole);
+      if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(true); if (phrase) { marmotte3D.une("salut"); await parle(phrase); } setEtat("prepare"); dire("À tout à l'heure, Aaron !"); await marmotte3D.versEcole(CARTE);
     } catch { marmotte3D.absente(true); } absente = true; enChemin = false; decor(); setEtat("repos");
   }
-  async function revenir(ms = 11000) { // elle sort de l'école et revient s'asseoir
+  async function revenir() { // elle sort de l'école et revient s'asseoir
     if (!absente || enChemin) return; enChemin = true; occuper(true); cl.hidden = true; document.body.classList.remove("en-classe"); setEtat("prepare"); dire("Oh ! Regarde, là-bas…");
-    try { if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(true); await marmotte3D.reviensEcole(porteEcole, ms); } catch { marmotte3D.absente(false); } absente = false; enChemin = false; if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(sacAuDos()); decor(); occuper(false); setEtat("repos");
+    try { if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(true); await marmotte3D.reviensEcole(CARTE); } catch { marmotte3D.absente(false); } absente = false; enChemin = false; if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(sacAuDos()); decor(); occuper(false); setEtat("repos");
   }
   function dejaLaBas() { absente = true; marmotte3D.absente(true); decor(); } // l'app s'ouvre pendant la classe
   // ---------- 2. pendant la classe ----------
