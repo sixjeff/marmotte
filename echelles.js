@@ -97,11 +97,11 @@ async function construire() {
     const g = poser(o.scene, h), socle = new THREE.Mesh(new THREE.CylinderGeometry(.33, .37, .08, 28), new THREE.MeshStandardMaterial({ color: TEINTE[q], roughness: .5 })); socle.position.y = .04;
     g.children[0].position.y += .08; g.add(socle); pions[q] = g; g.visible = false; sc.add(g);
   }
-  anim("dog_idle1"); addEventListener("resize", taille);
+  anim("dog_idle1"); addEventListener("resize", taille); if (window.ResizeObserver) new ResizeObserver(taille).observe(rd.domElement);
 }
 function anim(nom) { for (const [n, a] of Object.entries(clips)) if (n === nom) a.reset().fadeIn(.2).play(); else if (a.isRunning()) a.fadeOut(.2); }
-function taille() { if (!rd) return; rd.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
-function vueGenerale() { const v = Math.tan(THREE.MathUtils.degToRad(19)), d = Math.max((LARG / 2 + .2) / (v * cam.aspect), (HAUT / 2 + .5) / v); camCible = new THREE.Vector3(0, d * .985, d * .17); regardCible.set(0, 0, .1); }
+function taille() { if (!rd) return; const cv = rd.domElement, w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight; rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } // la vraie taille du dessin à l'écran
+function vueGenerale() { const v = Math.tan(THREE.MathUtils.degToRad(19)), d = Math.max((LARG / 2 + .48) / (v * cam.aspect), (HAUT / 2 + .5) / v); camCible = new THREE.Vector3(0, d * .985, d * .17); regardCible.set(0, 0, .1); }
 function vuePion(q) { const p = pions[q].position; const x = p.x * .8; camCible = new THREE.Vector3(x, 8.8, p.z + 5.2); regardCible.set(x, 0, p.z - .3); }
 function boucle() {
   if (!ouvert) return; requestAnimationFrame(boucle);
