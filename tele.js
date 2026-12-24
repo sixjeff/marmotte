@@ -14,23 +14,28 @@
       geste("joie"); await parler("J'ai une super idée, Aaron ! Regarde la télé : je t'envoie le message directement dessus ! Ça va être super !");
       poudre(false); await pas("video", id); setEtat("prepare"); dire("Chut… j'écoute avec toi !"); libelle.textContent = "J'écoute…";
       geste("ecoute"); ecoute = setInterval(() => geste("ecoute"), 6000);
-      const debut = Date.now(); let joue = false;
-      while (Date.now() - debut < 260000) { await attendre(1500); derniereActivite = Date.now(); let e; try { e = await lire(); } catch { continue; } if (!e || e.id !== id) break; if (e.etape === "joue") joue = true; if (e.etape === "fini") { vu = true; break; } if (!joue && Date.now() - debut > 25000) break; if (joue && !e.tele && Date.now() - debut > 160000) { vu = true; break; } }
+      const debut = Date.now(); let tJoue = 0;
+      while (Date.now() - debut < 260000) {
+        await attendre(1500); derniereActivite = Date.now(); let e = null; try { e = await lire(); } catch {}
+        if (e) { if (e.id !== id || e.etape === "rate") break; if (e.etape === "fini") { vu = true; break; } if (e.etape === "joue" && !tJoue) tJoue = Date.now(); }
+        if (tJoue && Date.now() - tJoue > 145000) { vu = true; await pas("fini", id); break; } // la vidéo dure 2 min 07 : même si la télé n'a pas pu dire « fini »
+        if (!tJoue && Date.now() - debut > 30000) break;
+      }
       clearInterval(ecoute);
-      if (vu) { await attendre(900); geste("joie"); await parler(apres); geste("danse"); await attendre(1800); }
+      if (vu) { await attendre(900); geste("joie"); for (const t of apres.split("|")) await parler(t); geste("danse"); await attendre(1800); }
       else await parler("Oh… le message s'est envolé ! Il va sûrement revenir tout à l'heure.");
     } finally { clearInterval(ecoute); poudre(false); try { veille && veille.release(); } catch {} voile.style.display = "none"; videoEnCours = false; derniereActivite = Date.now(); } return true;
   }
   const libre = () => !enCours && voixDebloquee && !document.hidden && !damesEnCours && !chronoEnCours && !oeufEnCours && !videoEnCours && !!window.marmotte3D;
   const APRES_ESSAI = "Tu as vu passer l'étoile filante ? L'essai est réussi !";
-  async function envoyer() { const r = await lire(); if (!r || !r.tele || !r.phrases || (mode === "vrai" && r.etape === "fini")) return false; return magie(mode === "vrai" ? r.phrases.apres : APRES_ESSAI); }
+  async function envoyer(patient) { let r = await lire(); for (let i = 0; patient && r && !r.tele && r.recente && i < 5; i++) { await attendre(2000); r = await lire(); } if (!r || !r.tele || !r.phrases || (mode === "vrai" && r.etape === "fini")) return false; return magie(mode === "vrai" ? r.phrases.apres : APRES_ESSAI); }
   window.messageEtoiles = async () => { // juste après le jeu des échelles (rien si l'app de la télé n'est pas ouverte)
-    if (!libre()) return false; enCours = true; try { return await envoyer(); } catch { return false; } finally { enCours = false; } };
+    if (!libre()) return false; enCours = true; try { return await envoyer(true); } catch { return false; } finally { enCours = false; } };
   window.annonceTele = async (forcer) => { // rattrapage si la télé n'était pas prête, et le compte des dodos chaque matin
     if (!libre() || (mode === "essai" && !forcer) || (!forcer && Date.now() - dernier < 4000)) return false; dernier = Date.now(); enCours = true;
     try {
       if (!forcer && !matin()) { const r = await lire(); if (!r || !r.dodos) return false; await pas("dodos", 0); try { marmotte3D.une("joie"); } catch {} await parler(r.dodos.phrase); return true; }
-      if (!forcer && !(window.noelLien && noelLien.jeuOuvert())) return false;
+      if (!forcer && !(window.noelLien && noelLien.magieFaite())) return false; // seulement quand les paquets et la magie sont passés
       return await envoyer();
     } catch { return false; } finally { enCours = false; }
   };

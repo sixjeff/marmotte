@@ -22,6 +22,10 @@ window.MODE_ATELIER = true;
     if (u.includes("/functions/v1/marmotte")) {
       const ac = a.action;
       if (!ac) { a.essai = true; return vrai(url, { ...opt, body: JSON.stringify(a) }); } // parler à Marmotte : mode essai, sa mémoire n'est pas touchée
+      if (ac === "message_pn_liens" && force.revoirTele) { // comme demain : le message de Noël est rangé avec les autres
+        const e = await (await vrai(BASE_SB + "/rest/v1/rpc/tele_etat", { method: "POST", headers: { apikey: CLE_PUBLIQUE, "content-type": "application/json" }, body: JSON.stringify({ mode: "essai", qui: "marmotte" }) })).json();
+        if (e && e.revoir) return vrai(url, { ...opt, body: JSON.stringify({ action: ac, essai: true, message_pn_essai: e.revoir }) });
+      }
       if (["reglages_lire", "coffre_etat", "coffre_histoire", "message_pn_liens", "phrases_ennui"].includes(ac)) return vrai(url, opt); // lectures
       if (ac === "micro_log") return rep({ ok: true });
       if (ac === "manger") return rep({ phrase: "Miam miam ! C'est trop bon !", plein: false });
@@ -153,6 +157,7 @@ window.MODE_ATELIER = true;
       }],
       ["🚪 L'armoire (comme Aaron aujourd'hui)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); delete force.date; armoire.tout = false; L.set("garde_robe", {}); L.set("noel", {}); armoire.reset(); noelTest.reset(); await noelTest.regarder(); await armoire.lire(); armoire.ouvrir(); }],
       ["🚪 L'armoire (tout est gagné)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); armoire.tout = true; await armoire.lire(); armoire.ouvrir(); }],
+      ["📼 Revoir le message du Père Noël (comme demain)", async () => { if (!pret()) return; force.revoirTele = true; $("revoir-pn").hidden = false; $("tresor").classList.add("ouvert"); try { remplirTresor(); } catch {} $("revoir-pn").click(); }],
       ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé n'est pas prête. Ouvre l'app « Neige de Noël » dessus."); fin(); }],
       ["🚪 L'annonce de l'armoire", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); L.set("annonces", L.get("annonces", []).filter((x) => x !== "armoire")); armoire.fermer(true); await annonceArmoire(); fin(); }],
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],

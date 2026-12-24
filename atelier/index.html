@@ -417,6 +417,10 @@ window.MODE_ATELIER = true;
     if (u.includes("/functions/v1/marmotte")) {
       const ac = a.action;
       if (!ac) { a.essai = true; return vrai(url, { ...opt, body: JSON.stringify(a) }); } // parler à Marmotte : mode essai, sa mémoire n'est pas touchée
+      if (ac === "message_pn_liens" && force.revoirTele) { // comme demain : le message de Noël est rangé avec les autres
+        const e = await (await vrai(BASE_SB + "/rest/v1/rpc/tele_etat", { method: "POST", headers: { apikey: CLE_PUBLIQUE, "content-type": "application/json" }, body: JSON.stringify({ mode: "essai", qui: "marmotte" }) })).json();
+        if (e && e.revoir) return vrai(url, { ...opt, body: JSON.stringify({ action: ac, essai: true, message_pn_essai: e.revoir }) });
+      }
       if (["reglages_lire", "coffre_etat", "coffre_histoire", "message_pn_liens", "phrases_ennui"].includes(ac)) return vrai(url, opt); // lectures
       if (ac === "micro_log") return rep({ ok: true });
       if (ac === "manger") return rep({ phrase: "Miam miam ! C'est trop bon !", plein: false });
@@ -548,6 +552,7 @@ window.MODE_ATELIER = true;
       }],
       ["🚪 L'armoire (comme Aaron aujourd'hui)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); delete force.date; armoire.tout = false; L.set("garde_robe", {}); L.set("noel", {}); armoire.reset(); noelTest.reset(); await noelTest.regarder(); await armoire.lire(); armoire.ouvrir(); }],
       ["🚪 L'armoire (tout est gagné)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); armoire.tout = true; await armoire.lire(); armoire.ouvrir(); }],
+      ["📼 Revoir le message du Père Noël (comme demain)", async () => { if (!pret()) return; force.revoirTele = true; $("revoir-pn").hidden = false; $("tresor").classList.add("ouvert"); try { remplirTresor(); } catch {} $("revoir-pn").click(); }],
       ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé n'est pas prête. Ouvre l'app « Neige de Noël » dessus."); fin(); }],
       ["🚪 L'annonce de l'armoire", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); L.set("annonces", L.get("annonces", []).filter((x) => x !== "armoire")); armoire.fermer(true); await annonceArmoire(); fin(); }],
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],
@@ -750,10 +755,11 @@ function points() { bulle.classList.remove("vide"); bulle.innerHTML = '<span cla
 /* ---------- temps de jeu et sieste ---------- */
 let derniereActivite = 0;
 const nouveauJour = () => { if (jour.j !== aujourdhui()) { jour = { j: aujourdhui(), sec: 0 }; store.set("jour", jour); } };
-const enSieste = () => Date.now() < finSieste;
-const maxJourAtteint = () => { nouveauJour(); return maxJourMin > 0 && jour.sec >= maxJourMin * 60; };
+const matinDeNoel = () => { const f = window.atelier && atelier.force && atelier.force.date, t = f ? Date.parse(f + ":00+01:00") : Date.now(); return t >= Date.parse("2026-12-25T05:00:00+01:00") && t < Date.parse("2026-12-25T13:00:00+01:00"); };
+const enSieste = () => !matinDeNoel() && Date.now() < finSieste;
+const maxJourAtteint = () => { nouveauJour(); return !matinDeNoel() && maxJourMin > 0 && jour.sec >= maxJourMin * 60; };
 setInterval(() => {
-  if (enSieste() || document.visibilityState !== "visible" || Date.now() - derniereActivite > 90000) return;
+  if (matinDeNoel() || enSieste() || document.visibilityState !== "visible" || Date.now() - derniereActivite > 90000) return;
   nouveauJour(); session++; jour.sec++; tempsNonEnvoye++;
   store.set("session", session); store.set("jour", jour);
 }, 1000);
@@ -779,7 +785,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const enMin = (h) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
 const joliHeure = (h) => h.replace(":", "h").replace(/^0/, "");
 function enNuit() {
-  if (!nuitOn || Date.now() < exceptionNuit) return false;
+  if (!nuitOn || Date.now() < exceptionNuit || matinDeNoel()) return false;
   const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), c = enMin(coucher), r = enMin(reveil);
   return c > r ? (m >= c || m < r) : (m >= c && m < r);
 }
@@ -795,7 +801,7 @@ function messageDodo() {
 }
 const doitDormir = () => enNuit() || enSieste() || maxJourAtteint();
 function verifierDodo() {
-  if (!enNuit() && !enSieste() && !maxJourAtteint() && session >= jeuMin * 60) {
+  if (!matinDeNoel() && !enNuit() && !enSieste() && !maxJourAtteint() && session >= jeuMin * 60) {
     finSieste = Date.now() + siesteMin * 60000; session = 0;
     store.set("finsieste", finSieste); store.set("session", 0);
     syncTemps({ sieste_fin: Math.round(finSieste - decalageHorloge) }); // les autres téléphones dorment aussi
@@ -1644,7 +1650,7 @@ bouton.addEventListener("click", async () => {
   derniereActivite = Date.now();
   if (!verifierDodo() && !chronoEnCours) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques : chrono, puis aliments d'Hector
   if (!verifierDodo()) setEtat("repos");
-  if (relancerMicro && etat === "repos") { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
+  if (relancerMicro && etat === "repos" && !(window.noelLien && noelLien.paquets())) { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
 });
 
 /* ---------- espace des grands (appui sur ⚙️, code, blocage après 3 erreurs) ---------- */
@@ -1815,6 +1821,7 @@ async function reveiller() {
   reveilEnCours = false; derniereActivite = Date.now();
   if (verifierDodo()) return;
   setEtat("repos");
+  if (window.noelLien && noelLien.paquets()) return; // les cadeaux d'abord
   ecouteAuto = true; bouton.click(); // le micro s'ouvre tout seul (si l'iPhone refuse, Aaron réappuie)
 }
 
@@ -3956,10 +3963,10 @@ $o("oie-de").addEventListener("click", () => {
 $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
-<script src="noel.js?v=10"></script>
+<script src="noel.js?v=11"></script>
 <script src="ecole3.js?v=3"></script>
 <script src="armoire.js?v=1"></script>
-<script src="tele.js?v=2"></script>
+<script src="tele.js?v=3"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>
 </html>

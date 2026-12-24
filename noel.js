@@ -109,7 +109,7 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
   let pluie = null;
   function magieAutour(oui) { clearInterval(pluie); pluie = null; if (!oui) return; const sc = document.getElementById("scene");
     pluie = setInterval(() => { const e = document.createElement("i"); e.textContent = ["✨", "⭐", "💫", "❄️"][Math.floor(Math.random() * 4)]; e.style.cssText = `position:absolute;font-style:normal;pointer-events:none;z-index:4;font-size:${16 + Math.random() * 18}px;left:${15 + Math.random() * 70}%;top:${45 + Math.random() * 45}%`; sc.appendChild(e); e.animate([{ transform: "scale(.2)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "translateY(-120px) scale(1.2)", opacity: 0 }], { duration: 1500, easing: "ease-out" }).onfinish = () => e.remove(); }, 130); }
-  window.noelLien = { poussiere: magieAutour, jeuOuvert: () => !!etatN.jeu };
+  window.noelLien = { poussiere: magieAutour, magieFaite: () => !!(etatN && etatN.magie), paquets: () => { const { j } = quand(); return !!etatN && phase() === "matin" && j <= "2026-12-26" && reste().length > 0; } }; // paquets : il en reste à ouvrir, le micro ne s'ouvre pas tout seul
   async function magie() {
     const M = marmotte3D; figerBulle(true); try { await magieScene(M); } finally { figerBulle(false); }
   }
