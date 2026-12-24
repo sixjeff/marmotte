@@ -5,8 +5,8 @@
   const pas = (vers, id) => rpcAvec("tele_pas", { mode, vers, id }).catch(() => null), lire = () => rpcAvec("tele_etat", { mode, qui: "marmotte" });
   async function parler(t) { setEtat("parle"); dire(t); await Promise.race([jouer(null, t).catch(() => {}), attendre(30000)]); }
   const voile = document.createElement("div"); voile.style.cssText = "position:fixed;inset:0;z-index:2147482000;display:none;touch-action:none"; document.body.appendChild(voile); // pendant le message, rien ne se touche
-  async function magie(apres) { // la poussière d'étoiles devient un message du Père Noël, elle l'envoie sur la télé, et elle écoute avec lui
-    const id = await pas("go", 0); if (!id) return false; const geste = (g) => { try { marmotte3D.une(g); } catch {} }, poudre = (oui) => { try { noelLien.poussiere(oui); } catch {} };
+  async function magie(apres, film, duree) { // la poussière d'étoiles devient un message du Père Noël, elle l'envoie sur la télé, et elle écoute avec lui
+    const id = await pas("go", film ? 1 : 0); if (!id) return false; const geste = (g) => { try { marmotte3D.une(g); } catch {} }, poudre = (oui) => { try { noelLien.poussiere(oui); } catch {} };
     videoEnCours = true; voile.style.display = "block"; let vu = false, veille = null, ecoute = 0; try { veille = await navigator.wakeLock.request("screen"); } catch {}
     try {
       poudre(true); geste("ramasse"); await parler("Aaron, regarde ! Il reste de la poussière d'étoiles !");
@@ -15,10 +15,10 @@
       poudre(false); await pas("video", id); setEtat("prepare"); dire("Chut… j'écoute avec toi !"); libelle.textContent = "J'écoute…";
       geste("ecoute"); ecoute = setInterval(() => geste("ecoute"), 6000);
       const debut = Date.now(); let tJoue = 0;
-      while (Date.now() - debut < 260000) {
+      while (Date.now() - debut < (duree + 135) * 1000) {
         await attendre(1500); derniereActivite = Date.now(); let e = null; try { e = await lire(); } catch {}
         if (e) { if (e.id !== id || e.etape === "rate") break; if (e.etape === "fini") { vu = true; break; } if (e.etape === "joue" && !tJoue) tJoue = Date.now(); }
-        if (tJoue && Date.now() - tJoue > 145000) { vu = true; await pas("fini", id); break; } // la vidéo dure 2 min 07 : même si la télé n'a pas pu dire « fini »
+        if (tJoue && Date.now() - tJoue > (duree + 18) * 1000) { vu = true; await pas("fini", id); break; } // même si la télé n'a pas pu dire « fini »
         if (!tJoue && Date.now() - debut > 30000) break;
       }
       clearInterval(ecoute);
@@ -28,7 +28,7 @@
   }
   const libre = () => !enCours && voixDebloquee && !document.hidden && !damesEnCours && !chronoEnCours && !oeufEnCours && !videoEnCours && !!window.marmotte3D;
   const APRES_ESSAI = "Tu as vu passer l'étoile filante ? L'essai est réussi !";
-  async function envoyer(patient) { let r = await lire(); for (let i = 0; patient && r && !r.tele && r.recente && i < 5; i++) { await attendre(2000); r = await lire(); } if (!r || !r.tele || !r.phrases || (mode === "vrai" && r.etape === "fini")) return false; return magie(mode === "vrai" ? r.phrases.apres : APRES_ESSAI); }
+  async function envoyer(patient) { let r = await lire(); for (let i = 0; patient && r && !r.tele && r.recente && i < 5; i++) { await attendre(2000); r = await lire(); } if (!r || !r.tele || !r.phrases || (mode === "vrai" && r.etape === "fini")) return false; const film = mode === "essai" && !!window.teleFilm; return magie(mode === "vrai" || film ? r.phrases.apres : APRES_ESSAI, film, +r.phrases.duree || 127); }
   window.messageEtoiles = async () => { // juste après le jeu des échelles (rien si l'app de la télé n'est pas ouverte)
     if (!libre()) return false; enCours = true; try { return await envoyer(true); } catch { return false; } finally { enCours = false; } };
   window.annonceTele = async (forcer) => { // rattrapage si la télé n'était pas prête, et le compte des dodos chaque matin

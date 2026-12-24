@@ -158,7 +158,11 @@ window.MODE_ATELIER = true;
       ["🚪 L'armoire (comme Aaron aujourd'hui)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); delete force.date; armoire.tout = false; L.set("garde_robe", {}); L.set("noel", {}); armoire.reset(); noelTest.reset(); await noelTest.regarder(); await armoire.lire(); armoire.ouvrir(); }],
       ["🚪 L'armoire (tout est gagné)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); armoire.tout = true; await armoire.lire(); armoire.ouvrir(); }],
       ["📼 Revoir le message du Père Noël (comme demain)", async () => { if (!pret()) return; force.revoirTele = true; $("revoir-pn").hidden = false; $("tresor").classList.add("ouvert"); try { remplirTresor(); } catch {} $("revoir-pn").click(); }],
-      ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé n'est pas prête. Ouvre l'app « Neige de Noël » dessus."); fin(); }],
+      ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé ne répond pas. Vérifie qu'elle est allumée."); fin(); }],
+      ["🎬 Répétition : la vraie vidéo sur la télé", async () => { // comme demain : la télé s'ouvre toute seule
+        if (!pret()) return; if (!confirm("La vraie vidéo va s'ouvrir sur la télé.\n\nPersonne ne doit la voir avant demain. On y va ?")) return;
+        await new Promise((r) => setTimeout(r, 400)); window.teleFilm = true;
+        try { if (!(await annonceTele(true))) dire("Atelier : la télé ne répond pas. Vérifie qu'elle est allumée."); } finally { window.teleFilm = false; } fin(); }],
       ["🚪 L'annonce de l'armoire", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); L.set("annonces", L.get("annonces", []).filter((x) => x !== "armoire")); armoire.fermer(true); await annonceArmoire(); fin(); }],
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
