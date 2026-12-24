@@ -11,8 +11,8 @@
     try {
       poudre(true); geste("ramasse"); await parler("Aaron, regarde ! Il reste de la poussière d'étoiles !");
       geste("applaudit"); await parler("Oh ! La poussière d'étoiles vient de se transformer… en message du Père Noël !");
-      geste("joie"); await parler("J'ai une super idée, Aaron ! Regarde la télé : je t'envoie le message directement dessus ! Ça va être super !");
-      poudre(false); await pas("video", id); setEtat("prepare"); dire("Chut… j'écoute avec toi !"); libelle.textContent = "J'écoute…";
+      geste("joie"); await parler("J'ai une super idée, Aaron ! Regarde la télé !");
+      poudre(false); await pas("video", id); await parler("Je t'envoie le message directement dessus ! Ça va être super !"); setEtat("prepare"); // la télé s'ouvre juste après « Regarde la télé ! » dire("Chut… j'écoute avec toi !"); libelle.textContent = "J'écoute…";
       geste("ecoute"); ecoute = setInterval(() => geste("ecoute"), 6000);
       const debut = Date.now(); let tJoue = 0;
       while (Date.now() - debut < (duree + 135) * 1000) {
