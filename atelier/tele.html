@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Aperçu de la télé</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:18px;background:radial-gradient(ellipse at 50% 30%,#5a463d,#2b201c 72%);color:#fff;font:17px/1.4 ui-rounded,-apple-system,system-ui,sans-serif}
+.tv{width:min(96vw,calc((100vh - 262px)*16/9));min-width:min(96vw,320px)}
+.ecran{box-sizing:content-box;position:relative;aspect-ratio:16/9;background:#000;overflow:hidden;border:9px solid #0c0c0f;border-radius:12px;box-shadow:0 0 0 2px #2b2b31,0 24px 60px rgba(0,0,0,.55),0 0 90px rgba(90,130,220,.22)}
+.ecran video,.ecran canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.ecran canvas{transition:opacity 1.2s}
+.ecran:fullscreen{border:0;border-radius:0;aspect-ratio:auto;width:100vw;height:100vh}.ecran:fullscreen video,.ecran:fullscreen canvas{object-fit:contain}
+.pied{width:34%;height:12px;margin:0 auto;background:linear-gradient(#18181c,#0c0c0f);border-radius:0 0 14px 14px}
+#dit{min-height:58px;max-width:760px;text-align:center;display:flex;align-items:center;justify-content:center;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.12)}
+.b{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.b button{border:0;border-radius:18px;padding:12px 18px;font:inherit;font-weight:700;color:#3a2a22;background:#fbeedd;box-shadow:0 4px 0 rgba(0,0,0,.35);cursor:pointer}.b button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}.b button.v{background:#6cc36c;color:#fff}.b button.sur{background:#f0b429;color:#3a2a22}.b button[hidden]{display:none}
+.b button:focus-visible{outline:3px solid #9cc4ff;outline-offset:2px}
+</style></head><body>
+<div class="tv"><div class="ecran" id="ecran"><video id="v" playsinline preload="auto"></video><canvas id="c" width="1920" height="1080"></canvas></div><div class="pied"></div></div>
+<div id="dit" aria-live="polite"></div>
+<div class="b">
+<button id="b1">❄️ En attendant</button><button id="b2">🆗 Touche OK de la télécommande</button><button id="b3">🌠 L'essai</button><button id="b4" class="v">🎬 Comme demain</button><button id="b5" hidden>⏭ Aller à la fin</button><button id="b6">⛶ Plein écran</button>
+</div>
+<script>
+// Copie fidèle du dessin de l'app de la télé (mêmes couleurs, mêmes mesures, mêmes mouvements)
+const $=(x)=>document.getElementById(x),cv=$("c"),c=cv.getContext("2d"),v=$("v"),L=1920,H=1080,rnd=Math.random;
+let etoile=0,montre=0,avant=0,tour=0,apres="";
+const flocons=Array.from({length:170},()=>[rnd(),rnd(),.25+rnd()*rnd(),rnd()*6.28,.3+rnd()*.7]),astres=Array.from({length:90},()=>[rnd(),rnd()*.6,rnd()]);
+const ciel=c.createLinearGradient(0,0,0,H);ciel.addColorStop(0,"#060d24");ciel.addColorStop(.6,"#12275a");ciel.addColorStop(1,"#35508f");
+const halo=c.createRadialGradient(L*.78,H*.24,0,L*.78,H*.24,H*.3);halo.addColorStop(0,"rgba(207,224,255,.4)");halo.addColorStop(1,"rgba(207,224,255,0)");
+const rond=(x,y,r,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,Math.max(0,r),0,6.2832);c.fill()},ovale=(a,b,d,e,f)=>{c.fillStyle=f;c.beginPath();c.ellipse((a+d)/2,(b+e)/2,(d-a)/2,(e-b)/2,0,0,6.2832);c.fill()};
+function dessiner(){
+  const t=Date.now(),dt=avant?Math.min(.1,(t-avant)/1000):0;avant=t;
+  if(getComputedStyle(cv).opacity>.01){
+    c.fillStyle=ciel;c.fillRect(0,0,L,H);c.fillStyle=halo;c.fillRect(0,0,L,H);rond(L*.78,H*.24,H*.075,"#f4f1de");
+    for(const [x,y,z] of astres)rond(x*L,y*H,1+z*H*.0018,`rgba(255,255,255,${(90+120*Math.abs(Math.sin(t/1400+z*20)))/255})`);
+    ovale(-L*.3,H*.8,L*.75,H*1.5,"#c9d8f2");ovale(L*.25,H*.85,L*1.4,H*1.6,"#e9f0fc");
+    if(etoile){const u=(t-etoile)/2600;if(u<1){for(let i=0;i<40;i++){const w=u-i*.006;if(w<0)break;rond(L*(.05+.9*w),H*(.12+.34*w*w),H*.012*(1-i/44),`rgba(255,240,180,${1-i/40})`)}}else if(t-etoile>9000)etoile=0}
+    for(const x of flocons){x[1]+=dt*(.03+.09*x[2]);if(x[1]>1.02){x[1]=-.02;x[0]=rnd()}rond(x[0]*L+Math.sin(t/1800+x[3])*L*.012,x[1]*H,H*(.0018+.0062*x[2]),`rgba(255,255,255,${x[4]})`)}
+    if(t-montre<4000){c.fillStyle="rgba(6,13,36,.78)";c.beginPath();c.roundRect(L*.835,H*.888,L*.145,H*.084,H*.042);c.fill();rond(L*.955,H*.93,H*.014,"#7be08a");c.font=`${H*.042}px sans-serif`;c.textAlign="right";c.fillStyle="#7be08a";c.fillText("Prête",L*.935,H*.945)}
+  }
+  requestAnimationFrame(dessiner);
+}
+dessiner();
+let ac=null;
+function carillon(){ // le même petit carillon que sur la télé
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const R=ac.sampleRate,b=ac.createBuffer(1,R*5,R),d=b.getChannelData(0),F=[1046.5,1318.5,1568,2093,1568,2093,2637];
+  F.forEach((f,k)=>{const o=Math.floor(k*.32*R);for(let i=0;o+i<d.length;i++){const t=i/R;d[o+i]+=Math.exp(-t*2.2)*(Math.sin(6.28318*f*t)+.35*Math.sin(6.28318*f*2.76*t)*Math.exp(-t*4))*.21}});
+  const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start();
+}
+const dire=(t)=>{$("dit").textContent=t},attendre=(ms)=>new Promise((r)=>setTimeout(r,ms));
+function neige(){v.pause();cv.style.opacity=1;$("b5").hidden=true}
+function repos(){tour++;neige();dire("Ce qu'on voit sur la télé en attendant : la neige qui tombe, sans bruit.")}
+$("b1").onclick=repos;
+$("b2").onclick=()=>{if(!v.paused)return;tour++;neige();montre=Date.now();dire("« Prête » en vert, en bas à droite : la télé est bien reliée. Le mot s'efface tout seul après 4 secondes.")};
+$("b3").onclick=()=>{tour++;neige();etoile=Date.now();carillon();dire("L'essai : une étoile filante traverse le ciel, avec un petit carillon.")};
+let sur=0;
+$("b4").onclick=async()=>{
+  const b=$("b4");if(Date.now()-sur>3500){sur=Date.now();b.textContent="▶️ Sûr ? Appuie encore";b.className="sur";setTimeout(()=>{b.textContent="🎬 Comme demain";b.className="v"},3500);return}
+  sur=0;const n=++tour;neige();if(!v.src){dire("La vidéo n'est pas encore arrivée, réessaie dans un instant…");preparer();return}
+  v.currentTime=0;try{const p=v.play();v.pause();p&&p.catch(()=>{})}catch{} // Safari veut un appui pour autoriser le son
+  for(const t of ["Aaron, regarde ! Il reste de la poussière d'étoiles !","Oh ! La poussière d'étoiles vient de se transformer… en message du Père Noël !","J'ai une super idée, Aaron ! Regarde la télé : je t'envoie le message directement dessus ! Ça va être super !"]){dire("📱 Marmotte : « "+t+" »");await attendre(3600);if(n!==tour)return}
+  dire("📱 Marmotte : « Chut… j'écoute avec toi ! »");await attendre(1200);if(n!==tour)return;
+  v.currentTime=0;try{await v.play()}catch{dire("Le navigateur a bloqué le son : appuie encore sur « Comme demain ».");return}cv.style.opacity=0;$("b5").hidden=false;
+};
+v.onended=async()=>{const n=tour;neige();for(const t of (apres||"").split("|").filter(Boolean)){dire("📱 Marmotte : « "+t+" »");await attendre(8000);if(n!==tour)return}dire("Et la neige revient sur la télé.")};
+$("b5").onclick=()=>{if(v.duration)v.currentTime=Math.max(0,v.duration-9)};
+$("b6").onclick=()=>{const e=$("ecran");if(e.requestFullscreen)e.requestFullscreen();else if(e.webkitRequestFullscreen)e.webkitRequestFullscreen()};
+// la vidéo reste dans l'espace privé : on demande un lien provisoire
+const B="https://sbclgnmxtzoppqosknfq.supabase.co",K="sb_publishable_Gcgi07bzVLOJwQnWcnnc3Q_Xoe6r4Xj";
+async function preparer(){try{
+  const e=await (await fetch(B+"/rest/v1/rpc/tele_etat",{method:"POST",headers:{apikey:K,"content-type":"application/json"},body:JSON.stringify({mode:"essai",qui:"marmotte"})})).json();apres=(e.phrases||{}).apres||"";if(!e.revoir)return;
+  const l=await (await fetch(B+"/functions/v1/marmotte",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"message_pn_liens",essai:true,message_pn_essai:e.revoir})})).json();v.src=l.liens[l.liens.length-1].url;
+}catch{setTimeout(preparer,4000)}}
+repos();preparer();
+</script></body></html>
