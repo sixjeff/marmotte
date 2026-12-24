@@ -38,6 +38,8 @@ window.MODE_ATELIER = true;
     switch (nom) {
       case "dino_etat": case "jeux_visibles": return vrai(url, opt);
       case "tele_etat": case "tele_pas": if (a.mode !== "essai") return refus(); return vrai(url, opt); // essai de la télé : dans son propre tiroir
+      case "chemin_etat": return a.mode === "essai" ? vrai(url, opt) : refus(); // lecture des textes
+      case "chemin_eteindre": return rep(a.k); // rien n'est gardé
       case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: connues(), nouvelle: force.hector || null }); }
       case "hector_lecon_faite": force.hector = null; if (!appriseIci.includes(a.nom)) appriseIci.push(a.nom); return rep(connues()); // retenue jusqu'à la fermeture, jamais dans la vraie base
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
@@ -159,6 +161,8 @@ window.MODE_ATELIER = true;
       ["🚪 L'armoire (tout est gagné)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); armoire.tout = true; await armoire.lire(); armoire.ouvrir(); }],
       ["📼 Revoir le message du Père Noël (comme demain)", async () => { if (!pret()) return; force.revoirTele = true; $("revoir-pn").hidden = false; $("tresor").classList.add("ouvert"); try { remplirTresor(); } catch {} $("revoir-pn").click(); }],
       ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé ne répond pas. Vérifie qu'elle est allumée."); fin(); }],
+      ...[["🌙 Le calendrier, premier matin", { reste: 46, eteintes: 0 }, true], ["🌙 Le calendrier, un matin normal", { reste: 30, eteintes: 16 }], ["🌙 Le calendrier, 3 matins oubliés", { reste: 21, eteintes: 23 }], ["🌙 Le calendrier, déjà fait aujourd'hui", { reste: 30, eteintes: 17 }], ["🌙 Le calendrier, le grand jour", { reste: 0, eteintes: 46 }]].map(([t, f, un]) => [t, async () => {
+        if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); chemin.cacher(); await chemin.lire(f); if (!chemin.etat()) { dire("Atelier : le calendrier n'est pas encore prêt."); return; } if (un) await chemin.premier(); fin(); }]),
       ["🎬 Répétition : la vraie vidéo sur la télé", async () => { // comme demain : la télé s'ouvre toute seule
         if (!pret()) return; if (!confirm("La vraie vidéo va s'ouvrir sur la télé.\n\nPersonne ne doit la voir avant demain. On y va ?")) return;
         await new Promise((r) => setTimeout(r, 400)); window.teleFilm = true;

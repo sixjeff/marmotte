@@ -433,6 +433,8 @@ window.MODE_ATELIER = true;
     switch (nom) {
       case "dino_etat": case "jeux_visibles": return vrai(url, opt);
       case "tele_etat": case "tele_pas": if (a.mode !== "essai") return refus(); return vrai(url, opt); // essai de la télé : dans son propre tiroir
+      case "chemin_etat": return a.mode === "essai" ? vrai(url, opt) : refus(); // lecture des textes
+      case "chemin_eteindre": return rep(a.k); // rien n'est gardé
       case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: connues(), nouvelle: force.hector || null }); }
       case "hector_lecon_faite": force.hector = null; if (!appriseIci.includes(a.nom)) appriseIci.push(a.nom); return rep(connues()); // retenue jusqu'à la fermeture, jamais dans la vraie base
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
@@ -554,6 +556,8 @@ window.MODE_ATELIER = true;
       ["🚪 L'armoire (tout est gagné)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); armoire.tout = true; await armoire.lire(); armoire.ouvrir(); }],
       ["📼 Revoir le message du Père Noël (comme demain)", async () => { if (!pret()) return; force.revoirTele = true; $("revoir-pn").hidden = false; $("tresor").classList.add("ouvert"); try { remplirTresor(); } catch {} $("revoir-pn").click(); }],
       ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé ne répond pas. Vérifie qu'elle est allumée."); fin(); }],
+      ...[["🌙 Le calendrier, premier matin", { reste: 46, eteintes: 0 }, true], ["🌙 Le calendrier, un matin normal", { reste: 30, eteintes: 16 }], ["🌙 Le calendrier, 3 matins oubliés", { reste: 21, eteintes: 23 }], ["🌙 Le calendrier, déjà fait aujourd'hui", { reste: 30, eteintes: 17 }], ["🌙 Le calendrier, le grand jour", { reste: 0, eteintes: 46 }]].map(([t, f, un]) => [t, async () => {
+        if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); chemin.cacher(); await chemin.lire(f); if (!chemin.etat()) { dire("Atelier : le calendrier n'est pas encore prêt."); return; } if (un) await chemin.premier(); fin(); }]),
       ["🎬 Répétition : la vraie vidéo sur la télé", async () => { // comme demain : la télé s'ouvre toute seule
         if (!pret()) return; if (!confirm("La vraie vidéo va s'ouvrir sur la télé.\n\nPersonne ne doit la voir avant demain. On y va ?")) return;
         await new Promise((r) => setTimeout(r, 400)); window.teleFilm = true;
@@ -1654,7 +1658,7 @@ bouton.addEventListener("click", async () => {
   derniereActivite = Date.now();
   if (!verifierDodo() && !chronoEnCours) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques : chrono, puis aliments d'Hector
   if (!verifierDodo()) setEtat("repos");
-  if (relancerMicro && etat === "repos" && !(window.noelLien && noelLien.paquets())) { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
+  if (relancerMicro && etat === "repos" && !(window.noelLien && noelLien.paquets()) && !(window.chemin && chemin.attend())) { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
 });
 
 /* ---------- espace des grands (appui sur ⚙️, code, blocage après 3 erreurs) ---------- */
@@ -1826,6 +1830,7 @@ async function reveiller() {
   if (verifierDodo()) return;
   setEtat("repos");
   if (window.noelLien && noelLien.paquets()) return; // les cadeaux d'abord
+  if (window.chemin && chemin.attend()) return; // la pancarte d'abord
   ecouteAuto = true; bouton.click(); // le micro s'ouvre tout seul (si l'iPhone refuse, Aaron réappuie)
 }
 
@@ -1838,7 +1843,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-24-tele-v55"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-26-chemin-v56"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3971,6 +3976,7 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="ecole3.js?v=3"></script>
 <script src="armoire.js?v=1"></script>
 <script src="tele.js?v=6"></script>
+<script src="chemin.js?v=1"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>
 </html>
