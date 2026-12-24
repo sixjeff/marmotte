@@ -428,6 +428,7 @@ window.MODE_ATELIER = true;
     const nom = m[1], json = async () => { try { return await (await vrai(url, opt)).json(); } catch { return null; } };
     switch (nom) {
       case "dino_etat": case "jeux_visibles": return vrai(url, opt);
+      case "tele_etat": case "tele_pas": if (a.mode !== "essai") return refus(); return vrai(url, opt); // essai de la télé : dans son propre tiroir
       case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: connues(), nouvelle: force.hector || null }); }
       case "hector_lecon_faite": force.hector = null; if (!appriseIci.includes(a.nom)) appriseIci.push(a.nom); return rep(connues()); // retenue jusqu'à la fermeture, jamais dans la vraie base
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
@@ -547,6 +548,7 @@ window.MODE_ATELIER = true;
       }],
       ["🚪 L'armoire (comme Aaron aujourd'hui)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); delete force.date; armoire.tout = false; L.set("garde_robe", {}); L.set("noel", {}); armoire.reset(); noelTest.reset(); await noelTest.regarder(); await armoire.lire(); armoire.ouvrir(); }],
       ["🚪 L'armoire (tout est gagné)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); armoire.tout = true; await armoire.lire(); armoire.ouvrir(); }],
+      ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé n'est pas prête. Ouvre l'app « Neige de Noël » dessus."); fin(); }],
       ["🚪 L'annonce de l'armoire", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); L.set("annonces", L.get("annonces", []).filter((x) => x !== "armoire")); armoire.fermer(true); await annonceArmoire(); fin(); }],
       ["🕶️ Lunettes et nœud papillon (mettre ou enlever)", () => { window.__acc = !window.__acc; marmotte3D.accessoires(window.__acc ? ["lunettes", "noeud"] : []); }],
       ["🥛 Noël : le 24 au soir (lait et carotte)", () => noel("2026-12-24T18:30", {})],
@@ -1254,7 +1256,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (window.annonceTele && await window.annonceTele()) || (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1825,7 +1827,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-23-ecole-v54"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-24-tele-v55"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3957,6 +3959,7 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="noel.js?v=9"></script>
 <script src="ecole3.js?v=3"></script>
 <script src="armoire.js?v=1"></script>
+<script src="tele.js?v=1"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>
 </html>
