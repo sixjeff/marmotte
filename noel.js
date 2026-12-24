@@ -101,7 +101,7 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
     ov.hidden = true; derniereActivite = Date.now();
     if (c.id !== "jeu") { enCours = false; retour.hidden = false; if (c.id === "bonnet" && window.hectorDit) { try { hectorDit(["merci", "content"]); } catch {} } voix(reste().length === 1 ? "Il ne reste plus que le paquet doré ! Celui-là, il est pour toi !" : "On en ouvre un autre ?"); return; }
     await zoomer(false, true); videoEnCours = false; marmotte3D.une("joie"); try { marmotte3D.dino.saute(3); } catch {}
-    if (window.montrerJeu) montrerJeu("echelles"); rpcAvec("nouveau_jeu_fait", { nom: "echelles" }).catch(() => {}); if (!etatN.magie && marmotte3D.promenade) await magie(); if (window.montrerJeu) montrerJeu("echelles"); await parle("Et maintenant, appuie sur Les échelles, et on fait notre première partie ! Joyeux Noël, mon copain !");
+    if (window.montrerJeu) montrerJeu("echelles"); rpcAvec("nouveau_jeu_fait", { nom: "echelles" }).catch(() => {}); if (window.messageEtoiles) await window.messageEtoiles(); if (!etatN.magie && marmotte3D.promenade) await magie(); if (window.montrerJeu) montrerJeu("echelles"); await parle("Et maintenant, appuie sur Les échelles, et on fait notre première partie ! Joyeux Noël, mon copain !");
     if (!verifierDodo()) setEtat("repos"); enCours = false;
   }
   function eclats(n) { for (let i = 0; i < n; i++) { const e = document.createElement("i"); e.textContent = ["✨", "⭐", "🎉", "❄️"][i % 4]; e.style.left = "45%"; e.style.top = "45%"; q(".b").appendChild(e); const a = Math.random() * 6.28, d = 90 + Math.random() * 130; e.animate([{ transform: "scale(.4)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1.3)`, opacity: 0 }], { duration: 900, easing: "ease-out" }).onfinish = () => e.remove(); } }
@@ -109,6 +109,7 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
   let pluie = null;
   function magieAutour(oui) { clearInterval(pluie); pluie = null; if (!oui) return; const sc = document.getElementById("scene");
     pluie = setInterval(() => { const e = document.createElement("i"); e.textContent = ["✨", "⭐", "💫", "❄️"][Math.floor(Math.random() * 4)]; e.style.cssText = `position:absolute;font-style:normal;pointer-events:none;z-index:4;font-size:${16 + Math.random() * 18}px;left:${15 + Math.random() * 70}%;top:${45 + Math.random() * 45}%`; sc.appendChild(e); e.animate([{ transform: "scale(.2)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "translateY(-120px) scale(1.2)", opacity: 0 }], { duration: 1500, easing: "ease-out" }).onfinish = () => e.remove(); }, 130); }
+  window.noelLien = { poussiere: magieAutour, jeuOuvert: () => !!etatN.jeu };
   async function magie() {
     const M = marmotte3D; figerBulle(true); try { await magieScene(M); } finally { figerBulle(false); }
   }
