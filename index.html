@@ -536,10 +536,11 @@ function points() { bulle.classList.remove("vide"); bulle.innerHTML = '<span cla
 /* ---------- temps de jeu et sieste ---------- */
 let derniereActivite = 0;
 const nouveauJour = () => { if (jour.j !== aujourdhui()) { jour = { j: aujourdhui(), sec: 0 }; store.set("jour", jour); } };
-const enSieste = () => Date.now() < finSieste;
-const maxJourAtteint = () => { nouveauJour(); return maxJourMin > 0 && jour.sec >= maxJourMin * 60; };
+const matinDeNoel = () => { const f = window.atelier && atelier.force && atelier.force.date, t = f ? Date.parse(f + ":00+01:00") : Date.now(); return t >= Date.parse("2026-12-25T05:00:00+01:00") && t < Date.parse("2026-12-25T13:00:00+01:00"); };
+const enSieste = () => !matinDeNoel() && Date.now() < finSieste;
+const maxJourAtteint = () => { nouveauJour(); return !matinDeNoel() && maxJourMin > 0 && jour.sec >= maxJourMin * 60; };
 setInterval(() => {
-  if (enSieste() || document.visibilityState !== "visible" || Date.now() - derniereActivite > 90000) return;
+  if (matinDeNoel() || enSieste() || document.visibilityState !== "visible" || Date.now() - derniereActivite > 90000) return;
   nouveauJour(); session++; jour.sec++; tempsNonEnvoye++;
   store.set("session", session); store.set("jour", jour);
 }, 1000);
@@ -565,7 +566,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const enMin = (h) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
 const joliHeure = (h) => h.replace(":", "h").replace(/^0/, "");
 function enNuit() {
-  if (!nuitOn || Date.now() < exceptionNuit) return false;
+  if (!nuitOn || Date.now() < exceptionNuit || matinDeNoel()) return false;
   const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), c = enMin(coucher), r = enMin(reveil);
   return c > r ? (m >= c || m < r) : (m >= c && m < r);
 }
@@ -581,7 +582,7 @@ function messageDodo() {
 }
 const doitDormir = () => enNuit() || enSieste() || maxJourAtteint();
 function verifierDodo() {
-  if (!enNuit() && !enSieste() && !maxJourAtteint() && session >= jeuMin * 60) {
+  if (!matinDeNoel() && !enNuit() && !enSieste() && !maxJourAtteint() && session >= jeuMin * 60) {
     finSieste = Date.now() + siesteMin * 60000; session = 0;
     store.set("finsieste", finSieste); store.set("session", 0);
     syncTemps({ sieste_fin: Math.round(finSieste - decalageHorloge) }); // les autres téléphones dorment aussi
@@ -1042,7 +1043,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (window.annonceTele && await window.annonceTele()) || (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1430,7 +1431,7 @@ bouton.addEventListener("click", async () => {
   derniereActivite = Date.now();
   if (!verifierDodo() && !chronoEnCours) { if (!(await annonceChrono())) await annonceAliments(); } // annonces uniques : chrono, puis aliments d'Hector
   if (!verifierDodo()) setEtat("repos");
-  if (relancerMicro && etat === "repos") { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
+  if (relancerMicro && etat === "repos" && !(window.noelLien && noelLien.paquets())) { ecouteAuto = true; bouton.click(); } // il peut répondre tout de suite
 });
 
 /* ---------- espace des grands (appui sur ⚙️, code, blocage après 3 erreurs) ---------- */
@@ -1601,6 +1602,7 @@ async function reveiller() {
   reveilEnCours = false; derniereActivite = Date.now();
   if (verifierDodo()) return;
   setEtat("repos");
+  if (window.noelLien && noelLien.paquets()) return; // les cadeaux d'abord
   ecouteAuto = true; bouton.click(); // le micro s'ouvre tout seul (si l'iPhone refuse, Aaron réappuie)
 }
 
@@ -1613,7 +1615,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-23-ecole-v54"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-24-tele-v55"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3742,9 +3744,10 @@ $o("oie-de").addEventListener("click", () => {
 $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
-<script src="noel.js?v=9"></script>
+<script src="noel.js?v=11"></script>
 <script src="ecole3.js?v=3"></script>
 <script src="armoire.js?v=1"></script>
+<script src="tele.js?v=6"></script>
 <script type="module" src="echelles.js?v=2"></script>
 </body>
 </html>
