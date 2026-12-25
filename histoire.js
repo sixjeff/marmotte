@@ -35,6 +35,20 @@ function tete(qui) { // sa tête à l'écran, chez Marmotte ou au village
   if (auVillage) return window.villageJeu ? villageJeu.tete(qui) : null; const w = W(), v = new THREE.Vector3(); if (qui === "lapin") { if (!lapin) return null; v.copy(lapin.g.position); v.y += 1; } else if (qui === "hector") { const h = w.hector(); if (!h || !h.o.parent) return null; v.copy(h.o.position); v.y += .92; } else v.set(0, .98, 0);
   v.project(w.cam); const r = w.cv.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
 }
+// ---------- leurs vraies voix (Marmotte garde la sienne) : un petit fichier par phrase, chargé d'avance ----------
+const VOIX = {
+  "Bonjour Marmotte ! Bonjour Hector ! Je suis Lapinouchou !": "lapin_bonjour", "Oh ! Un dinosaure !": "lapin_dinosaure", "Hihihi ! Tu m'as fait une blague !": "lapin_blague", "Et toi, tu es Aaron ! Tout mon village parle de toi !": "lapin_aaron",
+  "J'habite au pied de la grande montagne. C'est le village des marmottes !": "lapin_habite", "Vous voulez venir habiter avec nous ?": "lapin_venir", "Waouh ! Il est magique, ton sac à dos !": "lapin_magique", "Suivez-moi ! C'est par là !": "lapin_suivez",
+  "Courage, on est presque arrivés !": "lapin_courage", "Bienvenue au village des marmottes !": "lapin_bienvenue", "Et regarde, là-bas… C'est l'école des marmottes !": "lapin_ecole", "Oui ! Les marmottes l'ont construite, et tous les animaux de la montagne y vont !": "lapin_construite",
+  "Et voilà ! Maintenant, vous habitez au village, avec nous !": "lapin_habitez", "Oh ! Qu'il est beau, ton sapin !": "lapin_sapin", "Je rentre dans mon terrier. À bientôt, les amis !": "lapin_terrier",
+  "Moi Hector ! Moi fort !": "hector_fort", "Hector gentil !": "hector_gentil", "Moi froid aux pattes !": "hector_froid", "Moi aimer village !": "hector_village" };
+const sons = new Map(); let voixPretes = null;
+function chargerVoix() { return voixPretes = voixPretes || Promise.all([...new Set(Object.values(VOIX))].map(async (n) => { try { const r = await fetch("voix/" + n + ".mp3?v=1"); if (r.ok) sons.set(n, URL.createObjectURL(await r.blob())); } catch {} })); }
+function vraieVoix(texte) { // vrai si on l'a entendue jusqu'au bout ; rien si on ne l'a pas (alors on laisse le temps de lire)
+  const u = sons.get(VOIX[texte]); if (!u) return null; try { if (!voixDebloquee) return null; } catch { return null; }
+  return new Promise((ok) => { const t = setTimeout(() => ok(true), 12000), fin = (bien) => { clearTimeout(t); ok(bien); }; lecteur.onended = () => fin(true); lecteur.onerror = () => fin(false); lecteur.src = u; lecteur.play().catch(() => fin(false)); });
+}
+const bruitage = (u, maxi = 1600) => new Promise((ok) => { const t = setTimeout(ok, maxi * vite()), fin = () => { clearTimeout(t); ok(); }; reveils.add(fin); try { if (!voixDebloquee) return; lecteur.onended = fin; lecteur.onerror = fin; lecteur.src = u; lecteur.play().catch(() => {}); } catch {} }); // un cri d'Hector, sans paroles
 let quiParle = null; function placerBulle() { // la pointe de la bulle suit celui qui parle
   if (!quiParle) return; const b = $h("h-bulle"), w = b.offsetWidth, L = innerWidth, p = !quiParle.bas && tete(quiParle.qui), vu = p && p.x > -30 && p.x < L + 30; if (vu) b.lastElementChild.style.left = Math.min(w - 32, Math.max(32, p.x - (L - w) / 2)) + "px"; b.classList.toggle("bas", !vu); requestAnimationFrame(placerBulle);
 }
@@ -42,7 +56,7 @@ async function dis(qui, texte, o = {}) {
   halte(); const b = $h("h-bulle"), [nom, c] = NOMS[qui]; b.firstElementChild.textContent = nom; b.firstElementChild.style.color = c; b.children[1].textContent = texte.replace(/ ([!?:;])/g, "\u00a0$1"); b.classList.remove("la"); void b.offsetWidth; const deja = !!quiParle; quiParle = { qui, bas: o.place === "bas" }; b.classList.add("la"); if (!deja) placerBulle(); const lu = (900 + texte.length * 72) * vite();
   let fini = false; const touche = new Promise((ok) => { setTimeout(() => { if (!fini) suite = ok; }, 700 * vite()); }), passe = new Promise((ok) => reveils.add(ok));
   if (qui === "marmotte") { if (!auVillage) marmotte3D.etat("parle"); const v = Promise.resolve(jouer(null, texte)).catch(() => {}); await Promise.race([Promise.all([v, attendre(560 + texte.length * 45)]), touche, passe]); try { speechSynthesis.cancel(); } catch {} if (!auVillage) marmotte3D.etat("repos"); }
-  else await Promise.race([new Promise((ok) => setTimeout(ok, o.ms || lu)), touche, passe]);
+  else { const lire = new Promise((ok) => setTimeout(ok, o.ms || lu)), v = vraieVoix(texte); await Promise.race([v ? v.then((bien) => bien ? attendre(260) : lire) : lire, touche, passe]); if (v) try { lecteur.onended = lecteur.onerror = null; lecteur.pause(); } catch {} }
   fini = true; suite = null; if (o.garde) { halte(); return; } taireBulle(); halte(); await attendre(180);
 }
 const taireBulle = () => { $h("h-bulle").classList.remove("la"); quiParle = null; };
@@ -75,13 +89,13 @@ const dosPret = () => { let n = 0; const d = W().modele.scene.getObjectByName("d
 
 // ---------- l'histoire ----------
 async function raconter() {
-  const M = marmotte3D, H = (l) => { try { M.dino.etapes(l); } catch {} }; await document.fonts?.ready; fetch("modeles/cartable_dos.glb?v=1").catch(() => {});
+  const M = marmotte3D, H = (l) => { try { M.dino.etapes(l); } catch {} }; await document.fonts?.ready; fetch("modeles/cartable_dos.glb?v=1").catch(() => {}); chargerVoix();
   if (window.decorVivant && decorVivant.actif()) decorVivant.fermer(); M.objet("cartable", true); M.cartableAuDos(false); M.etat("repos"); const L = await faireLapin(); halte(); L.g.position.set(-2.7, -.8, 1.9); L.g.visible = true; await W().vueLarge(true, 1500 * vite()); halte();
   // il arrive
   for (let i = 0; i < 3; i++) { boing(.03 + i * .012); await attendre(330); } H([{ joue: "alerte", cap: -1.1 }]); await dis("marmotte", "Chut ! Tu as entendu, Aaron ? Quelqu'un arrive !");
   await L.va([[-1.5, 1.75], [-.8, 1.35]]); halte(); L.cap = .62; await attendre(350); L.joue("coucou", 1); H([{ joue: "regarde", cap: -.95 }, { joue: "repos", ms: 60000, cap: -.95 }]); await dis("lapin", "Bonjour Marmotte ! Bonjour Hector ! Je suis Lapinouchou !");
   M.une("salut"); await dis("marmotte", "Bonjour Lapinouchou ! Comme tu es mignon !");
-  H([{ va: [[.62, 1.45]], cap: -1 }, { joue: "rugit", cap: -1.05 }, { joue: "repos", ms: 60000, cap: -1.05 }]); await attendre(900); await dis("hector", "Moi Hector ! Moi fort !"); try { if (window.hectorDit) hectorDit(["rugit"]); } catch {} L.joue("peur", 1); bruit(900, 320, .5, .05, "triangle"); await attendre(500); await dis("lapin", "Oh ! Un dinosaure !");
+  H([{ va: [[.62, 1.45]], cap: -1 }, { joue: "rugit", cap: -1.05 }, { joue: "repos", ms: 60000, cap: -1.05 }]); await attendre(900); await dis("hector", "Moi Hector ! Moi fort !"); H([{ joue: "rugit", cap: -1.05 }, { joue: "repos", ms: 60000, cap: -1.05 }]); L.joue("peur", 1); await bruitage("hector/bruit_rugit.mp3?v=1"); halte(); bruit(900, 320, .4, .04, "triangle"); await attendre(200); await dis("lapin", "Oh ! Un dinosaure !");
   M.une("rit"); await dis("marmotte", "N'aie pas peur ! Hector est très gentil."); H([{ joue: "calin", cap: -1.05 }, { joue: "repos", ms: 60000, cap: -1.05 }]); await dis("hector", "Hector gentil !"); L.joue("rit", 1); await dis("lapin", "Hihihi ! Tu m'as fait une blague !");
   // l'invitation
   L.cap = .12; L.joue("coucou", 1); H([{ va: [[1.04, .7]], recule: true }, { joue: "repos", ms: 60000, cap: -.8 }]); await dis("lapin", "Et toi, tu es Aaron ! Tout mon village parle de toi !"); L.cap = .6; L.joue("parle"); await dis("lapin", "J'habite au pied de la grande montagne. C'est le village des marmottes !"); L.joue("content", 1); await dis("lapin", "Vous voulez venir habiter avec nous ?");
@@ -108,4 +122,4 @@ async function jouerHistoire() {
   vent(false); sac = null; suite = null; quiParle = null; $h("h-bulle").classList.remove("la"); $h("h-cible").hidden = $h("h-touche").hidden = $h("h-passer").hidden = true; const b = $h("h-blanc"); b.style.opacity = 0; b.classList.remove("la"); try { await W().vueLarge(false, ok ? 1200 : 300); } catch {} rangerLapin(); document.body.classList.remove("histoire"); videoEnCours = false; derniereActivite = Date.now(); enCours = false; if (!(window.verifierDodo && verifierDodo())) { setEtat("repos"); dire("On est trop bien, au village des marmottes !"); } return ok;
 }
 function passer() { if (!enCours) return; stop = true; for (const f of [...reveils]) f(); reveils.clear(); if (suite) { const f = suite; suite = null; f(); } }
-window.histoireLapin = { jouer: jouerHistoire, passer, enCours: () => enCours, _: { lapin: () => lapin, toucheSac: () => { if (sac) sac(); }, attendSac: () => !!sac, texte: () => quiParle ? [quiParle.qui, $h("h-bulle").children[1].textContent] : null } };
+window.histoireLapin = { jouer: jouerHistoire, passer, enCours: () => enCours, _: { lapin: () => lapin, toucheSac: () => { if (sac) sac(); }, attendSac: () => !!sac, voix: () => [sons.size, new Set(Object.values(VOIX)).size], VOIX, texte: () => quiParle ? [quiParle.qui, $h("h-bulle").children[1].textContent] : null } };
