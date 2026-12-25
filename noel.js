@@ -109,7 +109,7 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
   let pluie = null;
   function magieAutour(oui) { clearInterval(pluie); pluie = null; if (!oui) return; const sc = document.getElementById("scene");
     pluie = setInterval(() => { const e = document.createElement("i"); e.textContent = ["✨", "⭐", "💫", "❄️"][Math.floor(Math.random() * 4)]; e.style.cssText = `position:absolute;font-style:normal;pointer-events:none;z-index:4;font-size:${16 + Math.random() * 18}px;left:${15 + Math.random() * 70}%;top:${45 + Math.random() * 45}%`; sc.appendChild(e); e.animate([{ transform: "scale(.2)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "translateY(-120px) scale(1.2)", opacity: 0 }], { duration: 1500, easing: "ease-out" }).onfinish = () => e.remove(); }, 130); }
-  window.noelLien = { poussiere: magieAutour, magieFaite: () => !!(etatN && etatN.magie), paquets: () => { const { j } = quand(); return !!etatN && phase() === "matin" && j <= "2026-12-26" && reste().length > 0; } }; // paquets : il en reste à ouvrir, le micro ne s'ouvre pas tout seul
+  window.noelLien = { marcher, poussiere: magieAutour, magieFaite: () => !!(etatN && etatN.magie), paquets: () => { const { j } = quand(); return !!etatN && phase() === "matin" && j <= "2026-12-26" && reste().length > 0; } }; // paquets : il en reste à ouvrir, le micro ne s'ouvre pas tout seul
   async function magie() {
     const M = marmotte3D; figerBulle(true); try { await magieScene(M); } finally { figerBulle(false); }
   }
@@ -130,9 +130,17 @@ body::before{transition:transform 1.5s cubic-bezier(.65,0,.35,1);transform-origi
     await parle("Merci, Père Noël ! C'est le plus beau Noël de ma vie !");
   }
   // ensuite, ses nouveaux gestes accompagnent ce qu'elle dit
+  // « Marmotte, marche ! » : quand elle dit « je marche », elle se lève et se promène pour de vrai
+  let balade = false, derniereBalade = 0;
+  async function marcher() { // pendant la promenade, aucun autre geste ne la coupe
+    const M = window.marmotte3D; if (balade || enCours || !M || !M.promenade || (M.estAbsente && M.estAbsente())) return false;
+    const c = document.getElementById("m3d"), une = M.une, geste = M.geste; balade = true; derniereBalade = Date.now(); M.une = M.geste = () => {}; if (c) c.style.pointerEvents = "none";
+    try { await Promise.race([M.promenade([-.32, .32]), attendre(30000)]); } catch {} finally { M.une = une; M.geste = geste; if (c) c.style.pointerEvents = ""; balade = false; } return true;
+  }
   const direAvant = window.dire; let dernierGeste = "";
   window.dire = function (t) { const r = direAvant.apply(this, arguments);
-    try { if (etatN && etatN.magie && !enCours && etat === "parle" && t && t !== dernierGeste) { dernierGeste = t; const g = /hihi|haha|ha ha|rigol|trop drôle/i.test(t) ? "rit" : /câlin|dans mes bras|serre fort/i.test(t) ? "calin" : /je ne sais pas|aucune idée|je me demande/i.test(t) ? "epaules" : /bâill|fatigué|bonne nuit/i.test(t) ? "etire" : null; if (g) setTimeout(() => marmotte3D.une(g), 250); } } catch {} return r; };
+    if (etatN && etatN.magie && etat === "parle" && t && /\bje (re)?marche\b|\bje me promène|petite promenade/i.test(t) && Date.now() - derniereBalade > 9000) { dernierGeste = t; marcher(); return r; }
+    try { if (etatN && etatN.magie && !enCours && !balade && etat === "parle" && t && t !== dernierGeste) { dernierGeste = t; const g = /hihi|haha|ha ha|rigol|trop drôle/i.test(t) ? "rit" : /câlin|dans mes bras|serre fort/i.test(t) ? "calin" : /je ne sais pas|aucune idée|je me demande/i.test(t) ? "epaules" : /bâill|fatigué|bonne nuit/i.test(t) ? "etire" : null; if (g) setTimeout(() => marmotte3D.une(g), 250); } } catch {} return r; };
   // dans la chaîne des annonces
   window.annonceNoel = async () => {
     if (enCours || !voixDebloquee || document.hidden || damesEnCours || chronoEnCours || oeufEnCours || videoEnCours || !window.marmotte3D) return false;
