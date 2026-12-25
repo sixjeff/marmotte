@@ -2,7 +2,7 @@
 (function () {
   const LI = 864, HI = 1536, DOS = "decor/", V = "?v=1", PLACE = 930, LARGE = 1.05; // PLACE : dans l'image, là où commence la place ; LARGE : toute la largeur du village, avec une petite marge pour le mouvement
   const CHEMINEES = [[145, 521, 1], [225, 583, .6], [584, 580, .75]]; // [x, y, taille] dans l'image
-  let cv = null, gl = null, pr = null, ps = null, tex = {}, marche = false, actif = false, force = null, saison = null, prete = false, t0 = performance.now(), der = 0, nuit = 0, soir = 0, R = { k: 1, x: 0, y: 0 }, glisse = [0, 0], tampon = null, objets = [], echec = false;
+  let cv = null, gl = null, pr = null, ps = null, tex = {}, marche = false, actif = false, force = null, saison = null, prete = false, t0 = performance.now(), der = 0, nuit = 0, soir = 0, R = { k: 1, x: 0, y: 0 }, glisse = [0, 0], tampon = null, objets = [], echec = false, peintre = null;
 
   // ---------- l'heure du soleil et la saison ----------
   const lisse = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -96,6 +96,7 @@ void main(){vec2 u=p;u.y+=dy;if(u.y>.985)u.y=1.97-u.y;float pf=texture2D(P,clamp
     ["J", "N", "M", "P", "C"].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[x]); gl.uniform1i(u(x), i); });
     gl.uniform4f(u("r"), W, H, R.x, R.k); gl.uniform1f(u("dy"), -R.y / R.k / HI); gl.uniform1f(u("t"), t); gl.uniform1f(u("n"), nuit); gl.uniform1f(u("c"), soir); gl.uniform1f(u("ete"), saison === "ete" ? 1 : 0); gl.uniform2f(u("par"), glisse[0] / LI, glisse[1] / HI);
     gl.bindBuffer(gl.ARRAY_BUFFER, pr.b); const a = gl.getAttribLocation(pr.p, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (peintre) peintre(gl, { W, H, dpr, R, glisse, nuit, soir, t }); // les enfants, au fond
     const n = bouger(t, W, H, dpr); if (!n) return; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(ps.p); gl.uniform2f(ps.u("s"), cv.width, cv.height); gl.uniform1f(ps.u("n"), nuit); gl.uniform1f(ps.u("c"), soir);
     gl.bindBuffer(gl.ARRAY_BUFFER, ps.b); gl.bufferData(gl.ARRAY_BUFFER, tampon.subarray(0, n * 8), gl.DYNAMIC_DRAW); const x = gl.getAttribLocation(ps.p, "a"), y = gl.getAttribLocation(ps.p, "b"); gl.enableVertexAttribArray(x); gl.enableVertexAttribArray(y); gl.vertexAttribPointer(x, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(y, 4, gl.FLOAT, false, 32, 16); gl.drawArrays(gl.POINTS, 0, n);
   }
@@ -127,5 +128,5 @@ void main(){vec2 u=p;u.y+=dy;if(u.y>.985)u.y=1.97-u.y;float pf=texture2D(P,clamp
   function fermer() { actif = marche = false; document.body.classList.remove("village", "village-nuit"); }
   async function forcer(f) { force = f; if (!actif) return ouvrir(); const s = (f && f.saison) || saisonDu(new Date()); if (s !== saison) await chargerSaison(s); return true; }
   setInterval(() => { if (actif && !force && saisonDu(new Date()) !== saison) chargerSaison(saisonDu(new Date())).catch(() => {}); }, 6e5);
-  window.decorVivant = { ouvrir, fermer, forcer, repere: () => R, actif: () => actif && prete, etat: () => ({ actif, saison, nuit: +nuit.toFixed(2), soir: +soir.toFixed(2), R, n: objets.length }), _: { hauteurSoleil, saisonDu, ambiance, finesse: () => finesse } };
+  window.decorVivant = { ouvrir, fermer, forcer, peintre: (f) => { peintre = f; }, repere: () => R, actif: () => actif && prete, etat: () => ({ actif, saison, nuit: +nuit.toFixed(2), soir: +soir.toFixed(2), R, n: objets.length }), _: { hauteurSoleil, saisonDu, ambiance, finesse: () => finesse } };
 })();
