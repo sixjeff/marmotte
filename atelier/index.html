@@ -433,6 +433,8 @@ window.MODE_ATELIER = true;
     switch (nom) {
       case "dino_etat": case "jeux_visibles": return vrai(url, opt);
       case "tele_etat": case "tele_pas": if (a.mode !== "essai") return refus(); return vrai(url, opt); // essai de la télé : dans son propre tiroir
+      case "courrier_etat": return a.mode === "essai" ? vrai(url, opt) : refus(); // lecture de la lettre
+      case "courrier_lu": return rep(true);
       case "chemin_etat": return a.mode === "essai" ? vrai(url, opt) : refus(); // lecture des textes
       case "chemin_eteindre": return rep(a.k); // rien n'est gardé
       case "hector_lecon": { const r = await json(); hectorBase = (r && r.apprises) || []; return rep({ apprises: connues(), nouvelle: force.hector || null }); }
@@ -558,6 +560,7 @@ window.MODE_ATELIER = true;
       ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé ne répond pas. Vérifie qu'elle est allumée."); fin(); }],
       ...[["🌙 Le calendrier, premier matin", { reste: 46, eteintes: 0 }, true], ["🌙 Le calendrier, un matin normal", { reste: 30, eteintes: 16 }], ["🌙 Le calendrier, 3 matins oubliés", { reste: 21, eteintes: 23 }], ["🌙 Le calendrier, déjà fait aujourd'hui", { reste: 30, eteintes: 17 }], ["🌙 Le calendrier, le grand jour", { reste: 0, eteintes: 46 }]].map(([t, f, un]) => [t, async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); chemin.cacher(); await chemin.lire(f); if (!chemin.etat()) { dire("Atelier : le calendrier n'est pas encore prêt."); return; } if (un) await chemin.premier(); fin(); }]),
+      ["✉️ La lettre du lutin", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!await courrier.essai()) { dire("Atelier : la lettre n'est pas encore prête."); return; } fin(); }],
       ["🎬 Répétition : la vraie vidéo sur la télé", async () => { // comme demain : la télé s'ouvre toute seule
         if (!pret()) return; if (!confirm("La vraie vidéo va s'ouvrir sur la télé.\n\nPersonne ne doit la voir avant demain. On y va ?")) return;
         await new Promise((r) => setTimeout(r, 400)); window.teleFilm = true;
@@ -1843,7 +1846,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-26-chemin-v56b"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-lettre-v57"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3977,6 +3980,7 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="armoire.js?v=1"></script>
 <script src="tele.js?v=6"></script>
 <script src="chemin.js?v=1"></script>
+<script src="lettre.js?v=1"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>
