@@ -1,4 +1,4 @@
-/* ===== ATELIER (essais de Papoume) : rien n'est enregistré pour de vrai ===== */
+/* ===== ATELIER : banc de test, rien n'est enregistré pour de vrai ===== */
 window.MODE_ATELIER = true;
 (function () {
   const vrai = window.fetch.bind(window);
@@ -13,6 +13,7 @@ window.MODE_ATELIER = true;
   const connues = () => hectorBase.concat(appriseIci.filter((x) => !hectorBase.includes(x)));
   window.atelier = { L, force };
 
+  const OUVERTS = { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true }; // les quatre cadeaux ont été ouverts le 25
   const TICKET = { nom: "ticket_jumanji", titre: "Séance cinéma", film: "JUMANJI", pour: "Aaron", date: "Mercredi 23 décembre\nà 16 h 30\nSalle 2 · Places A11 et A12",
     annonce: "Aaron ! Ton cadeau est prêt ! Tu te souviens, celui que les lutins fabriquaient depuis hier ? Ils t'ont préparé un ticket magique ! Regarde bien… Abracadabra !",
     suite: "Tadaaa ! Tu sais déjà que tu vas voir Avengers avec Papoume aujourd'hui. Eh bien moi, j'ajoute une surprise : Jumanji ! C'est la séance juste avant, à 16 heures 30 ! Deux films le même jour, quelle chance ! Tu me raconteras tout ?" };
@@ -76,8 +77,8 @@ window.MODE_ATELIER = true;
       case "vocal_ecoute": L.set("vocalLu", true); return rep(true);
       case "ticket_etat": return rep(Object.assign({ actif: !!force.ticket, annonce_faite: L.get("ticketFait", false) }, TICKET));
       case "ticket_fait": if (L.get("ticketFait", false)) return rep(false); L.set("ticketFait", true); return rep(true);
-      case "noel_etat": return rep(L.get("noel", {}));
-      case "noel_ouvert": { const n = L.get("noel", {}); n[a.nom] = true; L.set("noel", n); return rep(n); }
+      case "noel_etat": return rep(L.get("noel", OUVERTS));
+      case "noel_ouvert": { const n = L.get("noel", OUVERTS); n[a.nom] = true; L.set("noel", n); return rep(n); }
       case "ecole_etat": return rep(L.get("ecole", { horaires: null, zone: "C", faits: {} }));
       case "ecole_fait": { const e = L.get("ecole", { horaires: null, zone: "C", faits: {} }); e.faits[a.nom] = quand().j; L.set("ecole", e); return rep(true); }
       case "ecole_horaires": { const e = L.get("ecole", { horaires: null, zone: "C", faits: {} }); e.horaires = a.h; e.faits.horaires = quand().j; L.set("ecole", e); return rep(true); }
@@ -142,7 +143,7 @@ window.MODE_ATELIER = true;
     const barreDecor = () => barre("atl-decor", [["🕒 Comme dehors", "auto"], ["❄️ Hiver jour", "hj"], ["🌅 Hiver soir", "hs"], ["🌌 Hiver nuit", "hn"], ["☀️ Été jour", "ej"], ["🌇 Été soir", "es"], ["✨ Été nuit", "en"], ["🏔️ Ancien décor", "ancien"]], mettreDecor);
     setTimeout(() => mettreDecor(L.get("decor", "auto")).catch(() => {}), 1200);
     const actions = [
-      ["🐰 L'arrivée de Lapinouchou (le 28)", () => { if (pret() && window.histoireLapin) { window.H_PASSER = 1; histoireLapin.jouer(); } }],
+      ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
       ["🎮 Le jeu 3D : Hector au village", () => { if (pret() && window.villageJeu) villageJeu.ouvrir(); }],
       ["🌙 Le jeu 3D, la nuit", () => { if (pret() && window.villageJeu) villageJeu.ouvrir([1, 0]); }],
       ["🏡 Le décor vivant : le village", () => { if (pret()) barreDecor(); }],
