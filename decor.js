@@ -96,7 +96,7 @@ void main(){vec2 u=p;u.y+=dy;if(u.y>.985)u.y=1.97-u.y;float pf=texture2D(P,clamp
     ["J", "N", "M", "P", "C"].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[x]); gl.uniform1i(u(x), i); });
     gl.uniform4f(u("r"), W, H, R.x, R.k); gl.uniform1f(u("dy"), -R.y / R.k / HI); gl.uniform1f(u("t"), t); gl.uniform1f(u("n"), nuit); gl.uniform1f(u("c"), soir); gl.uniform1f(u("ete"), saison === "ete" ? 1 : 0); gl.uniform2f(u("par"), glisse[0] / LI, glisse[1] / HI);
     gl.bindBuffer(gl.ARRAY_BUFFER, pr.b); const a = gl.getAttribLocation(pr.p, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if (peintre) peintre(gl, { W, H, dpr, R, glisse, nuit, soir, t }); // les enfants, au fond
+    if (peintre) peintre(gl, { W, H, dpr, R, glisse, nuit, soir, t, gen }); // les enfants, au fond
     const n = bouger(t, W, H, dpr); if (!n) return; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(ps.p); gl.uniform2f(ps.u("s"), cv.width, cv.height); gl.uniform1f(ps.u("n"), nuit); gl.uniform1f(ps.u("c"), soir);
     gl.bindBuffer(gl.ARRAY_BUFFER, ps.b); gl.bufferData(gl.ARRAY_BUFFER, tampon.subarray(0, n * 8), gl.DYNAMIC_DRAW); const x = gl.getAttribLocation(ps.p, "a"), y = gl.getAttribLocation(ps.p, "b"); gl.enableVertexAttribArray(x); gl.enableVertexAttribArray(y); gl.vertexAttribPointer(x, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(y, 4, gl.FLOAT, false, 32, 16); gl.drawArrays(gl.POINTS, 0, n);
   }
@@ -104,29 +104,37 @@ void main(){vec2 u=p;u.y+=dy;if(u.y>.985)u.y=1.97-u.y;float pf=texture2D(P,clamp
   const calme = () => { try { return Date.now() - derniereActivite > 9e4; } catch { return false; } }; // Aaron ne joue plus : il ralentit, pour la batterie
   let finesse = Math.min(2, devicePixelRatio || 1), lents = 0, comptes = 0;
   function boucle(ms) {
-    if (!marche) return; requestAnimationFrame(boucle); const ecoule = ms - der; if (ecoule < (calme() ? 62 : 31)) return; const dt = Math.min(.1, ecoule / 1000); der = ms; if (document.hidden || (occupe() && prete)) return;
+    if (!marche) return; raf = requestAnimationFrame(boucle); const ecoule = ms - der; if (ecoule < (calme() ? 62 : 31)) return; const dt = Math.min(.1, ecoule / 1000); der = ms; if (document.hidden || (occupe() && prete)) return;
     if (ecoule < 400 && !calme()) { comptes++; if (ecoule > 52) lents++; if (comptes >= 90) { if (lents > 35 && finesse > 1) finesse = Math.max(1, finesse - .5); comptes = lents = 0; } } // le téléphone peine : un dessin plus léger
     const [n, s] = ambiance(), v = force ? 1.6 : .2; nuit += Math.max(-dt * v, Math.min(dt * v, n - nuit)); soir += Math.max(-dt * v, Math.min(dt * v, s - soir)); document.body.classList.toggle("village-nuit", nuit > .5);
     const mx = window.marmotte3D && marmotte3D.ouX ? marmotte3D.ouX() : 0, tt = (ms - t0) / 1000; const but = [Math.sin(tt * .22) * 5 - mx * 34, Math.sin(tt * .17 + 1) * 2.2]; glisse = glisse.map((g, i) => g + (but[i] - g) * Math.min(1, dt * 2)); // le lointain glisse doucement, surtout quand Marmotte marche
     dessine(tt);
   }
-  async function ouvrir() {
-    if (actif || echec) return !echec; actif = true;
-    try {
-      if (!cv) {
-        cv = document.createElement("canvas"); cv.id = "decor-vivant"; cv.setAttribute("aria-hidden", "true"); const st = document.createElement("style");
-        st.textContent = "#decor-vivant{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0;transition:opacity .9s}body.village #decor-vivant{opacity:1}body.village #ecole-loin{display:none!important}"; document.head.appendChild(st); document.body.insertBefore(cv, document.body.firstChild);
-        gl = cv.getContext("webgl", { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" }); if (!gl) throw new Error("décor : pas de WebGL");
-        pr = programme(VS, FS); ps = programme(VP, FP); pr.b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pr.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); ps.b = gl.createBuffer();
-        const [m, p, c] = await Promise.all([image("masque.webp"), image("masque2.webp"), image("nuages.webp")]); tex.M = texture(m); tex.P = texture(p); tex.C = texture(c);
-        cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); marche = actif = false; document.body.classList.remove("village", "village-nuit"); }); // on retombe sur l'ancien décor
-      }
-      const s = (force && force.saison) || saisonDu(new Date()); if (s !== saison) await chargerSaison(s); [nuit, soir] = ambiance();
-      if (!actif) return false; if (!marche) { marche = true; der = 0; requestAnimationFrame(boucle); } dessine((performance.now() - t0) / 1000); document.body.classList.add("village"); prete = true; return true;
-    } catch (e) { console.warn(String(e)); echec = !gl; actif = marche = false; document.body.classList.remove("village"); return false; }
+  let voulu = false, construit = false, perduA = 0, gen = 0, raf = 0, reussi = false; // si l'iPhone reprend l'affichage (longue absence), on redessine tout au retour
+  async function construire() {
+    pr = programme(VS, FS); ps = programme(VP, FP); pr.b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pr.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); ps.b = gl.createBuffer();
+    const [m, p, c] = await Promise.all([image("masque.webp"), image("masque2.webp"), image("nuages.webp")]); tex.M = texture(m); tex.P = texture(p); tex.C = texture(c); tex.J = tex.N = saison = null; gen++; construit = true;
   }
-  function fermer() { actif = marche = false; document.body.classList.remove("village", "village-nuit"); }
+  function toile() {
+    if (!document.getElementById("decor-style")) { const st = document.createElement("style"); st.id = "decor-style"; st.textContent = "#decor-vivant{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0;transition:opacity .9s}body.village #decor-vivant{opacity:1}body.village #ecole-loin{display:none!important}"; document.head.appendChild(st); }
+    const c = cv = document.createElement("canvas"); c.id = "decor-vivant"; c.setAttribute("aria-hidden", "true"); document.body.insertBefore(c, document.body.firstChild); construit = false;
+    gl = c.getContext("webgl", { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" }); if (!gl) throw new Error("décor : pas de WebGL");
+    c.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (c !== cv) return; construit = marche = actif = prete = false; perduA = Date.now(); document.body.classList.remove("village", "village-nuit"); }); // en attendant, l'ancien décor
+    c.addEventListener("webglcontextrestored", () => { if (c !== cv) return; perduA = 0; if (voulu) ouvrir(); });
+  }
+  async function ouvrir() {
+    voulu = true; if (actif || echec) return !echec; if (gl && cv && gl.isContextLost()) return false; actif = true;
+    try {
+      if (!cv) toile(); const ici = cv; if (!construit) await construire(); if (ici !== cv || gl.isContextLost()) throw new Error("décor : affichage perdu");
+      const s = (force && force.saison) || saisonDu(new Date()); if (s !== saison) await chargerSaison(s); [nuit, soir] = ambiance(); if (gl.isContextLost()) throw new Error("décor : affichage perdu");
+      if (!actif) return false; if (!marche) { marche = true; der = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(boucle); } dessine((performance.now() - t0) / 1000); document.body.classList.add("village"); prete = reussi = true; return true;
+    } catch (e) { console.warn(String(e)); echec = !gl && !reussi; actif = marche = false; document.body.classList.remove("village"); return false; }
+  }
+  setInterval(() => { // l'affichage n'est pas revenu tout seul : une toile neuve
+    if (!voulu || actif || echec || document.hidden || !perduA || Date.now() - perduA < 6000) return; if (!gl || gl.isContextLost()) { if (cv) cv.remove(); cv = gl = null; } perduA = Date.now(); ouvrir();
+  }, 3000);
+  function fermer() { voulu = actif = marche = false; document.body.classList.remove("village", "village-nuit"); }
   async function forcer(f) { force = f; if (!actif) return ouvrir(); const s = (f && f.saison) || saisonDu(new Date()); if (s !== saison) await chargerSaison(s); return true; }
   setInterval(() => { if (actif && !force && saisonDu(new Date()) !== saison) chargerSaison(saisonDu(new Date())).catch(() => {}); }, 6e5);
-  window.decorVivant = { ouvrir, fermer, forcer, peintre: (f) => { peintre = f; }, repere: () => R, actif: () => actif && prete, etat: () => ({ actif, saison, nuit: +nuit.toFixed(2), soir: +soir.toFixed(2), R, n: objets.length }), _: { hauteurSoleil, saisonDu, ambiance, finesse: () => finesse } };
+  window.decorVivant = { ouvrir, fermer, forcer, peintre: (f) => { peintre = f; }, repere: () => R, actif: () => actif && prete, etat: () => ({ actif, saison, nuit: +nuit.toFixed(2), soir: +soir.toFixed(2), R, n: objets.length }), _: { hauteurSoleil, saisonDu, ambiance, finesse: () => finesse, gl: () => gl } };
 })();

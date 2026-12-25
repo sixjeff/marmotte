@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fabrique atelier/index.html : copie d'essai de l'app pour Papoume (icône « Atelier »).
+"""Fabrique atelier/index.html : copie d'essai de l'app (icône « Atelier »).
 Rien n'y est enregistré pour de vrai : Marmotte répond en mode essai, et tout ce qui écrirait
 dans la base (étoiles, temps, jeux, leçons d'Hector, annonces…) reste dans le téléphone.
 À relancer après chaque modification de index.html :  python3 faire_atelier.py
@@ -26,6 +26,8 @@ rep('const r = await fetch("index.html?maj=" + Date.now()', 'const r = await fet
 rep('location.replace("./?v=" + Date.now())', 'location.replace("atelier/?v=" + Date.now())')
 # mémoire du téléphone séparée de la vraie app
 s = s.replace('localStorage.getItem("marmotte." + k)', 'localStorage.getItem("atelier." + k)').replace('localStorage.setItem("marmotte." + k', 'localStorage.setItem("atelier." + k')
+# le jeu 3D et l'histoire, chargés d'avance pour les essais (l'app, elle, ne les charge que le jour du voyage)
+rep('<script type="module" src="echelles.js?v=3"></script>', '<script type="module" src="village3d.js?v=6"></script>\n<script type="module" src="histoire.js?v=4"></script>\n<script type="module" src="echelles.js?v=3"></script>')
 # le filet de sécurité, avant tout autre script
 rep("</head>", "<script>" + (ICI / "atelier" / "atelier.js").read_text() + "</script>\n</head>")
 

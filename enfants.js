@@ -10,7 +10,7 @@
     flocon: { x: 179, y: 811.7, t: 68, pente: .08, loin: .37, feu: .3 } };
   const SAUT = .35; // un saut reste tout petit : leurs pattes ne quittent presque pas la neige
   const NOTES = { lapin: [784, 1047], filou: [698, 880], praline: [880, 1175], piquou: [587, 740], flocon: [659, 831] };
-  let J = null, gl = null, pr = null, tampon = null, tx = null, der = 0, prets = false, demande = false, enClasse = false, force = null; const E = {}, balles = [], poufs = [];
+  let J = null, gl = null, pr = null, tampon = null, tx = null, der = 0, prets = false, demande = false, maGen = 0, enClasse = false, force = null; const E = {}, balles = [], poufs = [];
 
   // ---------- chacun son mouvement ----------
   const anim = (e) => J[e.id].a[e.nom];
@@ -77,7 +77,7 @@
     if (alpha <= .01 || N > 60) return; const [u, w, a, b] = c, X = [x, x + l], Y = [y, y + t], U = m ? [(u + a) / 2048, u / 2048] : [u / 2048, (u + a) / 2048], V = [w / 1024, (w + b) / 1024]; let i = N++ * 48; for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) { D[i++] = X[p]; D[i++] = Y[q]; D[i++] = U[p]; D[i++] = V[q]; D[i++] = alpha; D[i++] = feu; D[i++] = bas ? bas(X[p], Y[q]) : 1; D[i++] = 0; }
   }
   function peindre(g, o) { // o : ce que le décor sait (place de l'image, glissement, nuit, crépuscule, temps)
-    if (!prets) { if (!demande) charger(g); return; } const dt = borne(o.t - der, 0, .1); der = o.t; maj(dt); N = 0; const { R, glisse, dpr } = o, k = R.k * dpr, X = (x, l) => (R.x + (x - glisse[0] * l) * R.k) * dpr, Y = (y, l) => (R.y + (y - glisse[1] * l) * R.k) * dpr, P = J._;
+    if (o.gen !== maGen) { maGen = o.gen; prets = demande = false; } if (!prets) { if (!demande) charger(g); return; } const dt = borne(o.t - der, 0, .1); der = o.t; maj(dt); N = 0; const { R, glisse, dpr } = o, k = R.k * dpr, X = (x, l) => (R.x + (x - glisse[0] * l) * R.k) * dpr, Y = (y, l) => (R.y + (y - glisse[1] * l) * R.k) * dpr, P = J._;
     for (const e of Object.values(E)) {
       if (e.vu <= .01) continue; const x = e.x + e.dx, y = e.y + e.dx * e.pente, sx = X(x, e.loin), sy = Y(y, e.loin), A = anim(e), f = A.b ? Math.floor(e.ta / A.d * A.f.length) % A.f.length : Math.min(A.f.length - 1, Math.round(e.ta / A.d * (A.f.length - 1))), c = A.f[f], s = e.t / J[e.id].h * k, air = Math.max(0, c[5] - c[3]), H = e.t * k;
       const leve = air * s * SAUT, om = P.ombre, ol = H * .84 * (1 - leve / H * 1.5), oh = H * .23; if (e.cache < .5) carre(om, sx - ol / 2, sy + H * .012 - oh / 2, ol, oh, false, e.vu * (1 - e.cache * 2) * (1 - o.nuit * .35), 0);
@@ -90,14 +90,14 @@
     g.bindBuffer(g.ARRAY_BUFFER, tampon); g.bufferData(g.ARRAY_BUFFER, D.subarray(0, N * 48), g.DYNAMIC_DRAW); for (const [l, d] of [[pr.a, 0], [pr.b, 16]]) { g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 4, g.FLOAT, false, 32, d); } g.drawArrays(g.TRIANGLES, 0, N * 6);
   }
   async function charger(g) {
-    demande = true; gl = g;
+    demande = true; gl = g; const o0 = maGen;
     try {
       const [j, i] = await Promise.all([fetch("decor/enfants.json?v=1").then((r) => r.json()), new Promise((ok, non) => { const m = new Image(); m.onload = () => ok(m); m.onerror = () => non(new Error("enfants.webp")); m.src = "decor/enfants.webp?v=1"; })]); if (gl.isContextLost()) return; J = j;
       const p = gl.createProgram(); for (const [ty, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("enfants : " + gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("enfants : " + gl.getProgramInfoLog(p));
       pr = { p, a: gl.getAttribLocation(p, "a"), b: gl.getAttribLocation(p, "b"), u: { T: gl.getUniformLocation(p, "T"), s: gl.getUniformLocation(p, "s"), n: gl.getUniformLocation(p, "n"), c: gl.getUniformLocation(p, "c") } }; tampon = gl.createBuffer(); D = new Float32Array(61 * 48);
       tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
       for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
-      installer(); prets = true;
+      if (!E.flocon) installer(); if (o0 === maGen) prets = true;
     } catch (e) { console.warn("enfants : " + e); }
   }
 

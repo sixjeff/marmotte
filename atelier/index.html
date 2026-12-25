@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Atelier</title>
+<meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Atelier">
@@ -445,7 +446,7 @@ window.MODE_ATELIER = true;
       case "hector_lecon_faite": force.hector = null; if (!appriseIci.includes(a.nom)) appriseIci.push(a.nom); return rep(connues()); // retenue jusqu'à la fermeture, jamais dans la vraie base
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
       case "nouveau_jeu_fait": force.nouveauJeu = null; return rep(true);
-      case "annonce_a_faire": { const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
+      case "annonce_a_faire": { if (a.nom === "voyage" && window.voyage && voyage.essai) return rep(!L.get("annonces", []).includes("voyage")); const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
       case "annonce_faite": L.set("annonces", L.get("annonces", []).concat(a.nom)); return rep(true);
       case "annonce_libre": return rep(null);
       case "temps_sync": {
@@ -503,7 +504,7 @@ window.MODE_ATELIER = true;
       try { if (reco) reco.abort(); } catch {}
       try { speechSynthesis.cancel(); } catch {} try { lecteur.pause(); } catch {}
       try { histoireEnCours = false; ecouteAuto = false; } catch {}
-      try { if (window.hectorTest) hectorTest.reset(); } catch {}
+      try { if (window.hectorTest) hectorTest.reset(); } catch {} try { voyage.essai = false; window.H_PASSER = 0; } catch {}
       try { setEtat("repos"); } catch {}
       return true;
     };
@@ -541,6 +542,7 @@ window.MODE_ATELIER = true;
     setTimeout(() => mettreDecor(L.get("decor", "auto")).catch(() => {}), 1200);
     const actions = [
       ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
+      ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await voyage.preparer(); reveiller(); }],
       ["🎮 Le jeu 3D : Hector au village", () => { if (pret() && window.villageJeu) villageJeu.ouvrir(); }],
       ["🌙 Le jeu 3D, la nuit", () => { if (pret() && window.villageJeu) villageJeu.ouvrir([1, 0]); }],
       ["🏡 Le décor vivant : le village", () => { if (pret()) barreDecor(); }],
@@ -601,8 +603,8 @@ window.MODE_ATELIER = true;
       ["✨ La magie du Père Noël (elle marche !)", () => noel("2026-12-25T08:30", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
       ["🐾 Voir le mouvement suivant", async () => { if (!pret()) return; const L = [["rit", "rire"], ["calin", "câlin"], ["etire", "s'étirer et bâiller"], ["epaules", "hausser les épaules"], ["ramasse", "ramasser"], ["marche", "marcher"], ["dort", "s'endormir, puis se réveiller"]], i = window.__mv = ((window.__mv ?? -1) + 1) % L.length; dire("Mouvement : " + L[i][1]); if (L[i][0] === "marche") marmotte3D.promenade([-.32, .32]); else if (L[i][0] === "dort") { marmotte3D.etat("dodo"); setTimeout(() => marmotte3D.etat("repos"), 11000); } else marmotte3D.une(L[i][0]); }],
       ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true })],
-      ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "C", faits: {} })],
-      ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
+      ["🏫 École 1 : l'annonce et les horaires (29 déc.)", () => ecole("2026-12-29T10:00", { horaires: null, zone: "C", faits: {} })],
+      ["🏫 École 2 : Madame Noisette dit oui (30 déc.)", () => ecole("2026-12-30T10:00", { faits: { annonce: 1, horaires: "2026-12-29" } })],
       ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],
       ["🌅 École 4 : le matin de la rentrée", () => ecole("2027-01-04T07:45", {})],
       ["👩‍🏫 École 5 : pendant la classe", () => ecole("2027-01-04T10:00", {}, true)],
@@ -653,7 +655,7 @@ window.MODE_ATELIER = true;
 </script>
 </head>
 <body>
-<script src="verrou.js?v=1"></script>
+<script src="verrou2.js?v=1"></script>
 <svg class="montagnes" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
   <polygon points="0,200 0,120 70,40 130,110 190,30 270,120 330,60 400,110 400,200" fill="#cfe6d2"/>
   <polygon points="70,40 90,63 80,60 70,70 60,62 52,61" fill="#fff"/>
@@ -1182,7 +1184,7 @@ function ennui() {
   const libres = ennuiPhrases.filter((x) => !vus.t.includes(x));
   if (!libres.length) return;
   const t = libres[Math.floor(Math.random() * libres.length)];
-  vus.t.push(t); store.set("ennuiVus", vus); dire(t);
+  vus.t.push(t); store.set("ennuiVus", vus); dire(window.voyage && voyage.fait() ? t.replace(/terrier/g, "chalet") : t); // au village, elle habite un chalet
 }
 chargerEnnui(); setInterval(ennui, 60000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") chargerEnnui(); });
@@ -1271,7 +1273,7 @@ const CHRONO_REDIT = ["Je t'explique encore : quand tu vas te brosser les dents,
   "Pas de souci, je recommence : avant de te brosser les dents, tu me dis « Mets-moi un chronomètre de 3 minutes », et moi je compte pour toi ! C'est bon, tu as compris ?"];
 const CHRONO_PAPOUME = "Oh, j'allais oublier ! J'ai fabriqué un chronomètre magique pour tes dents. Demande à Papoume de t'expliquer comment il marche : je lui ai envoyé un email !";
 var annonceChronoVue = false;
-async function annonceChrono() { // une seule fois : Marmotte annonce le chrono et renvoie vers Papoume (qui a reçu l'explication)
+async function annonceChrono() { // une seule fois : Marmotte annonce le chrono
   if (annonceChronoVue) return false; annonceChronoVue = true;
   let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "chrono" })) === true; } catch { annonceChronoVue = false; }
   if (!afaire) return false;
@@ -1294,7 +1296,7 @@ async function annonceDino(nom, texte) { // une seule fois, quand Hector est là
   return true;
 }
 var annonceLibreVue = false;
-async function annonceLibre() { // phrase posée par Papoume dans la base : dite une seule fois, puis effacée
+async function annonceLibre() { // phrase posée dans la base : dite une seule fois, puis effacée
   if (annonceLibreVue) return false; annonceLibreVue = true;
   let t = null; try { t = await rpcAvec("annonce_libre", {}); } catch { annonceLibreVue = false; }
   if (typeof t !== "string" || !t.trim()) { annonceLibreVue = false; return false; } // rien à dire
@@ -1303,7 +1305,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (window.annonceTele && await window.annonceTele()) || (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (window.annonceVoyage && await window.annonceVoyage()) || (window.annonceTele && await window.annonceTele()) || (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1876,7 +1878,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-voix-v67"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-26-voyage-v68"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -4073,15 +4075,16 @@ $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
 <script src="noel.js?v=13"></script>
-<script src="ecole3.js?v=3"></script>
+<script src="ecole4.js?v=1"></script>
 <script src="armoire.js?v=1"></script>
 <script src="tele.js?v=6"></script>
 <script src="chemin.js?v=1"></script>
 <script src="lettre.js?v=1"></script>
-<script src="decor.js?v=2"></script>
-<script src="enfants.js?v=1"></script>
-<script type="module" src="village3d.js?v=5"></script>
-<script type="module" src="histoire.js?v=3"></script>
+<script src="decor.js?v=3"></script>
+<script src="enfants.js?v=2"></script>
+<script src="voyage.js?v=1"></script>
+<script type="module" src="village3d.js?v=6"></script>
+<script type="module" src="histoire.js?v=4"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>

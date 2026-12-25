@@ -48,7 +48,7 @@ window.MODE_ATELIER = true;
       case "hector_lecon_faite": force.hector = null; if (!appriseIci.includes(a.nom)) appriseIci.push(a.nom); return rep(connues()); // retenue jusqu'à la fermeture, jamais dans la vraie base
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
       case "nouveau_jeu_fait": force.nouveauJeu = null; return rep(true);
-      case "annonce_a_faire": { const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
+      case "annonce_a_faire": { if (a.nom === "voyage" && window.voyage && voyage.essai) return rep(!L.get("annonces", []).includes("voyage")); const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
       case "annonce_faite": L.set("annonces", L.get("annonces", []).concat(a.nom)); return rep(true);
       case "annonce_libre": return rep(null);
       case "temps_sync": {
@@ -106,7 +106,7 @@ window.MODE_ATELIER = true;
       try { if (reco) reco.abort(); } catch {}
       try { speechSynthesis.cancel(); } catch {} try { lecteur.pause(); } catch {}
       try { histoireEnCours = false; ecouteAuto = false; } catch {}
-      try { if (window.hectorTest) hectorTest.reset(); } catch {}
+      try { if (window.hectorTest) hectorTest.reset(); } catch {} try { voyage.essai = false; window.H_PASSER = 0; } catch {}
       try { setEtat("repos"); } catch {}
       return true;
     };
@@ -144,6 +144,7 @@ window.MODE_ATELIER = true;
     setTimeout(() => mettreDecor(L.get("decor", "auto")).catch(() => {}), 1200);
     const actions = [
       ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
+      ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await voyage.preparer(); reveiller(); }],
       ["🎮 Le jeu 3D : Hector au village", () => { if (pret() && window.villageJeu) villageJeu.ouvrir(); }],
       ["🌙 Le jeu 3D, la nuit", () => { if (pret() && window.villageJeu) villageJeu.ouvrir([1, 0]); }],
       ["🏡 Le décor vivant : le village", () => { if (pret()) barreDecor(); }],
@@ -204,8 +205,8 @@ window.MODE_ATELIER = true;
       ["✨ La magie du Père Noël (elle marche !)", () => noel("2026-12-25T08:30", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true })],
       ["🐾 Voir le mouvement suivant", async () => { if (!pret()) return; const L = [["rit", "rire"], ["calin", "câlin"], ["etire", "s'étirer et bâiller"], ["epaules", "hausser les épaules"], ["ramasse", "ramasser"], ["marche", "marcher"], ["dort", "s'endormir, puis se réveiller"]], i = window.__mv = ((window.__mv ?? -1) + 1) % L.length; dire("Mouvement : " + L[i][1]); if (L[i][0] === "marche") marmotte3D.promenade([-.32, .32]); else if (L[i][0] === "dort") { marmotte3D.etat("dodo"); setTimeout(() => marmotte3D.etat("repos"), 11000); } else marmotte3D.une(L[i][0]); }],
       ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true })],
-      ["🏫 École 1 : l'annonce et les horaires (28 déc.)", () => ecole("2026-12-28T10:00", { horaires: null, zone: "C", faits: {} })],
-      ["🏫 École 2 : Madame Noisette dit oui (29 déc.)", () => ecole("2026-12-29T10:00", { faits: { annonce: 1, horaires: "2026-12-28" } })],
+      ["🏫 École 1 : l'annonce et les horaires (29 déc.)", () => ecole("2026-12-29T10:00", { horaires: null, zone: "C", faits: {} })],
+      ["🏫 École 2 : Madame Noisette dit oui (30 déc.)", () => ecole("2026-12-30T10:00", { faits: { annonce: 1, horaires: "2026-12-29" } })],
       ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],
       ["🌅 École 4 : le matin de la rentrée", () => ecole("2027-01-04T07:45", {})],
       ["👩‍🏫 École 5 : pendant la classe", () => ecole("2027-01-04T10:00", {}, true)],
