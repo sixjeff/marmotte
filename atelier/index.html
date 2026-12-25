@@ -547,7 +547,7 @@ window.MODE_ATELIER = true;
     // la lettre du lutin se relit dans les coffres, comme dans l'app
     setTimeout(() => { const l = document.getElementById("pli-relire"); if (!l || !window.courrier) return; l.hidden = false; l.textContent = "🧝 Relire la lettre du lutin"; l.addEventListener("click", async (e) => { e.stopImmediatePropagation(); document.getElementById("tresor").classList.remove("ouvert"); if (!pret()) return; await courrier.essai(); fin(); }, true); }, 3000);
     // comment la voix de l'iPhone lit le prénom : on compare, la bulle écrit toujours « Aaron »
-    const barrePrenom = () => barre("atl-prenom", [["1 · Aarone", "Aarone"], ["2 · Aaronne", "Aaronne"], ["3 · Aaroneu", "Aaroneu"], ["Avant", "Aaron"]], async (cle) => { window.PRENOM_LU = cle; const t = "Coucou Aaron ! Aaron, tu viens jouer avec moi ? Je t'aime très fort, Aaron !"; try { speechSynthesis.cancel(); } catch {} setEtat("parle"); dire(t); await jouer(null, t); fin(); });
+    const barrePrenom = () => barre("atl-prenom", [["1 · Arone", "Arone"], ["2 · Aronne", "Aronne"], ["3 · Aharone", "Aharone"], ["4 · Haronne", "Haronne"], ["5 · Aroneu", "Aroneu"], ["Aarone", "Aarone"]], async (cle) => { window.PRENOM_LU = cle; const t = "Coucou Aaron ! Aaron, tu viens jouer avec moi ? Je t'aime très fort, Aaron !"; try { speechSynthesis.cancel(); } catch {} setEtat("parle"); dire(t); await jouer(null, t); fin(); });
     const actions = [
       ["🗣️ Écouter Marmotte dire « Aaron »", () => { if (pret()) barrePrenom(); }],
       ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
@@ -1449,8 +1449,8 @@ function choisirVoix() {
 }
 if ("speechSynthesis" in window) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; }
 
-// la voix de l'iPhone lit « Aaron » comme « arond » : on lui donne « Aarone », et la bulle garde « Aaron »
-window.PRENOM_LU = "Aarone";
+// la voix de l'iPhone lit « Aaron » comme « arond » : on lui donne « Arone » (« Aarone » donne « aérone »), et la bulle garde « Aaron »
+window.PRENOM_LU = "Arone";
 function parler(texte) {
   const lu = String(texte).replace(/\bAaron\b/gi, window.PRENOM_LU), plus = window.PRENOM_LU.length - 5, place = (i) => i - plus * (lu.slice(0, i).split(window.PRENOM_LU).length - 1); // place : le même endroit dans la bulle
   return new Promise((ok) => {
@@ -1891,7 +1891,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-aarone-v73"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-prenom-v74"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
