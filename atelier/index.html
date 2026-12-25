@@ -539,6 +539,8 @@ window.MODE_ATELIER = true;
     const barreDecor = () => barre("atl-decor", [["🕒 Comme dehors", "auto"], ["❄️ Hiver jour", "hj"], ["🌅 Hiver soir", "hs"], ["🌌 Hiver nuit", "hn"], ["☀️ Été jour", "ej"], ["🌇 Été soir", "es"], ["✨ Été nuit", "en"], ["🏔️ Ancien décor", "ancien"]], mettreDecor);
     setTimeout(() => mettreDecor(L.get("decor", "auto")).catch(() => {}), 1200);
     const actions = [
+      ["🎮 Le jeu 3D : Hector au village", () => { if (pret() && window.villageJeu) villageJeu.ouvrir(); }],
+      ["🌙 Le jeu 3D, la nuit", () => { if (pret() && window.villageJeu) villageJeu.ouvrir([1, 0]); }],
       ["🏡 Le décor vivant : le village", () => { if (pret()) barreDecor(); }],
       ["🦖 Les nouveaux mouvements d'Hector", () => { if (pret()) barreHector(); }],
       ["🦖 Écouter la prochaine leçon d'Hector", async () => {
@@ -1872,7 +1874,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-decor-v60"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-village-v61"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -4068,6 +4070,7 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="chemin.js?v=1"></script>
 <script src="lettre.js?v=1"></script>
 <script src="decor.js?v=1"></script>
+<script type="module" src="village3d.js?v=1"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>
