@@ -11,6 +11,7 @@
 #lunes-b.brille{animation:lunBal 1.5s ease-in-out infinite;opacity:1!important}@keyframes lunBal{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) scale(1.08)}}
 #lunes-b i{position:absolute;right:-7px;top:-7px;width:30px;height:30px;display:none}#lunes-b.brille i{display:block;animation:lunHalo 1.2s ease-in-out infinite}
 @media (max-height:700px){#lunes-b{left:5px;bottom:194px;width:66px;height:69px}}
+body:has(#lunes-b:not([hidden])) #vocal-btn{left:auto;right:14px;bottom:214px} /* la pancarte a pris sa place : le message vocal passe à droite */
 #lunes{position:fixed;z-index:30;inset:0;overflow:hidden;background:#0a1740 center bottom/cover;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s;touch-action:manipulation}
 #lunes.ouvert{opacity:1;visibility:visible;transition:opacity .35s}
 #lunes .cadre{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:calc(var(--u)*390);height:calc(var(--u)*720)}

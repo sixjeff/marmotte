@@ -463,19 +463,19 @@ window.MODE_ATELIER = true;
       case "dames_partie": case "uno_partie": case "chevaux_partie": case "oie_partie": case "echelles_partie":
         if (a.etat != null) { L.set(nom, a.etat); return rep(true); }
         return rep(L.get(nom, null));
-      case "garde_robe": if (a.choix) L.set("garde_robe", a.choix); return rep(L.get("garde_robe", {}));
+      case "garde_robe": { if (a.choix) { L.set("garde_robe", a.choix); return rep(a.choix); } const g = L.get("garde_robe", null); return rep(g || (await json()) || {}); } // à l'ouverture : ses habits du moment (lecture)
       case "dino_nourri": return rep({ grandi: false });
       case "dino_eclore": return rep(true);
       case "lutin_attrape": { const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ ok: true, etoiles: e }); }
       case "oie_cadeau": { if (L.get("cadeauOie", false)) return rep({ etoile: false }); L.set("cadeauOie", true); const e = L.get("etoiles", 10) + 1; L.set("etoiles", e); return rep({ etoile: true, etoiles: e }); }
       case "appel_pn_etat": { const r = await json(); return rep(Object.assign({}, r || {}, { actif: !!(r && r.chemin) })); } // dans l'Atelier, le crédit est toujours là
       case "appel_pn_fait": { const p = !!a.complet && !L.get("appelVu", false); if (a.complet) L.set("appelVu", true); return rep({ premiere: p }); }
-      case "vocal_etat": { const r = await json(); return rep(Object.assign({}, r || {}, { actif: !!(force.vocal && r && r.chemin), annonce_faite: L.get("vocalDit", false), ecoute: L.get("vocalLu", false) })); }
+      case "vocal_etat": { const r = await json(); if (!force.vocal) return rep(r || { actif: false }); return rep(Object.assign({}, r || {}, { actif: !!(r && r.chemin), annonce_faite: L.get("vocalDit", false), ecoute: L.get("vocalLu", false) })); }
       case "vocal_annonce": if (L.get("vocalDit", false)) return rep(false); L.set("vocalDit", true); return rep(true);
       case "vocal_ecoute": L.set("vocalLu", true); return rep(true);
       case "ticket_etat": return rep(Object.assign({ actif: !!force.ticket, annonce_faite: L.get("ticketFait", false) }, TICKET));
       case "ticket_fait": if (L.get("ticketFait", false)) return rep(false); L.set("ticketFait", true); return rep(true);
-      case "noel_etat": return rep(L.get("noel", OUVERTS));
+      case "noel_etat": { const n = L.get("noel", null); return rep(n || (await json()) || OUVERTS); } // les vrais cadeaux déjà ouverts (lecture)
       case "noel_ouvert": { const n = L.get("noel", OUVERTS); n[a.nom] = true; L.set("noel", n); return rep(n); }
       case "ecole_etat": return rep(L.get("ecole", { horaires: null, zone: "C", faits: {} }));
       case "ecole_fait": { const e = L.get("ecole", { horaires: null, zone: "C", faits: {} }); e.faits[a.nom] = quand().j; L.set("ecole", e); return rep(true); }
@@ -540,9 +540,14 @@ window.MODE_ATELIER = true;
     const mettreDecor = async (cle) => { if (!window.decorVivant) return; L.set("decor", cle); const d = DECORS[cle]; if (cle === "ancien") { decorVivant.fermer(); return; } await decorVivant.forcer(d ? { saison: d[0], nuit: d[1], soir: d[2] } : null); };
     const barreDecor = () => barre("atl-decor", [["🕒 Comme dehors", "auto"], ["❄️ Hiver jour", "hj"], ["🌅 Hiver soir", "hs"], ["🌌 Hiver nuit", "hn"], ["☀️ Été jour", "ej"], ["🌇 Été soir", "es"], ["✨ Été nuit", "en"], ["🏔️ Ancien décor", "ancien"]], mettreDecor);
     setTimeout(() => mettreDecor(L.get("decor", "auto")).catch(() => {}), 1200);
+    // la pancarte des dodos est là dès l'ouverture, avec le vrai nombre de dodos
+    const pancarte = async () => { try { const r = await rpcAvec("chemin_etat", { mode: "essai" }); if (r && r.reste >= 0 && !chemin.etat()) await chemin.lire({ reste: r.reste, eteintes: r.total - r.reste }); } catch {} };
+    setTimeout(pancarte, 2600);
+    // la lettre du lutin se relit dans les coffres, comme dans l'app
+    setTimeout(() => { const l = document.getElementById("pli-relire"); if (!l || !window.courrier) return; l.hidden = false; l.textContent = "🧝 Relire la lettre du lutin"; l.addEventListener("click", async (e) => { e.stopImmediatePropagation(); document.getElementById("tresor").classList.remove("ouvert"); if (!pret()) return; await courrier.essai(); fin(); }, true); }, 3000);
     const actions = [
       ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
-      ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await voyage.preparer(); reveiller(); }],
+      ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); chemin.cacher(); await chemin.lire({ reste: 44, eteintes: 2 }); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await voyage.preparer(); reveiller(); }],
       ["🎮 Le jeu 3D : Hector au village", () => { if (pret() && window.villageJeu) villageJeu.ouvrir(); }],
       ["🌙 Le jeu 3D, la nuit", () => { if (pret() && window.villageJeu) villageJeu.ouvrir([1, 0]); }],
       ["🏡 Le décor vivant : le village", () => { if (pret()) barreDecor(); }],
@@ -1878,7 +1883,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-26-voyage-v68"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-26-voyage-v69"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -4078,13 +4083,13 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="ecole4.js?v=1"></script>
 <script src="armoire.js?v=1"></script>
 <script src="tele.js?v=6"></script>
-<script src="chemin.js?v=1"></script>
+<script src="chemin.js?v=2"></script>
 <script src="lettre.js?v=1"></script>
 <script src="decor.js?v=3"></script>
 <script src="enfants.js?v=2"></script>
-<script src="voyage.js?v=1"></script>
+<script src="voyage.js?v=2"></script>
 <script type="module" src="village3d.js?v=6"></script>
-<script type="module" src="histoire.js?v=4"></script>
+<script type="module" src="histoire.js?v=5"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>
