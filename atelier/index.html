@@ -546,7 +546,10 @@ window.MODE_ATELIER = true;
     setTimeout(pancarte, 2600);
     // la lettre du lutin se relit dans les coffres, comme dans l'app
     setTimeout(() => { const l = document.getElementById("pli-relire"); if (!l || !window.courrier) return; l.hidden = false; l.textContent = "🧝 Relire la lettre du lutin"; l.addEventListener("click", async (e) => { e.stopImmediatePropagation(); document.getElementById("tresor").classList.remove("ouvert"); if (!pret()) return; await courrier.essai(); fin(); }, true); }, 3000);
+    // comment la voix de l'iPhone lit le prénom : on compare, la bulle écrit toujours « Aaron »
+    const barrePrenom = () => barre("atl-prenom", [["1 · Aarone", "Aarone"], ["2 · Aaronne", "Aaronne"], ["3 · Aaroneu", "Aaroneu"], ["Avant", "Aaron"]], async (cle) => { window.PRENOM_LU = cle; const t = "Coucou Aaron ! Aaron, tu viens jouer avec moi ? Je t'aime très fort, Aaron !"; try { speechSynthesis.cancel(); } catch {} setEtat("parle"); dire(t); await jouer(null, t); fin(); });
     const actions = [
+      ["🗣️ Écouter Marmotte dire « Aaron »", () => { if (pret()) barrePrenom(); }],
       ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
       ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); chemin.cacher(); await chemin.lire({ reste: 44, eteintes: 2 }); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await surprises.lire(); await voyage.preparer(); reveiller(); }],
       ["🎁 Comme chez Aaron : le 1er janvier", async () => { if (!pret() || !window.jeuHector) return; force.date = "2027-01-01T09:30"; L.set("noel", Object.assign({}, OUVERTS, { smoking: true })); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-29", ok: 1 } }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "jeu_hector").concat("voyage")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); chemin.cacher(); await chemin.lire({ reste: 40, eteintes: 7 }); voyage.reset(); voyage.essai = true; jeuHector.reset(); await surprises.lire(); await voyage.regarder(); jeuHector.essai = true; reveiller(); }],
@@ -1446,14 +1449,17 @@ function choisirVoix() {
 }
 if ("speechSynthesis" in window) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; }
 
+// la voix de l'iPhone lit « Aaron » comme « arond » : on lui donne « Aarone », et la bulle garde « Aaron »
+window.PRENOM_LU = "Aarone";
 function parler(texte) {
+  const lu = String(texte).replace(/\bAaron\b/gi, window.PRENOM_LU), plus = window.PRENOM_LU.length - 5, place = (i) => i - plus * (lu.slice(0, i).split(window.PRENOM_LU).length - 1); // place : le même endroit dans la bulle
   return new Promise((ok) => {
     if (!("speechSynthesis" in window)) return ok();
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(texte);
+    const u = new SpeechSynthesisUtterance(lu);
     u.lang = "fr-FR"; if (voix) u.voice = voix;
     u.pitch = store.get("aigu", 1.6); u.rate = 0.95;
-    u.onboundary = (e) => { img.classList.add("hop"); setTimeout(() => img.classList.remove("hop"), 90); if (window.surMot) try { surMot(e.charIndex || 0); } catch {} };
+    u.onboundary = (e) => { img.classList.add("hop"); setTimeout(() => img.classList.remove("hop"), 90); if (window.surMot) try { surMot(place(e.charIndex || 0)); } catch {} };
     u.onend = u.onerror = () => ok();
     speechSynthesis.speak(u);
     setTimeout(ok, 30000); // sécurité
@@ -1885,7 +1891,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-ecole-v72"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-aarone-v73"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
