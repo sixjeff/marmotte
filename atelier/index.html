@@ -433,6 +433,7 @@ window.MODE_ATELIER = true;
     switch (nom) {
       case "dino_etat": case "jeux_visibles": return vrai(url, opt);
       case "tele_etat": case "tele_pas": if (a.mode !== "essai") return refus(); return vrai(url, opt); // essai de la télé : dans son propre tiroir
+      case "code_etat": case "code_verifier": case "code_choisir": case "code_effacer": case "code_effacer_essai": case "code_oublie": case "code_voir": return a.mode === "essai" ? vrai(url, opt) : refus(); // les codes d'essai ont leur propre tiroir
       case "courrier_etat": return a.mode === "essai" ? vrai(url, opt) : refus(); // lecture de la lettre
       case "courrier_lu": return rep(true);
       case "chemin_etat": return a.mode === "essai" ? vrai(url, opt) : refus(); // lecture des textes
@@ -560,6 +561,8 @@ window.MODE_ATELIER = true;
       ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé ne répond pas. Vérifie qu'elle est allumée."); fin(); }],
       ...[["🌙 Le calendrier, premier matin", { reste: 46, eteintes: 0 }, true], ["🌙 Le calendrier, un matin normal", { reste: 30, eteintes: 16 }], ["🌙 Le calendrier, 3 matins oubliés", { reste: 21, eteintes: 23 }], ["🌙 Le calendrier, déjà fait aujourd'hui", { reste: 30, eteintes: 17 }], ["🌙 Le calendrier, le grand jour", { reste: 0, eteintes: 46 }]].map(([t, f, un]) => [t, async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); chemin.cacher(); await chemin.lire(f); if (!chemin.etat()) { dire("Atelier : le calendrier n'est pas encore prêt."); return; } if (un) await chemin.premier(); fin(); }]),
+      ["🔐 Le code secret : la première fois", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); await verrou.essai("choix"); fin(); }],
+      ["🔐 Le code secret : porte fermée", async () => { await verrou.essai("ferme"); }],
       ["🐾 Marmotte, marche !", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); dire("Regarde, je marche !"); await noelLien.marcher(); fin(); }],
       ["✉️ La lettre du lutin", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!await courrier.essai()) { dire("Atelier : la lettre n'est pas encore prête."); return; } fin(); }],
       ["🎬 Répétition : la vraie vidéo sur la télé", async () => { // comme demain : la télé s'ouvre toute seule
@@ -625,6 +628,7 @@ window.MODE_ATELIER = true;
 </script>
 </head>
 <body>
+<script src="verrou.js?v=1"></script>
 <svg class="montagnes" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
   <polygon points="0,200 0,120 70,40 130,110 190,30 270,120 330,60 400,110 400,200" fill="#cfe6d2"/>
   <polygon points="70,40 90,63 80,60 70,70 60,62 52,61" fill="#fff"/>
@@ -1847,7 +1851,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-marche-v57b"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-code-v57c"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version

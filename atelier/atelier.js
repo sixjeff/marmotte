@@ -38,6 +38,7 @@ window.MODE_ATELIER = true;
     switch (nom) {
       case "dino_etat": case "jeux_visibles": return vrai(url, opt);
       case "tele_etat": case "tele_pas": if (a.mode !== "essai") return refus(); return vrai(url, opt); // essai de la télé : dans son propre tiroir
+      case "code_etat": case "code_verifier": case "code_choisir": case "code_effacer": case "code_effacer_essai": case "code_oublie": case "code_voir": return a.mode === "essai" ? vrai(url, opt) : refus(); // les codes d'essai ont leur propre tiroir
       case "courrier_etat": return a.mode === "essai" ? vrai(url, opt) : refus(); // lecture de la lettre
       case "courrier_lu": return rep(true);
       case "chemin_etat": return a.mode === "essai" ? vrai(url, opt) : refus(); // lecture des textes
@@ -165,6 +166,8 @@ window.MODE_ATELIER = true;
       ["📺 La magie de la télé (étoile filante)", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!(await annonceTele(true))) dire("Atelier : la télé ne répond pas. Vérifie qu'elle est allumée."); fin(); }],
       ...[["🌙 Le calendrier, premier matin", { reste: 46, eteintes: 0 }, true], ["🌙 Le calendrier, un matin normal", { reste: 30, eteintes: 16 }], ["🌙 Le calendrier, 3 matins oubliés", { reste: 21, eteintes: 23 }], ["🌙 Le calendrier, déjà fait aujourd'hui", { reste: 30, eteintes: 17 }], ["🌙 Le calendrier, le grand jour", { reste: 0, eteintes: 46 }]].map(([t, f, un]) => [t, async () => {
         if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); chemin.cacher(); await chemin.lire(f); if (!chemin.etat()) { dire("Atelier : le calendrier n'est pas encore prêt."); return; } if (un) await chemin.premier(); fin(); }]),
+      ["🔐 Le code secret : la première fois", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); await verrou.essai("choix"); fin(); }],
+      ["🔐 Le code secret : porte fermée", async () => { await verrou.essai("ferme"); }],
       ["🐾 Marmotte, marche !", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); dire("Regarde, je marche !"); await noelLien.marcher(); fin(); }],
       ["✉️ La lettre du lutin", async () => { if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); if (!await courrier.essai()) { dire("Atelier : la lettre n'est pas encore prête."); return; } fin(); }],
       ["🎬 Répétition : la vraie vidéo sur la télé", async () => { // comme demain : la télé s'ouvre toute seule
