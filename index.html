@@ -394,6 +394,7 @@
 <style>#m3d:not(.plein){width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important}#scene{overflow:visible}</style>
 </head>
 <body>
+<script src="verrou.js?v=1"></script>
 <svg class="montagnes" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
   <polygon points="0,200 0,120 70,40 130,110 190,30 270,120 330,60 400,110 400,200" fill="#cfe6d2"/>
   <polygon points="70,40 90,63 80,60 70,70 60,62 52,61" fill="#fff"/>
@@ -1616,7 +1617,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-marche-v55d"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-code-v55e"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
