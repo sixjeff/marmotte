@@ -1617,7 +1617,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-code-v55e"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-cartable-v55f"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3282,7 +3282,7 @@ try {
   }
   let sacDos = null; // sur le dos : le modèle avec les bretelles passées sur les épaules
   function placerSac() {
-    const a = objets.cartable; if (!a) return; sc.add(a); a.scale.setScalar(.25); a.position.set(-.56, -.8 + .206, .72); a.rotation.set(0, .3, 0);
+    const a = objets.cartable; if (!a) return; sc.add(a); a.scale.setScalar(.25); a.position.set(0, -.8 + .206, 1.2); a.rotation.set(0, .12, 0); // dans la neige, juste devant elle
     if (sacAuDos && !sacDos) sacDos = affaire("sac", "modeles/cartable_dos.glb?v=1", dos, () => sacAuDos).then((b) => { if (!b) sacDos = null; placerSac(); });
     const porte = sacAuDos && affaires.sac; if (affaires.sac) affaires.sac.visible = !!porte; for (const x of a.children) x.visible = !porte;
   }
