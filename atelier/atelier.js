@@ -89,7 +89,7 @@ window.MODE_ATELIER = true;
   // bandeau + menu d'essais
   document.addEventListener("DOMContentLoaded", () => {
     const st = document.createElement("style");
-    st.textContent = `#atl-band{position:fixed;left:0;right:0;top:0;z-index:9999;opacity:.99;background:#e8590c;color:#fff;font:600 11px -apple-system,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;pointer-events:none}
+    st.textContent = `#atl-band{position:fixed;left:0;right:0;top:0;z-index:9999;opacity:.99;background:#e8590c;color:#fff;font:600 11px -apple-system,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;pointer-events:none}#vil-noix,#vil-fermer{margin-top:16px}
 #atl-btn{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 245px);z-index:9999;width:40px;height:40px;border-radius:50%;border:0;background:#495057;color:#fff;font-size:20px;box-shadow:0 2px 6px #0004}
 #atl-menu{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 292px);z-index:9999;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0005;padding:6px;width:250px;max-height:52vh;overflow:auto;font:15px -apple-system,sans-serif}
 #atl-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 10px;font-size:15px;border-radius:10px}

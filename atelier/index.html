@@ -486,7 +486,7 @@ window.MODE_ATELIER = true;
   // bandeau + menu d'essais
   document.addEventListener("DOMContentLoaded", () => {
     const st = document.createElement("style");
-    st.textContent = `#atl-band{position:fixed;left:0;right:0;top:0;z-index:9999;opacity:.99;background:#e8590c;color:#fff;font:600 11px -apple-system,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;pointer-events:none}
+    st.textContent = `#atl-band{position:fixed;left:0;right:0;top:0;z-index:9999;opacity:.99;background:#e8590c;color:#fff;font:600 11px -apple-system,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;pointer-events:none}#vil-noix,#vil-fermer{margin-top:16px}
 #atl-btn{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 245px);z-index:9999;width:40px;height:40px;border-radius:50%;border:0;background:#495057;color:#fff;font-size:20px;box-shadow:0 2px 6px #0004}
 #atl-menu{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 292px);z-index:9999;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0005;padding:6px;width:250px;max-height:52vh;overflow:auto;font:15px -apple-system,sans-serif}
 #atl-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 10px;font-size:15px;border-radius:10px}
@@ -1874,7 +1874,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-village-v61"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-village-v62"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -4070,7 +4070,7 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="chemin.js?v=1"></script>
 <script src="lettre.js?v=1"></script>
 <script src="decor.js?v=1"></script>
-<script type="module" src="village3d.js?v=1"></script>
+<script type="module" src="village3d.js?v=2"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>
