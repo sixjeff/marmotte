@@ -71,6 +71,8 @@
   /* ----- message vocal du Père Noël ----- */
   #vocal-btn { display:none; position:fixed; z-index:4; left:14px; bottom:228px; width:66px; height:66px; border-radius:18px; border:3px solid #fff; background:linear-gradient(#6fdc7c, #2fae48); font-size:33px; line-height:1; padding:0; box-shadow:0 5px 14px rgba(0,0,0,.28); }
   .vocal-ok #vocal-btn { display:block; }
+  body:has(#lunes-b:not([hidden])) button#vocal-btn { left:auto; right:17px; bottom:199px; width:52px; height:52px; font-size:26px; border-radius:15px; } /* avec la pancarte des dodos : entre les pieds d'Hector et le bouton des jeux, il ne cache personne */
+  @media (max-height:700px) { body:has(#lunes-b:not([hidden])) button#vocal-btn { left:8px; right:auto; bottom:276px; width:46px; height:46px; font-size:23px; } } /* petit téléphone : à gauche du sapin */
   #vocal-btn i { position:absolute; right:-10px; top:-10px; min-width:26px; height:26px; border-radius:13px; background:#ff3b30; color:#fff; font:800 16px/26px system-ui; border:2px solid #fff; }
   .vocal-lu #vocal-btn i { display:none; }
   .vocal-ok:not(.vocal-lu) #vocal-btn { animation:vocalBouge 1.8s ease-in-out infinite; }
@@ -1047,7 +1049,7 @@ async function annonceLibre() { // phrase posée dans la base : dite une seule f
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (window.annonceVoyage && await window.annonceVoyage()) || (window.annonceJeuHector && await window.annonceJeuHector()) || (window.annonceTele && await window.annonceTele()) || (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (window.annonceVoyage && await window.annonceVoyage()) || (window.annonceRentree && await window.annonceRentree()) || (window.annonceJeuHector && await window.annonceJeuHector()) || (window.annonceTele && await window.annonceTele()) || (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1623,7 +1625,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-prenom-v74"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-rentree-v77"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3828,14 +3830,15 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 </script>
 <script src="noel.js?v=13"></script>
 <script src="dates.js?v=1"></script>
-<script src="ecole5.js?v=2"></script>
+<script src="ecole6.js?v=1"></script>
 <script src="armoire.js?v=1"></script>
 <script src="tele.js?v=6"></script>
 <script src="chemin.js?v=2"></script>
 <script src="lettre.js?v=1"></script>
 <script src="decor4.js?v=1"></script>
 <script src="enfants.js?v=2"></script>
-<script src="voyage.js?v=3"></script>
+<script src="voyage4.js?v=1"></script>
+<script src="rentree.js?v=3"></script>
 <script src="jeuhector.js?v=1"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
