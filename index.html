@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Marmotte</title>
+<meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Marmotte">
@@ -105,6 +106,8 @@
   .montagnes { display:none; }
   header { position:relative; z-index:2; width:100%; display:flex; justify-content:center; align-items:center; padding-top:14px; }
   h1 { margin:0; font-size:34px; color:var(--bleu); letter-spacing:1px; text-shadow:0 2px 0 #fff; }
+  body.village h1 { color:#fff; text-shadow:0 2px 0 #2b67a8, 0 0 12px #17458088; transition:color .8s; }
+  body.village-nuit #reglages, body.village-nuit #aide { opacity:.8; }
   #reglages { position:absolute; right:0; top:8px; width:56px; height:56px; border:none; background:none; font-size:28px; opacity:.45; -webkit-touch-callout:none; }
   #scene { position:relative; z-index:1; flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:0; }
   #bulle { flex-shrink:0; min-height:64px; max-width:92%; background:#fff; border-radius:22px; padding:12px 18px; font-size:19px; line-height:1.3; color:#333;
@@ -394,7 +397,7 @@
 <style>#m3d:not(.plein){width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important}#scene{overflow:visible}</style>
 </head>
 <body>
-<script src="verrou.js?v=1"></script>
+<script src="verrou2.js?v=1"></script>
 <svg class="montagnes" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
   <polygon points="0,200 0,120 70,40 130,110 190,30 270,120 330,60 400,110 400,200" fill="#cfe6d2"/>
   <polygon points="70,40 90,63 80,60 70,70 60,62 52,61" fill="#fff"/>
@@ -923,7 +926,7 @@ function ennui() {
   const libres = ennuiPhrases.filter((x) => !vus.t.includes(x));
   if (!libres.length) return;
   const t = libres[Math.floor(Math.random() * libres.length)];
-  vus.t.push(t); store.set("ennuiVus", vus); dire(t);
+  vus.t.push(t); store.set("ennuiVus", vus); dire(window.voyage && voyage.fait() ? t.replace(/terrier/g, "chalet") : t); // au village, elle habite un chalet
 }
 chargerEnnui(); setInterval(ennui, 60000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") chargerEnnui(); });
@@ -1012,7 +1015,7 @@ const CHRONO_REDIT = ["Je t'explique encore : quand tu vas te brosser les dents,
   "Pas de souci, je recommence : avant de te brosser les dents, tu me dis « Mets-moi un chronomètre de 3 minutes », et moi je compte pour toi ! C'est bon, tu as compris ?"];
 const CHRONO_PAPOUME = "Oh, j'allais oublier ! J'ai fabriqué un chronomètre magique pour tes dents. Demande à Papoume de t'expliquer comment il marche : je lui ai envoyé un email !";
 var annonceChronoVue = false;
-async function annonceChrono() { // une seule fois : Marmotte annonce le chrono et renvoie vers Papoume (qui a reçu l'explication)
+async function annonceChrono() { // une seule fois : Marmotte annonce le chrono
   if (annonceChronoVue) return false; annonceChronoVue = true;
   let afaire = false; try { afaire = (await rpcAvec("annonce_a_faire", { nom: "chrono" })) === true; } catch { annonceChronoVue = false; }
   if (!afaire) return false;
@@ -1035,7 +1038,7 @@ async function annonceDino(nom, texte) { // une seule fois, quand Hector est là
   return true;
 }
 var annonceLibreVue = false;
-async function annonceLibre() { // phrase posée par Papoume dans la base : dite une seule fois, puis effacée
+async function annonceLibre() { // phrase posée dans la base : dite une seule fois, puis effacée
   if (annonceLibreVue) return false; annonceLibreVue = true;
   let t = null; try { t = await rpcAvec("annonce_libre", {}); } catch { annonceLibreVue = false; }
   if (typeof t !== "string" || !t.trim()) { annonceLibreVue = false; return false; } // rien à dire
@@ -1044,7 +1047,7 @@ async function annonceLibre() { // phrase posée par Papoume dans la base : dite
   annonceLibreVue = false;
   return true;
 }
-const annonceAliments = async () => (window.annonceTele && await window.annonceTele()) || (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
+const annonceAliments = async () => (window.annonceVoyage && await window.annonceVoyage()) || (window.annonceJeuHector && await window.annonceJeuHector()) || (window.annonceTele && await window.annonceTele()) || (await annonceLibre()) || (window.annonceVocal && await window.annonceVocal()) || (window.annonceTicket && await window.annonceTicket()) || (window.annonceNoel && await window.annonceNoel()) || (window.annonceEcole && await window.annonceEcole()) || (window.annonceArmoire && await window.annonceArmoire()) || (window.annonceNouveauJeu && await window.annonceNouveauJeu()) || (window.annonceSapin && await window.annonceSapin()) || (window.annonceAppelPN && await window.annonceAppelPN()) || (window.hectorLecon && await window.hectorLecon()) || (await annonceDino("aliments_dino", ALIMENTS_ARTHUR)) || annonceDino("blague_hector", BLAGUE_HECTOR);
 function reponseCompris(t) { // Aaron répond à « tu as compris ? »
   t = (t || "").toLowerCase();
   const non = /\bnon\b|pas compris|comprends pas|j'ai pas|répète|redis|encore/.test(t), oui = /\b(oui|ouais|ouai|compris|d'accord|ok|okay|ça marche)\b/.test(t);
@@ -1617,7 +1620,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-cartable-v55f"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-surprises-v70"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2374,7 +2377,9 @@ var damesEnCours = false;
   }
   function bulleHector(t) { if (!t) return; bh.textContent = t.replace(/ ([!?…])/g, "\u00a0$1"); bh.classList.add("on"); placer(); }
   const cacherBulle = () => bh.classList.remove("on");
-  async function parleAvecBulle(c) { bulleHector(TEXTES[c] || BRUITS_TXT[c]); const ok = await son(c); setTimeout(cacherBulle, 600); return ok; }
+  // le mouvement qui va avec chaque phrase
+  const MIME = { rugit: "rugit", bruit_rugit: "rugit", bruit_groar: "rugit", bonjour: "coucou", reveil: "coucou", merci: "coucou", jetaime: "calin", marmotte: "calin", content: "danse", bravo: "danse", encore: "danse", chatouille: "danse", hop: "saute", regarde_saute: "saute", on_joue: "queue", fatigue: "assis" };
+  async function parleAvecBulle(c) { try { const d = dino(); if (MIME[c] && d && d.mime) d.mime(MIME[c]); } catch {} bulleHector(TEXTES[c] || BRUITS_TXT[c]); const ok = await son(c); setTimeout(cacherBulle, 600); return ok; }
 
   // les phrases qu'il peut dire pour le plaisir (pas « bonne nuit » en plein jeu…)
   const LIBRES = ["rugit", "bonjour", "jetaime", "chatouille", "content", "hop", "regarde_saute", "on_joue", "marmotte", "merci", "bravo"];
@@ -2418,6 +2423,17 @@ var damesEnCours = false;
   window.hectorRepas = () => { if (Date.now() - dernier > 2000) dit(Math.random() < .6 ? ["miam"] : ["encore", "miam", "merci"]); };
   window.hectorDit = dit;
 
+  // « Hector, danse ! » : ce qu'Aaron lui demande (la dictée écrit parfois son nom de travers)
+  const SON_NOM = /\bh?[eé]ct[oa]re?\b|\bhect|\bvictor\b|\bet tor[td]?\b/i;
+  const DEMANDES = [[/gauche/i, "gauche"], [/droite/i, "droite"], [/queue|tourne|toupie/i, "queue"], [/\bdan[sc]e[rs]?\b|\bdense\b/i, "danse"], [/rugi|roar|\bcrie[rs]?\b/i, "rugit"], [/coucou|salu|bonjour/i, "coucou"], [/c[aâ]lin|bisou/i, "calin"],
+    [/\bcour(s|t|e|ir)\b|\bfonce/i, "court"], [/(?<!ça )(?<!ca )\bmarche[rs]?\b|prom[eè]ne|avance/i, "marche"], [/\bdors\b|fais dodo|faire dodo|\bdormir\b|couche-toi|au dodo/i, "dort"], [/assieds|assis-toi|assoi/i, "assis"]];
+  const demandeHector = (entendu, t) => { if (!entendu || !(SON_NOM.test(entendu) || /hector/i.test(t))) return null; const d = DEMANDES.find(([re]) => re.test(entendu)); return d ? d[1] : null; };
+  const VOIX_AVEC = { rugit: ["rugit"], coucou: ["bonjour"], calin: ["jetaime"] }; // ceux-là, il les fait en parlant, juste après Marmotte
+  window.hectorOrdre = async (nom) => { // le mouvement, et sa petite voix quand elle va avec
+    if (!present()) return false; const l = VOIX_AVEC[nom], c = l && l.find(sait); if (nom === "saute") return dino().saute(3);
+    const ok = await new Promise((oui) => { const go = () => oui(true); if (!dino().ordre(nom, l ? go : null)) oui(false); else if (!l) go(); else setTimeout(go, 3500); }); if (!ok) return false;
+    if (l) await parleAvecBulle(c || (nom === "rugit" ? "bruit_rugit" : "bruit_hihi")); return true;
+  };
   // réponse de Marmotte : on retire la balise [HECTOR:xxx] du texte ; si on parle de faire sauter Hector,
   // il bondit pendant que Marmotte parle, synchronisé sur ses mots (un bond à chaque « hop »)
   window.hectorExtraire = (reponse, entendu) => {
@@ -2426,7 +2442,11 @@ var damesEnCours = false;
       reponse.texte = reponse.texte.replace(/\s*\[HECTOR\s*:\s*([a-z_]+)\s*\]/gi, (m, c) => { cle = cle || c.toLowerCase(); return ""; }).trim();
     const t = (reponse && reponse.texte) || "";
     const saut = (/saut|sot[eé]|bond/i.test(entendu || "") || (/hector/i.test(t) && /\bhop\b|saute|bond/i.test(t))) && present();
-    if (saut) synchroSaut(t);
+    const demande = saut || !present() ? null : demandeHector(entendu, t);
+    if (demande === "marche" && /\bje (re)?marche\b/i.test(t)) reponse.texte = t.replace(/\bje (re)?marche\b/gi, "il marche"); // c'est Hector qui marche, pas elle
+    if (saut) synchroSaut(t); else if (demande && !VOIX_AVEC[demande]) setTimeout(() => hectorOrdre(demande), 700); // il commence pendant que Marmotte parle
+    if (demande) micLog("Hector : " + demande);
+    if (demande) return async () => { window.surMot = null; if (VOIX_AVEC[demande]) await hectorOrdre(demande); else if (cle && sait(cle)) await dit([cle]); else if (demande === "dort") return; else await dit(["content"]); };
     if (!cle && !saut) return null;
     return async () => {
       window.surMot = null;
@@ -2935,9 +2955,9 @@ try {
   cv.addEventListener("pointerup", () => { if (drag && !drag.bouge && etatMarmotte === "repos") une("salut"); drag = null; });
   cv.addEventListener("pointercancel", () => { drag = null; });
 
-  const horloge = new THREE.Clock();
+  const horloge = new THREE.Clock(), chaque = new Set(); // chaque : ce qu'un visiteur fait à chaque image
   (function boucle() {
-    requestAnimationFrame(boucle);
+    requestAnimationFrame(boucle); if (window.scene3DPause) return;
     const w = cv.clientWidth, h = cv.clientHeight;
     if (w && (cv.width !== Math.round(w * rd.getPixelRatio()) || cv.height !== Math.round(h * rd.getPixelRatio()))) cadrer();
     if (!drag) rot *= .94;
@@ -2945,7 +2965,7 @@ try {
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
     pivot.rotation.y = rot + spin + cap * Math.PI / 2;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); if (apresMix) { const f = apresMix; apresMix = null; tourneFin = null; f(); } majPaupieres(); majMarche(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); rd.render(sc, cam);
+    mix.update(dt); if (apresMix) { const f = apresMix; apresMix = null; tourneFin = null; f(); } majPaupieres(); majMarche(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); for (const f of chaque) f(dt); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -3050,8 +3070,11 @@ try {
 
   // ---------- le bébé dinosaure (récompense du coffre) : l'œuf arrive, tremble, éclot, puis le dino vit à côté de Marmotte ----------
   const TAILLE_OEUF = .42, TAILLE_DINO = .7, MAISON = new THREE.Vector3(.97, -.8, .7);
-  const DN = { marche: "cattle_Fwalk", alerte: "cattle_alert", marche2: "dog_walk", court: "dog_run", couche: "dog_beifumo", repos: "dog_idle1",
-    sprint: "horse_Sprint", mange: "dog_chigouliang", regarde: "rabbit_ANIM_Rabbit_IdleAlertLookAround", assis: "rabbit_ANIM_Rabbit_IdleAlertBreathe" };
+  const DN = ["alerte", "repos", "mange", "regarde", "assis", "marche", "court", "saute", "danse", "rugit", "coucou", "calin", "dort", "reveil", "queue", "tourne_gauche", "tourne_droite"];
+  const DUNE = new Set(["alerte", "mange", "regarde", "saute", "rugit", "coucou", "calin", "reveil", "queue", "tourne_gauche", "tourne_droite"]); // joués une fois ; les autres tournent en boucle
+  const PAS = { marche: .227, court: 1.049 }; // vitesse naturelle de ses pas, mesurée sur le modèle : ses pattes ne glissent pas
+  const LACET = [0.0, 0.0, 0.027, 0.09, 0.144, 0.198, 0.254, 0.31, 0.367, 0.423, 0.477, 0.531, 0.586, 0.644, 0.703, 0.762, 0.818, 0.874, 0.923, 0.966, 0.998, 1.0, 1.0]; // avancée du quart de tour pendant ses petits pas
+  const FACE = -.45; // sa position habituelle, tourné vers Aaron et Marmotte
   var dinoObj = null, oeufObj = null, oeufCycle = null, eclats = null, dinoDort = false, dinoTaille = 1; // var : la boucle 3D démarre avant ces lignes
   // ---------- le sapin de Noël de Marmotte, à sa gauche (il apparaît en tournant, et se range en rétrécissant) ----------
   const TAILLE_SAPIN = 1.4, PLACE_SAPIN = new THREE.Vector3(-1.0, -.8, -.3);
@@ -3079,26 +3102,68 @@ try {
   }
   async function chargerDino() {
     if (dinoObj) return dinoObj;
-    const m = await chargeur.loadAsync("modeles/dino.glb?v=1");
-    for (const c of m.animations) for (const t of c.tracks) if (t.name === "spine_01.position") { // il reste sur place : c'est nous qui le déplaçons
-      const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }
-    }
+    const m = await chargeur.loadAsync("modeles/hector.glb?v=1");
     const o = poserSol(m.scene, TAILLE_DINO), mx = new THREE.AnimationMixer(m.scene), A = {};
-    for (const [k, n] of Object.entries(DN)) { const c = m.animations.find((x) => x.name === n); if (c) A[k] = mx.clipAction(c); }
-    for (const k of ["alerte", "mange", "regarde"]) if (A[k]) { A[k].setLoop(THREE.LoopOnce, 1); A[k].clampWhenFinished = true; }
-    dinoObj = { o, mx, A, cur: null, plan: null, fin: 0, cible: null, vitesse: 0 };
-    mx.addEventListener("finished", (ev) => { if (ev.action === dinoObj.cur) dinoObj.fin = 0; });
+    for (const n of DN) { const c = m.animations.find((x) => x.name === n); if (!c) continue; A[n] = mx.clipAction(c); if (DUNE.has(n)) { A[n].setLoop(THREE.LoopOnce, 1); A[n].clampWhenFinished = true; } }
+    dinoObj = { o, mx, A, cur: null, et: null, file: null, qui: null, fini: null };
+    mx.addEventListener("finished", (ev) => { dinoObj.fini = ev.action; });
     return dinoObj;
   }
-  function dinoJoue(nom, fondu = .35) {
-    const d = dinoObj, a = d.A[nom]; if (!a || a === d.cur) return;
-    a.reset(); a.setEffectiveWeight(1); a.play(); if (d.cur) d.cur.crossFadeTo(a, fondu, false); d.cur = a;
+  const ecartA = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), P1 = new THREE.Vector3();
+  function dinoJoue(nom, fondu = .3, o = {}) { // o : vitesse, depart (secondes), envers (le film à l'envers)
+    const d = dinoObj, a = d.A[nom]; if (!a) return null; const v = (o.envers ? -1 : 1) * (o.vitesse || 1);
+    if (a === d.cur && !DUNE.has(nom)) { a.timeScale = v; return a; }
+    const av = d.cur; a.reset(); a.timeScale = v; a.time = o.depart || (o.envers ? a.getClip().duration : 0); a.setEffectiveWeight(1); a.play();
+    if (av && av !== a) av.crossFadeTo(a, fondu, false); d.cur = a; d.fini = null; return a;
   }
-  function dinoFait(nom, ms, extra = {}) { dinoJoue(nom); Object.assign(dinoObj, { plan: nom, fin: performance.now() + ms, cible: null, vitesse: 0 }, extra); }
+  // ses étapes : { vers: angle } il se tourne à petits pas ; { va: [[x, z]…], allure } il marche ou court ; { joue: mouvement, ms, cap } ; à la fin, il choisit tout seul la suite
+  function dinoEtapes(l, qui = "lui") { const d = dinoObj; d.file = l; d.qui = qui; d.et = null; dinoSuite(); }
+  function dinoSuite() {
+    const d = dinoObj, t = performance.now(), e = d.et = d.file && d.file.length ? d.file.shift() : null, r = d.o.rotation;
+    if (!e) { d.qui = null; dinoChoisit(); return; }
+    e.t0 = t;
+    if (e.vers !== undefined) {
+      let da = ecartA(e.vers, r.y); if (Math.abs(da) < .3) return dinoSuite(); // tout petit écart : il se replace en douceur
+      if (Math.abs(da) > 2) { da /= 2; d.file.unshift({ vers: e.vers, vite: e.vite }); } // demi-tour : en deux fois
+      e.r0 = r.y; e.da = da; e.a = dinoJoue(da > 0 ? "tourne_gauche" : "tourne_droite", .2, { vitesse: (e.vite || 1.5) * Math.min(2, Math.max(.9, 1.57 / Math.abs(da))) });
+    } else if (e.va) {
+      const pts = [d.o.position.clone(), ...e.va.map((p) => new THREE.Vector3(p[0], MAISON.y, p[1]))]; e.allure = e.allure || "marche";
+      e.courbe = pts.length > 2 ? new THREE.CatmullRomCurve3(pts, false, "centripetal") : new THREE.LineCurve3(pts[0], pts[1]); e.long = e.courbe.getLength(); if (e.long < .03) return dinoSuite();
+      e.courbe.getTangentAt(0, P1); const cap = Math.atan2(P1.x, P1.z) + (e.recule ? Math.PI : 0);
+      if (!e.pret && Math.abs(ecartA(cap, r.y)) > .6) { e.pret = true; d.file.unshift({ vers: cap, vite: e.allure === "court" ? 2.6 : 1.7 }, e); return dinoSuite(); } // il se tourne d'abord dans le bon sens
+      e.s = 0; e.vit = e.vit || (e.allure === "court" ? 1 : 1.4); dinoJoue(e.allure, .25, { vitesse: e.vit, envers: e.recule });
+    } else { e.a = dinoJoue(e.joue, e.fondu, e); e.fin = DUNE.has(e.joue) ? 0 : t + (e.ms || 5000); if (e.fait) e.fait(); }
+  }
+  const dinoRentre = () => { // le chemin de la maison, sans traverser Marmotte ni son sac
+    const p = dinoObj.o.position, ici = [MAISON.x, MAISON.z], par = p.z < .3 ? (p.x > -.6 ? [[.95, -.5]] : [[-1.7, .6], [-1.05, 1.45], [-.1, 1.75], [.7, 1.5]]) : p.x < .4 ? [[.4, 1.62]] : [];
+    return [{ va: [...par, ici], allure: Math.hypot(p.x - ici[0], p.z - ici[1]) > 1.3 ? "court" : "marche" }, { vers: FACE }];
+  };
+  const dinoLoin = () => Math.hypot(dinoObj.o.position.x - MAISON.x, dinoObj.o.position.z - MAISON.z) > .06;
+  function dinoChoisit() { // tout seul : surtout du calme ; les bêtises seulement quand personne ne parle
+    const d = dinoObj; if (dinoDort) return dinoEtapes(dinoLoin() ? [...dinoRentre(), { joue: "reveil", envers: true }, { joue: "dort", ms: 1e9, fixe: true }] : [{ joue: "dort", ms: 1e9, fixe: true }], "dodo");
+    if (dinoLoin()) return dinoEtapes(dinoRentre());
+    const r = Math.random(), calme = etatMarmotte === "repos"; let l;
+    if (!calme || d.dernier !== "repos" || r < .15) { d.dernier = "repos"; l = [{ joue: "repos", ms: 6000 + Math.random() * 6000 }]; }
+    else { d.dernier = "autre"; l = r < .48 ? [{ joue: "regarde" }] : r < .68 ? [{ joue: "assis", ms: 5000 + Math.random() * 4000 }]
+      : r < .86 ? [{ va: [[MAISON.x - .42, 1.4]] }, { joue: "regarde", cap: -.1 }, { va: [[MAISON.x, MAISON.z]] }] : r < .93 ? DORDRES.queue() : [{ joue: "danse", ms: 4800 }]; }
+    if (Math.abs(ecartA(FACE, d.o.rotation.y)) > .6) l.unshift({ vers: FACE });
+    dinoEtapes(l);
+  }
+  // ce qu'on peut lui demander (n : nombre de bonds)
+  const BONDS = [1.05, 1.85, 2.65], avance = (x, z, l) => [{ va: [[x, z]], vit: 2 }, ...l, { va: [[MAISON.x, MAISON.z]], vit: 1.8, recule: true }], devant = (...l) => avance(.76, 1.26, l), auMilieu = (...l) => avance(.44, 1.58, l); // il s'avance pour qu'on le voie bien, puis il recule à sa place
+  const DORDRES = {
+    saute: (n) => [{ joue: "saute", depart: .28, fondu: .15, jusqua: BONDS[Math.max(1, Math.min(3, n || 3)) - 1] }],
+    danse: () => devant({ joue: "danse", ms: 7200, cap: -.15 }), rugit: () => devant({ joue: "rugit", cap: -.25 }), coucou: () => devant({ joue: "coucou", cap: -.25 }), calin: () => devant({ joue: "calin", cap: -.25 }),
+    queue: () => auMilieu({ joue: "queue", fixe: true }, { joue: "queue", fixe: true, fondu: .1 }), assis: () => [{ joue: "assis", ms: 5000 }],
+    court: () => [{ va: [[.95, -.55], [.2, -1.15], [-.8, -1.2], [-1.75, -.6], [-1.75, .6], [-1.05, 1.45], [-.1, 1.78], [.75, 1.5], [MAISON.x, MAISON.z]], allure: "court" }, { vers: FACE }], // un grand tour derrière Marmotte et le sapin
+    marche: () => [{ va: [[.55, 1.6], [-.5, 1.66]] }, { vers: .15 }, { joue: "coucou", cap: .15 }, { va: [[.45, 1.72], [MAISON.x, MAISON.z]] }, { vers: FACE }],
+    gauche: () => auMilieu({ vers: -1.4 }, { joue: "repos", ms: 1300, fixe: true }, { vers: FACE }), droite: () => auMilieu({ vers: 1.4 }, { joue: "repos", ms: 1300, fixe: true }, { vers: FACE }), // gauche et droite d'Aaron, comme il les voit
+    dort: () => [{ joue: "reveil", envers: true }, { joue: "dort", ms: 7000, fixe: true }, { joue: "reveil", fondu: .15 }],
+  };
   function dinoAuSol(gr) { gr.position.copy(MAISON); gr.rotation.y = -.45; sc.add(gr); }
   async function dinoNe() { // le dino est là pour de bon (après l'éclosion, ou dès l'ouverture de l'app)
     const d = await chargerDino(); if (d.o.parent) return;
-    dinoAuSol(d.o); d.o.scale.setScalar(dinoTaille); dinoFait(dinoDort ? "couche" : "repos", 8000);
+    dinoAuSol(d.o); d.o.scale.setScalar(dinoTaille); d.dernier = "autre"; dinoChoisit();
   }
   // l'œuf : il apparaît, se balance, tremble de plus en plus, puis éclot (duree en secondes)
   async function oeuf(duree, quandMoitie, quandEclos) {
@@ -3120,7 +3185,7 @@ try {
     const pts = new THREE.Points(gp, new THREE.PointsMaterial({ color: 0xffd24a, size: .05, transparent: true })); sc.add(pts);
     const lum = new THREE.PointLight(0xfff2b0, 6, 2.5); lum.position.copy(p).add(new THREE.Vector3(0, 0, .4)); sc.add(lum);
     eclats = { debut: performance.now(), morceaux, pts, vit, lum };
-    const d = dinoObj; dinoAuSol(d.o); d.o.scale.setScalar(.2); d.naissance = performance.now(); dinoFait("alerte", 3500);
+    const d = dinoObj; dinoAuSol(d.o); d.o.scale.setScalar(.2); d.naissance = performance.now(); dinoEtapes([{ joue: "alerte" }]);
     if (c.quandEclos) c.quandEclos();
   }
   function majDino(dt) {
@@ -3148,45 +3213,30 @@ try {
       d.o.scale.setScalar(g.de + (g.a - g.de) * (1 - Math.pow(1 - u, 3)) + Math.sin(u * Math.PI * 3) * .05 * (1 - u));
       if (u >= 1) { d.o.scale.setScalar(g.a); d.grandit = null; }
     }
-    if (d.saut) { // trois petits rebonds
-      const e = (t - d.saut) / 1000;
-      const D = .6 * (d.sautN || 3); if (e < D) d.o.position.y = MAISON.y + Math.abs(Math.sin(e / .6 * Math.PI)) * .55 * (1 - e / (D + .8)); // gros bonds
-      else { d.o.position.y = MAISON.y; d.saut = 0; }
-    }
     if (d.naissance) { const u = Math.min(1, (t - d.naissance) / 500); d.o.scale.setScalar(.2 + .8 * Math.sin(u * Math.PI * .5) * (1 + .2 * Math.sin(u * Math.PI))); if (u >= 1) { d.naissance = 0; d.o.scale.setScalar(1); } }
-    if (d.cible) { // il marche ou court vers un point, puis s'arrête
-      const v = d.cible.clone().sub(d.o.position); v.y = 0; const dist = v.length();
-      if (dist < .03) { d.cible = d.suite ? d.suite.shift() : null; if (!d.cible) dinoFait("repos", 4000 + Math.random() * 4000); }
-      else { const a = Math.atan2(v.x, v.z); let da = a - d.o.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); d.o.rotation.y += da * Math.min(1, dt * 8);
-        d.o.position.addScaledVector(v.normalize(), Math.min(dist, d.vitesse * dt)); }
-      return;
+    if (d.fini) { const a = d.fini; d.fini = null; if (d.et && d.et.a === a) { if (d.et.vers !== undefined) d.o.rotation.y = d.et.r0 + d.et.da; dinoSuite(); } }
+    const e = d.et; if (!e) return dinoSuite();
+    if (e.vers !== undefined) { // il tourne à petits pas
+      const u = Math.min(1, e.a.time / e.a.getClip().duration) * (LACET.length - 1), i = Math.min(LACET.length - 2, Math.floor(u)); d.o.rotation.y = e.r0 + e.da * (LACET[i] + (LACET[i + 1] - LACET[i]) * (u - i)); return;
     }
-    // il revient doucement face à Aaron quand il ne bouge pas
-    if (!d.cible) { let da = -.45 - d.o.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); d.o.rotation.y += da * Math.min(1, dt * 3); }
-    if (dinoDort) { if (d.plan !== "couche") dinoFait("couche", 1e9); return; }
-    if (d.fin && t < d.fin) return;
-    // choisir la suite : surtout du repos, parfois il regarde, s'assoit ou fait un petit tour
-    const r = Math.random();
-    if (d.plan !== "repos" && r < .55) dinoFait("repos", 6000 + Math.random() * 6000);
-    else if (r < .7) dinoFait("regarde", 2700);
-    else if (r < .85) dinoFait("assis", 5000 + Math.random() * 4000);
-    else { // petite promenade puis retour à la maison
-      const ici = MAISON.clone(), loin = MAISON.clone().add(new THREE.Vector3((Math.random() - .6) * .3, 0, Math.random() * .3));
-      dinoFait(Math.random() < .5 ? "marche" : "marche2", 1e9, { cible: loin, suite: [ici], vitesse: .22 });
+    if (e.va) { // il suit son chemin, à la vitesse exacte de ses pattes
+      e.s = Math.min(e.long, e.s + PAS[e.allure] * e.vit * d.o.scale.x * dt * Math.min(1, .25 + (t - e.t0) / 350)); const u = e.s / e.long;
+      e.courbe.getPointAt(u, P1); d.o.position.set(P1.x, MAISON.y, P1.z); e.courbe.getTangentAt(Math.min(1, u + .015), P1); d.o.rotation.y += ecartA(Math.atan2(P1.x, P1.z) + (e.recule ? Math.PI : 0), d.o.rotation.y) * Math.min(1, dt * 10);
+      if (u >= 1) dinoSuite(); return;
     }
+    if (!e.fixe) d.o.rotation.y += ecartA(e.cap ?? FACE, d.o.rotation.y) * Math.min(1, dt * 3); // il se remet doucement face à Aaron
+    if ((e.jusqua && e.a && e.a.time >= e.jusqua) || (e.fin && t > e.fin)) dinoSuite();
   }
   const dinoEcran = () => {
     if (!dinoObj || !dinoObj.o.parent) return null;
     const p = dinoObj.o.position.clone(); p.y += TAILLE_DINO * dinoTaille * .45; p.project(cam); const b = cv.getBoundingClientRect();
     return { x: b.left + (p.x + 1) / 2 * b.width, y: b.top + (1 - p.y) / 2 * b.height };
   };
-  function dinoCourt() { // touché : il fait un grand tour en courant autour de Marmotte, puis revient
-    const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort) return;
-    const tour = [new THREE.Vector3(MAISON.x + .15, MAISON.y, .85), new THREE.Vector3(.3, MAISON.y, 1.35), new THREE.Vector3(MAISON.x, MAISON.y, .5), MAISON.clone()]; // toujours devant Marmotte
-    d.tapes = (d.tapes || 0) + 1;
-    if (d.tapes % 2 === 1) { dinoFait("repos", 1900, { saut: performance.now(), sautN: 3 }); if (window.hectorTouche) hectorTouche(true); return; } // un coup sur deux : il saute de joie
-    if (window.hectorTouche) hectorTouche(false);
-    const vite = Math.random() < .5; dinoFait(vite ? "sprint" : "court", 1e9, { cible: tour.shift(), suite: tour, vitesse: vite ? 1.6 : 1.1 });
+  let dernierTour = "";
+  function dinoCourt() { // touché : il saute de joie, court autour de Marmotte, danse, rugit ou court après sa queue
+    const d = dinoObj; if (!d || !d.o.parent || d.naissance || dinoDort || d.qui === "aaron") return;
+    d.tapes = (d.tapes || 0) + 1; const choix = ["court", "danse", "queue", "rugit"].filter((x) => x !== dernierTour), n = d.tapes % 2 === 1 ? "saute" : dernierTour = choix[Math.floor(Math.random() * choix.length)];
+    dinoEtapes(DORDRES[n](3), "aaron"); if (window.hectorTouche) hectorTouche(n === "saute");
   }
   cv.addEventListener("pointerdown", (e) => {
     const p = dinoEcran(); if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 75) return;
@@ -3199,16 +3249,30 @@ try {
   const dino = {
     oeuf, ne: dinoNe, ecran: dinoEcran, present: () => !!((dinoObj && dinoObj.o.parent) || oeufCycle),
     mange: (force) => { // force : on lui donne sa nourriture, il arrête de se promener pour manger
-      if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance || (dinoObj.cible && !force)) return false;
-      dinoObj.cible = null; dinoObj.suite = null; dinoFait("mange", 4200); return true; },
+      if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance || (dinoObj.et && dinoObj.et.va && !force)) return false;
+      dinoEtapes([{ joue: "mange" }], "aaron"); return true; },
     taille: (f, anime) => { // taille d'Hector (1 = bébé), réglée par la base
-      const avant = dinoTaille; dinoTaille = f; MAISON.x = Math.min(1.15, .97 + .35 * (f - 1)); if (dinoObj && dinoObj.o.parent && !dinoObj.cible && Math.abs(dinoObj.o.position.x - MAISON.x) > .05) { if (anime) dinoFait("marche", 1e9, { cible: MAISON.clone(), suite: [], vitesse: .22 }); else dinoObj.o.position.x = MAISON.x; }
+      const avant = dinoTaille, chezLui = dinoObj && dinoObj.o.parent && !dinoLoin(); dinoTaille = f; MAISON.x = Math.min(1.15, .97 + .35 * (f - 1)); if (chezLui && !anime) dinoObj.o.position.x = MAISON.x; // sinon il ira tout seul à sa nouvelle place
       if (!dinoObj || !dinoObj.o.parent || dinoObj.naissance || dinoObj.grandit || avant === f) return;
       if (anime) dinoObj.grandit = { t0: performance.now(), de: avant, a: f }; else dinoObj.o.scale.setScalar(f);
     },
-    dodo: (oui) => { dinoDort = oui; if (!oui && dinoObj && dinoObj.plan === "couche") dinoObj.fin = 0; },
+    dodo: (oui) => { // il s'endort en boule avec Marmotte, et s'étire en se réveillant
+      if (dinoDort === !!oui) return; dinoDort = !!oui; const d = dinoObj; if (!d || !d.o.parent || d.naissance) return; const e = d.et, seLeve = e && e.joue === "reveil";
+      if (dinoDort) {
+        if (seLeve && !e.envers) { e.envers = true; e.a.timeScale = -1; d.file = [{ joue: "dort", ms: 1e9, fixe: true }]; d.qui = "dodo"; } // il était en train de se lever : il se recouche
+        else dinoEtapes([...(dinoLoin() ? dinoRentre() : [{ vers: FACE }]), { joue: "reveil", envers: true }, { joue: "dort", ms: 1e9, fixe: true }], "dodo");
+      } else if (seLeve && e.envers) { e.envers = false; e.a.timeScale = 1; d.file = []; d.qui = "lui"; } // il était en train de se coucher : il se relève
+      else { d.dernier = "autre"; if (e && e.joue === "dort") dinoEtapes([{ joue: "reveil", fondu: .2 }]); else dinoChoisit(); }
+    },
     dort: () => dinoDort,
-    saute: (nb) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoObj.suite = null; const n = Math.max(1, Math.min(3, nb || 3)); dinoFait("repos", 600 * n + 100, { saut: performance.now(), sautN: n }); return true; }, // il saute sur place, sans courir (nb bonds)
+    saute: (nb) => { // il saute sur place (nb bonds) ; un bond demandé pendant qu'il saute s'ajoute aux autres
+      if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; const e = dinoObj.et, n = Math.max(1, Math.min(3, nb || 3));
+      if (e && e.joue === "saute" && e.jusqua < BONDS[2]) { e.jusqua = BONDS[Math.min(2, BONDS.indexOf(e.jusqua) + n)]; return true; }
+      dinoEtapes(DORDRES.saute(n), "aaron"); return true; },
+    ordre: (nom, debut) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance || !DORDRES[nom]) return false; const l = DORDRES[nom](), m = l.find((x) => x.joue === nom); if (m && debut) m.fait = debut; dinoEtapes(l, "aaron"); return true; }, // « Hector, danse ! » (debut : prévenu quand le mouvement commence)
+    mime: (nom) => { const d = dinoObj; if (!d || !d.o.parent || dinoDort || d.naissance || d.qui === "aaron" || (d.et && d.et.va)) return false; dinoEtapes(nom === "saute" ? DORDRES.saute(3) : [{ joue: nom, ms: 4800, fixe: nom === "queue" }], "voix"); return true; }, // il accompagne sa petite voix, sans couper ce qu'Aaron lui a demandé
+    etapes: (l) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoEtapes(l, "histoire"); return true; }, // une histoire lui dit quoi faire
+    vu: () => dinoObj && { et: dinoObj.et && (dinoObj.et.joue || (dinoObj.et.va ? "va " + dinoObj.et.allure : "tourne")), qui: dinoObj.qui, x: +dinoObj.o.position.x.toFixed(2), z: +dinoObj.o.position.z.toFixed(2), cap: +dinoObj.o.rotation.y.toFixed(2), reste: dinoObj.file ? dinoObj.file.length : 0 },
   };
 
   // ---------- cadeaux de Noël : écharpe de Marmotte, cartable posé près du sapin, mini bonnet d'Hector ----------
@@ -3302,6 +3366,11 @@ try {
     camSapin = !!oui; const t = Math.tan(THREE.MathUtils.degToRad(14)) * 2, d = Math.max(1.12 / (t * cam.aspect), .95 / t), but = oui ? { p: new THREE.Vector3(-1.04, -.18, d + .2), r: new THREE.Vector3(-1.04, -.44, .1) } : CAM0;
     return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
   }
+  function vueLarge(oui, ms = 1400) { // Marmotte, Hector et leur visiteur, tous ensemble
+    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); }
+    camSapin = !!oui; const but = oui ? { p: new THREE.Vector3(0, .3, 6.9), r: new THREE.Vector3(0, .16, 0) } : CAM0;
+    return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
+  }
   function cadrer() { // pendant le zoom, l'image 3D prend tout l'écran, sans que rien ne bouge au départ
     const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; rd.setSize(w, h, false);
     if (plein) { cam.aspect = plein.w / plein.h; cam.setViewOffset(plein.w, plein.h, -plein.x, -plein.y, w, h); } else { cam.aspect = w / h; } cam.updateProjectionMatrix();
@@ -3325,7 +3394,8 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, versEcole, reviensEcole, absente, estAbsente: () => !pivot.visible, tailleVue: () => pivot.scale.x, habiller, tenueActuelle: () => ({ ...tenueP }), porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
+  const monde = { sc, cam, cv, chaque, chargeur, poserSol, vueLarge, modele: g, paupieres, hector: () => dinoObj, sac: () => objets.cartable, sapin: () => sapinObj, placeSapin: PLACE_SAPIN, dos }; // pour les histoires et le village en 3D
+  window.marmotte3D = { monde, ouX: () => ouX, etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, versEcole, reviensEcole, absente, estAbsente: () => !pivot.visible, tailleVue: () => pivot.scale.x, habiller, tenueActuelle: () => ({ ...tenueP }), porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -3747,10 +3817,16 @@ $o("oie-qui").addEventListener("click", () => { if (!occupe) recommencer(); });
 window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForces = l.slice(); }, poser: (s) => { S = s; rangerPions(); info(); }, cases: CASES, occupe: () => occupe };
 </script>
 <script src="noel.js?v=13"></script>
-<script src="ecole3.js?v=3"></script>
+<script src="dates.js?v=1"></script>
+<script src="ecole4.js?v=1"></script>
 <script src="armoire.js?v=1"></script>
 <script src="tele.js?v=6"></script>
+<script src="chemin.js?v=2"></script>
 <script src="lettre.js?v=1"></script>
+<script src="decor.js?v=3"></script>
+<script src="enfants.js?v=2"></script>
+<script src="voyage.js?v=3"></script>
+<script src="jeuhector.js?v=1"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>

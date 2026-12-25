@@ -48,7 +48,8 @@ window.MODE_ATELIER = true;
       case "hector_lecon_faite": force.hector = null; if (!appriseIci.includes(a.nom)) appriseIci.push(a.nom); return rep(connues()); // retenue jusqu'à la fermeture, jamais dans la vraie base
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
       case "nouveau_jeu_fait": force.nouveauJeu = null; return rep(true);
-      case "annonce_a_faire": { if (a.nom === "voyage" && window.voyage && voyage.essai) return rep(!L.get("annonces", []).includes("voyage")); const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
+      case "surprises": { if (!force.date) return vrai(url, opt); const d = { village: "2026-12-28T08:00", jeu_hector: "2027-01-01T09:00" }; return rep({ ouvertes: Object.keys(d).filter((k) => d[k] <= force.date), bientot: [] }); } // la date choisie dans l'essai
+      case "annonce_a_faire": { if ((a.nom === "voyage" && window.voyage && voyage.essai) || (a.nom === "jeu_hector" && window.jeuHector && jeuHector.essai)) return rep(!L.get("annonces", []).includes(a.nom)); const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
       case "annonce_faite": L.set("annonces", L.get("annonces", []).concat(a.nom)); return rep(true);
       case "annonce_libre": return rep(null);
       case "temps_sync": {
@@ -106,7 +107,7 @@ window.MODE_ATELIER = true;
       try { if (reco) reco.abort(); } catch {}
       try { speechSynthesis.cancel(); } catch {} try { lecteur.pause(); } catch {}
       try { histoireEnCours = false; ecouteAuto = false; } catch {}
-      try { if (window.hectorTest) hectorTest.reset(); } catch {} try { voyage.essai = false; window.H_PASSER = 0; } catch {}
+      try { if (window.hectorTest) hectorTest.reset(); } catch {} try { voyage.essai = jeuHector.essai = false; window.H_PASSER = 0; } catch {}
       try { setEtat("repos"); } catch {}
       return true;
     };
@@ -149,7 +150,8 @@ window.MODE_ATELIER = true;
     setTimeout(() => { const l = document.getElementById("pli-relire"); if (!l || !window.courrier) return; l.hidden = false; l.textContent = "🧝 Relire la lettre du lutin"; l.addEventListener("click", async (e) => { e.stopImmediatePropagation(); document.getElementById("tresor").classList.remove("ouvert"); if (!pret()) return; await courrier.essai(); fin(); }, true); }, 3000);
     const actions = [
       ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
-      ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); chemin.cacher(); await chemin.lire({ reste: 44, eteintes: 2 }); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await voyage.preparer(); reveiller(); }],
+      ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); chemin.cacher(); await chemin.lire({ reste: 44, eteintes: 2 }); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await surprises.lire(); await voyage.preparer(); reveiller(); }],
+      ["🎁 Comme chez Aaron : le 1er janvier", async () => { if (!pret() || !window.jeuHector) return; force.date = "2027-01-01T09:30"; L.set("noel", Object.assign({}, OUVERTS, { smoking: true })); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-29", ok: 1 } }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "jeu_hector").concat("voyage")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); chemin.cacher(); await chemin.lire({ reste: 40, eteintes: 7 }); voyage.reset(); voyage.essai = true; jeuHector.reset(); await surprises.lire(); await voyage.regarder(); jeuHector.essai = true; reveiller(); }],
       ["🎮 Le jeu 3D : Hector au village", () => { if (pret() && window.villageJeu) villageJeu.ouvrir(); }],
       ["🌙 Le jeu 3D, la nuit", () => { if (pret() && window.villageJeu) villageJeu.ouvrir([1, 0]); }],
       ["🏡 Le décor vivant : le village", () => { if (pret()) barreDecor(); }],
