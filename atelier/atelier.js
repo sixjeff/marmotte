@@ -124,7 +124,19 @@ window.MODE_ATELIER = true;
       noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder();
     };
     const ecole = async (date, e, classe) => { await prepEcole(date, e); if (classe) { ecoleTest.surveiller(); return; } await annonceEcole(); fin(); };
+    // les mouvements d'Hector : une barre qui reste en haut, pour les essayer l'un après l'autre
+    const barreHector = () => {
+      let b = document.getElementById("atl-hector"); if (b) { b.remove(); return; }
+      b = document.createElement("div"); b.id = "atl-hector"; b.style.cssText = "position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 17px);z-index:9998;display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:7px 8px;background:#fffd;box-shadow:0 3px 10px #0003";
+      const L = [["🦘 Saute", "saute"], ["💃 Danse", "danse"], ["🏃 Court", "court"], ["🚶 Marche", "marche"], ["⬅️ Gauche", "gauche"], ["➡️ Droite", "droite"], ["🦁 Rugit", "rugit"], ["👋 Coucou", "coucou"], ["🤗 Câlin", "calin"], ["🌀 Sa queue", "queue"], ["😴 Dodo", "dort"], ["💤 Dodo avec Marmotte", "deux"], ["✕", ""]];
+      for (const [nom, cle] of L) { const x = document.createElement("button"); x.textContent = nom; x.style.cssText = "flex:none;border:0;border-radius:16px;padding:8px 12px;font:600 15px -apple-system,sans-serif;background:" + (cle ? "#eaf7df" : "#ffe3e3") + ";color:#2e5d1b";
+        x.onclick = async () => { try { debloquerVoix(); } catch {} if (!cle) { b.remove(); return; }
+          if (cle === "deux") { finSieste = Date.now() + 13000; setEtat("dodo"); dire("Fiiiou… une petite sieste avec Hector !"); setTimeout(() => { finSieste = 0; try { setEtat("repos"); bulle.classList.add("vide"); } catch {} }, 12500); return; }
+          if (window.hectorOrdre) hectorOrdre(cle); }; b.appendChild(x); }
+      document.body.appendChild(b);
+    };
     const actions = [
+      ["🦖 Les nouveaux mouvements d'Hector", () => { if (pret()) barreHector(); }],
       ["🦖 Écouter la prochaine leçon d'Hector", async () => {
         if (!pret() || !window.hectorTest) return;
         await new Promise((r) => setTimeout(r, 400));
