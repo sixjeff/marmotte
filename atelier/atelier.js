@@ -48,8 +48,8 @@ window.MODE_ATELIER = true;
       case "hector_lecon_faite": force.hector = null; if (!appriseIci.includes(a.nom)) appriseIci.push(a.nom); return rep(connues()); // retenue jusqu'à la fermeture, jamais dans la vraie base
       case "nouveau_jeu": return rep(force.nouveauJeu || null);
       case "nouveau_jeu_fait": force.nouveauJeu = null; return rep(true);
-      case "surprises": { if (!force.date) return vrai(url, opt); const d = { village: "2026-12-28T08:00", jeu_hector: "2027-01-01T09:00" }; return rep({ ouvertes: Object.keys(d).filter((k) => d[k] <= force.date), bientot: [] }); } // la date choisie dans l'essai
-      case "annonce_a_faire": { if ((a.nom === "voyage" && window.voyage && voyage.essai) || (a.nom === "jeu_hector" && window.jeuHector && jeuHector.essai)) return rep(!L.get("annonces", []).includes(a.nom)); const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
+      case "surprises": { if (!force.date) return vrai(url, opt); const d = { village: "2026-12-28T08:00", jeu_hector: "2027-01-01T09:00", rentree: "2027-01-03T08:00" }; return rep({ ouvertes: Object.keys(d).filter((k) => d[k] <= force.date), bientot: [] }); } // la date choisie dans l'essai
+      case "annonce_a_faire": { if ((a.nom === "voyage" && window.voyage && voyage.essai) || (a.nom === "jeu_hector" && window.jeuHector && jeuHector.essai) || (a.nom === "rentree" && window.rentree && rentree.essai)) return rep(!L.get("annonces", []).includes(a.nom)); const r = await json(); return rep(r === true && !L.get("annonces", []).includes(a.nom)); }
       case "annonce_faite": L.set("annonces", L.get("annonces", []).concat(a.nom)); return rep(true);
       case "annonce_libre": return rep(null);
       case "temps_sync": {
@@ -107,7 +107,7 @@ window.MODE_ATELIER = true;
       try { if (reco) reco.abort(); } catch {}
       try { speechSynthesis.cancel(); } catch {} try { lecteur.pause(); } catch {}
       try { histoireEnCours = false; ecouteAuto = false; } catch {}
-      try { if (window.hectorTest) hectorTest.reset(); } catch {} try { voyage.essai = jeuHector.essai = false; window.H_PASSER = 0; } catch {}
+      try { if (window.hectorTest) hectorTest.reset(); } catch {} try { voyage.essai = jeuHector.essai = rentree.essai = false; window.H_PASSER = 0; } catch {}
       try { setEtat("repos"); } catch {}
       return true;
     };
@@ -150,7 +150,14 @@ window.MODE_ATELIER = true;
     setTimeout(() => { const l = document.getElementById("pli-relire"); if (!l || !window.courrier) return; l.hidden = false; l.textContent = "🧝 Relire la lettre du lutin"; l.addEventListener("click", async (e) => { e.stopImmediatePropagation(); document.getElementById("tresor").classList.remove("ouvert"); if (!pret()) return; await courrier.essai(); fin(); }, true); }, 3000);
     // comment la voix de l'iPhone lit le prénom : on compare, la bulle écrit toujours « Aaron »
     const barrePrenom = () => barre("atl-prenom", [["1 · Arone", "Arone"], ["2 · Aronne", "Aronne"], ["3 · Aharone", "Aharone"], ["4 · Haronne", "Haronne"], ["5 · Aroneu", "Aroneu"], ["Aarone", "Aarone"]], async (cle) => { window.PRENOM_LU = cle; const t = "Coucou Aaron ! Aaron, tu viens jouer avec moi ? Je t'aime très fort, Aaron !"; try { speechSynthesis.cancel(); } catch {} setEtat("parle"); dire(t); await jouer(null, t); fin(); });
+    // la pré-rentrée, comme chez Aaron : le voyage est fait, l'école est prête, la date est choisie
+    const visiter = async (date, faits) => { if (!pret() || !window.rentree) return; force.date = date; const j = date.slice(0, 10); L.set("noel", Object.assign({}, OUVERTS, { smoking: true })); L.set("ecole", { horaires: HOR, zone: "C", faits: Object.assign({ annonce: 1, horaires: "2026-12-29", ok: 1 }, faits) }); L.set("annonces", L.get("annonces", []).filter((x) => !x.startsWith("rentree")).concat("voyage", "jeu_hector")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); chemin.cacher(); await chemin.lire({ reste: 38, eteintes: j > "2027-01-03" ? 10 : 9 }); await mettreDecor("auto"); voyage.reset(); voyage.essai = true; rentree.reset(); await surprises.lire(); await voyage.regarder(); await rentree.preparer(); rentree.essai = true; reveiller(); };
+    const scene = async (veille) => { if (!pret() || !window.visite) return; force.date = veille ? "2027-01-03T10:00" : "2027-01-04T17:30"; L.set("noel", OUVERTS); noelTest.reset(); await noelTest.regarder(); await mettreDecor("auto"); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; visite.jouer(veille); };
     const actions = [
+      ["🏫 La pré-rentrée (le dimanche 3 janvier)", () => scene(true)],
+      ["🏫 La même, s'il ne vient que le lundi soir", () => scene(false)],
+      ["🌅 Comme chez Aaron : le dimanche 3 janvier", () => visiter("2027-01-03T09:00", {})],
+      ["🌅 Comme chez Aaron : le lundi 4 au soir", () => visiter("2027-01-04T17:30", { "matin_2027-01-04": 1, "lecon_2027-01-04": 1 })],
       ["🗣️ Écouter Marmotte dire « Aaron »", () => { if (pret()) barrePrenom(); }],
       ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
       ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); chemin.cacher(); await chemin.lire({ reste: 44, eteintes: 2 }); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await surprises.lire(); await voyage.preparer(); reveiller(); }],
