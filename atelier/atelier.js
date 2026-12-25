@@ -123,7 +123,7 @@ window.MODE_ATELIER = true;
     const prepEcole = async (date, e) => {
       if (!pret()) return; await new Promise((r) => setTimeout(r, 400)); force.date = date;
       L.set("ecole", Object.assign({ horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }, e)); L.set("noel", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true, smoking: true });
-      noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder();
+      noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("auto");
     };
     const ecole = async (date, e, classe) => { await prepEcole(date, e); if (classe) { ecoleTest.surveiller(); return; } await annonceEcole(); fin(); };
     // une barre d'essai qui reste en haut, pour tout essayer l'un après l'autre
@@ -140,7 +140,9 @@ window.MODE_ATELIER = true;
     });
     // le décor vivant : comme dehors (la vraie heure et la vraie saison), ou au choix
     const DECORS = { hj: ["hiver", 0, 0], hs: ["hiver", .4, 1], hn: ["hiver", 1, 0], ej: ["ete", 0, 0], es: ["ete", .4, 1], en: ["ete", 1, 0] };
-    const mettreDecor = async (cle) => { if (!window.decorVivant) return; L.set("decor", cle); const d = DECORS[cle]; if (cle === "ancien") { decorVivant.fermer(); return; } await decorVivant.forcer(d ? { saison: d[0], nuit: d[1], soir: d[2] } : null); };
+    // quand l'essai choisit une date, la lumière suit l'heure de cet essai, comme ce jour-là
+    const lumiereDe = (q) => { const d = new Date(q + ":00+01:00"), a = decorVivant._.hauteurSoleil(d), u = Math.min(1, Math.max(0, (a + 7) / 11)); return { saison: decorVivant._.saisonDu(d), nuit: 1 - u * u * (3 - 2 * u), soir: Math.exp(-Math.pow((a + .5) / 4, 2)) }; };
+    const mettreDecor = async (cle) => { if (!window.decorVivant) return; L.set("decor", cle); const d = DECORS[cle]; if (cle === "ancien") { decorVivant.fermer(); return; } await decorVivant.forcer(d ? { saison: d[0], nuit: d[1], soir: d[2] } : cle === "auto" && force.date ? lumiereDe(force.date) : null); };
     const barreDecor = () => barre("atl-decor", [["🕒 Comme dehors", "auto"], ["❄️ Hiver jour", "hj"], ["🌅 Hiver soir", "hs"], ["🌌 Hiver nuit", "hn"], ["☀️ Été jour", "ej"], ["🌇 Été soir", "es"], ["✨ Été nuit", "en"], ["🏔️ Ancien décor", "ancien"]], mettreDecor);
     setTimeout(() => mettreDecor(L.get("decor", "auto")).catch(() => {}), 1200);
     // la pancarte des dodos est là dès l'ouverture, avec le vrai nombre de dodos
@@ -152,7 +154,8 @@ window.MODE_ATELIER = true;
     const barrePrenom = () => barre("atl-prenom", [["1 · Arone", "Arone"], ["2 · Aronne", "Aronne"], ["3 · Aharone", "Aharone"], ["4 · Haronne", "Haronne"], ["5 · Aroneu", "Aroneu"], ["Aarone", "Aarone"]], async (cle) => { window.PRENOM_LU = cle; const t = "Coucou Aaron ! Aaron, tu viens jouer avec moi ? Je t'aime très fort, Aaron !"; try { speechSynthesis.cancel(); } catch {} setEtat("parle"); dire(t); await jouer(null, t); fin(); });
     // la pré-rentrée, comme chez Aaron : le voyage est fait, l'école est prête, la date est choisie
     const visiter = async (date, faits) => { if (!pret() || !window.rentree) return; force.date = date; const j = date.slice(0, 10); L.set("noel", Object.assign({}, OUVERTS, { smoking: true })); L.set("ecole", { horaires: HOR, zone: "C", faits: Object.assign({ annonce: 1, horaires: "2026-12-29", ok: 1 }, faits) }); L.set("annonces", L.get("annonces", []).filter((x) => !x.startsWith("rentree")).concat("voyage", "jeu_hector")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); chemin.cacher(); await chemin.lire({ reste: 38, eteintes: j > "2027-01-03" ? 10 : 9 }); await mettreDecor("auto"); voyage.reset(); voyage.essai = true; rentree.reset(); await surprises.lire(); await voyage.regarder(); await rentree.preparer(); rentree.essai = true; reveiller(); };
-    const scene = async (veille) => { if (!pret() || !window.visite) return; force.date = veille ? "2027-01-03T10:00" : "2027-01-04T17:30"; L.set("noel", OUVERTS); noelTest.reset(); await noelTest.regarder(); await mettreDecor("auto"); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; visite.jouer(veille); };
+    const scene = async (veille) => { if (!pret() || !window.visite) return; force.date = veille ? "2027-01-03T10:00" : "2027-01-04T17:30"; L.set("noel", Object.assign({}, OUVERTS, { smoking: true })); L.set("annonces", L.get("annonces", []).filter((x) => !x.startsWith("rentree")).concat("voyage", "jeu_hector", "rentree_debut", "rentree")); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-29", ok: 1, "sac_2027-01-03": 1, "matin_2027-01-04": 1, "lecon_2027-01-04": 1 } }); // l'école est déjà annoncée ce jour-là : après la visite, Marmotte ne la raconte pas une deuxième fois
+      noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("auto"); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; visite.jouer(veille); };
     const actions = [
       ["🏫 La pré-rentrée (le dimanche 3 janvier)", () => scene(true)],
       ["🏫 La même, s'il ne vient que le lundi soir", () => scene(false)],
@@ -223,7 +226,7 @@ window.MODE_ATELIER = true;
       ["🐾 Voir le mouvement suivant", async () => { if (!pret()) return; const L = [["rit", "rire"], ["calin", "câlin"], ["etire", "s'étirer et bâiller"], ["epaules", "hausser les épaules"], ["ramasse", "ramasser"], ["marche", "marcher"], ["dort", "s'endormir, puis se réveiller"]], i = window.__mv = ((window.__mv ?? -1) + 1) % L.length; dire("Mouvement : " + L[i][1]); if (L[i][0] === "marche") marmotte3D.promenade([-.32, .32]); else if (L[i][0] === "dort") { marmotte3D.etat("dodo"); setTimeout(() => marmotte3D.etat("repos"), 11000); } else marmotte3D.une(L[i][0]); }],
       ["🎩 Le 31 décembre au soir (smoking)", () => noel("2026-12-31T19:00", { lait: true, paquets: true, echarpe: true, cartable: true, bonnet: true, jeu: true, magie: true })],
       ["🏫 École 1 : l'annonce et les horaires (29 déc.)", () => ecole("2026-12-29T10:00", { horaires: null, zone: "C", faits: {} })],
-      ["🏫 École 2 : Madame Noisette dit oui (30 déc.)", () => ecole("2026-12-30T10:00", { faits: { annonce: 1, horaires: "2026-12-29" } })],
+      ["🏫 École 2 : la maîtresse dit oui (30 déc.)", () => ecole("2026-12-30T10:00", { faits: { annonce: 1, horaires: "2026-12-29" } })],
       ["🎒 École 3 : le cartable, la veille au soir", () => ecole("2027-01-03T18:00", {})],
       ["🌅 École 4 : le matin de la rentrée", () => ecole("2027-01-04T07:45", {})],
       ["👩‍🏫 École 5 : pendant la classe", () => ecole("2027-01-04T10:00", {}, true)],
