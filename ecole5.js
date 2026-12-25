@@ -103,7 +103,7 @@ const repereBox = el('<div style="position:fixed;inset:0;visibility:hidden;point
   // le même chemin dans le village : le sentier, les marches, la porte (points mesurés dans l'image du décor)
   const auVillage = () => !!(window.decorVivant && decorVivant.actif()), R0 = () => decorVivant.repere();
   const eclat = el('<div id="ecole-eclat" aria-hidden="true"><i class="porte"></i>' + [[13, 70, 5.5, 21], [22.7, 70, 7.5, 21], [40.4, 69.5, 9.5, 24], [86.9, 69.5, 9.5, 24]].map(([x, y, l, h]) => `<i class="feu" style="left:${x}%;top:${y}%;width:${l}%;height:${h}%"></i>`).join("") + '<i class="feu rond" style="left:62%;top:15%;width:9%;height:16.5%"></i></div>');
-  document.head.insertAdjacentHTML("beforeend", `<style>#ecole-eclat{position:fixed;z-index:0;pointer-events:none;display:none}body.village #ecole-eclat{display:block}#ecole-eclat i{position:absolute;opacity:0;transition:opacity .9s}
+  document.head.insertAdjacentHTML("beforeend", `<style>#ecole-eclat{position:fixed;z-index:0;pointer-events:none;display:none}body.village #ecole-eclat{display:block}body.en-classe #lunes-b{visibility:hidden}#ecole-eclat i{position:absolute;opacity:0;transition:opacity .9s}
 #ecole-eclat .porte{left:51.5%;top:58.5%;width:17.5%;height:37.5%;border-radius:50% 50% 0 0/34% 34% 0 0;background:radial-gradient(ellipse at 50% 85%,#fff3c4,#ffc35a 48%,#b9641c);box-shadow:0 0 9px 3px #ffcf7299;transition-duration:.35s}#ecole-eclat.ouverte .porte{opacity:1}
 #ecole-eclat .feu{transform:translate(-50%,-50%);border-radius:48% 48% 8% 8%/36% 36% 6% 6%;background:linear-gradient(#ffdf8acc,#ffbe4ccc);box-shadow:0 0 7px 2px #ffc75fb0}#ecole-eclat .rond{border-radius:50%}#ecole-eclat.allumee .feu{opacity:.85}</style>`); { const d = document.getElementById("decor-vivant"); document.body.insertBefore(eclat, d ? d.nextSibling : document.body.firstChild); }
   const poserEclat = () => { if (!auVillage()) return; const p = R0(), d = document.getElementById("decor-vivant"); if (d && d.nextSibling !== eclat) d.after(eclat); eclat.style.left = p.x + 497 * p.k + "px"; eclat.style.top = p.y + 600 * p.k + "px"; eclat.style.width = 255 * p.k + "px"; eclat.style.height = 142 * p.k + "px"; }; addEventListener("resize", () => setTimeout(poserEclat, 120));
@@ -119,7 +119,7 @@ const repereBox = el('<div style="position:fixed;inset:0;visibility:hidden;point
     if (!absente || enChemin) return; enChemin = window.decorEveille = true; occuper(true); cl.hidden = true; document.body.classList.remove("en-classe"); setEtat("prepare"); dire("Oh ! Regarde, là-bas…");
     try { if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(true); await marmotte3D.reviensEcole(auVillage() ? SENTIER : CARTE); } catch { marmotte3D.absente(false); } absente = false; enChemin = false; if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(sacAuDos()); decor(); occuper(false); setEtat("repos");
   }
-  function dejaLaBas() { absente = true; marmotte3D.absente(true); decor(); } // l'app s'ouvre pendant la classe
+  function dejaLaBas() { absente = true; if (marmotte3D.cartableAuDos) marmotte3D.cartableAuDos(true); marmotte3D.absente(true); decor(); } // l'app s'ouvre pendant la classe
   // ---------- 2. pendant la classe ----------
   function dessinerClasse(o) {
     const c = classe(quand().j), retour = o === "matin" && !E.horaires.cantine ? c[0][1] : c[c.length - 1][1];
