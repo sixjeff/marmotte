@@ -142,6 +142,7 @@ window.MODE_ATELIER = true;
     const barreDecor = () => barre("atl-decor", [["🕒 Comme dehors", "auto"], ["❄️ Hiver jour", "hj"], ["🌅 Hiver soir", "hs"], ["🌌 Hiver nuit", "hn"], ["☀️ Été jour", "ej"], ["🌇 Été soir", "es"], ["✨ Été nuit", "en"], ["🏔️ Ancien décor", "ancien"]], mettreDecor);
     setTimeout(() => mettreDecor(L.get("decor", "auto")).catch(() => {}), 1200);
     const actions = [
+      ["🐰 L'arrivée de Lapinouchou (le 28)", () => { if (pret() && window.histoireLapin) { window.H_PASSER = 1; histoireLapin.jouer(); } }],
       ["🎮 Le jeu 3D : Hector au village", () => { if (pret() && window.villageJeu) villageJeu.ouvrir(); }],
       ["🌙 Le jeu 3D, la nuit", () => { if (pret() && window.villageJeu) villageJeu.ouvrir([1, 0]); }],
       ["🏡 Le décor vivant : le village", () => { if (pret()) barreDecor(); }],

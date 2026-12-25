@@ -539,6 +539,7 @@ window.MODE_ATELIER = true;
     const barreDecor = () => barre("atl-decor", [["🕒 Comme dehors", "auto"], ["❄️ Hiver jour", "hj"], ["🌅 Hiver soir", "hs"], ["🌌 Hiver nuit", "hn"], ["☀️ Été jour", "ej"], ["🌇 Été soir", "es"], ["✨ Été nuit", "en"], ["🏔️ Ancien décor", "ancien"]], mettreDecor);
     setTimeout(() => mettreDecor(L.get("decor", "auto")).catch(() => {}), 1200);
     const actions = [
+      ["🐰 L'arrivée de Lapinouchou (le 28)", () => { if (pret() && window.histoireLapin) { window.H_PASSER = 1; histoireLapin.jouer(); } }],
       ["🎮 Le jeu 3D : Hector au village", () => { if (pret() && window.villageJeu) villageJeu.ouvrir(); }],
       ["🌙 Le jeu 3D, la nuit", () => { if (pret() && window.villageJeu) villageJeu.ouvrir([1, 0]); }],
       ["🏡 Le décor vivant : le village", () => { if (pret()) barreDecor(); }],
@@ -1874,7 +1875,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-village-v63"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-lapin-v64"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3209,9 +3210,9 @@ try {
   cv.addEventListener("pointerup", () => { if (drag && !drag.bouge && etatMarmotte === "repos") une("salut"); drag = null; });
   cv.addEventListener("pointercancel", () => { drag = null; });
 
-  const horloge = new THREE.Clock();
+  const horloge = new THREE.Clock(), chaque = new Set(); // chaque : ce qu'un visiteur fait à chaque image
   (function boucle() {
-    requestAnimationFrame(boucle);
+    requestAnimationFrame(boucle); if (window.scene3DPause) return;
     const w = cv.clientWidth, h = cv.clientHeight;
     if (w && (cv.width !== Math.round(w * rd.getPixelRatio()) || cv.height !== Math.round(h * rd.getPixelRatio()))) cadrer();
     if (!drag) rot *= .94;
@@ -3219,7 +3220,7 @@ try {
     if (tour) { const t = (performance.now() - tour) / 1400; if (t >= 1) tour = 0; else spin = Math.PI * 2 * (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
     pivot.rotation.y = rot + spin + cap * Math.PI / 2;
     const dt = Math.min(horloge.getDelta(), .1);
-    mix.update(dt); if (apresMix) { const f = apresMix; apresMix = null; tourneFin = null; f(); } majPaupieres(); majMarche(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); rd.render(sc, cam);
+    mix.update(dt); if (apresMix) { const f = apresMix; apresMix = null; tourneFin = null; f(); } majPaupieres(); majMarche(dt); majLutin(dt); majDino(dt); majSapin(); majCamera(); for (const f of chaque) f(dt); rd.render(sc, cam);
   })();
 
   // ---------- le lutin farceur surgit à côté ou derrière Marmotte (calendrier de l'Avent seulement) ----------
@@ -3525,6 +3526,7 @@ try {
       dinoEtapes(DORDRES.saute(n), "aaron"); return true; },
     ordre: (nom, debut) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance || !DORDRES[nom]) return false; const l = DORDRES[nom](), m = l.find((x) => x.joue === nom); if (m && debut) m.fait = debut; dinoEtapes(l, "aaron"); return true; }, // « Hector, danse ! » (debut : prévenu quand le mouvement commence)
     mime: (nom) => { const d = dinoObj; if (!d || !d.o.parent || dinoDort || d.naissance || d.qui === "aaron" || (d.et && d.et.va)) return false; dinoEtapes(nom === "saute" ? DORDRES.saute(3) : [{ joue: nom, ms: 4800, fixe: nom === "queue" }], "voix"); return true; }, // il accompagne sa petite voix, sans couper ce qu'Aaron lui a demandé
+    etapes: (l) => { if (!dinoObj || !dinoObj.o.parent || dinoDort || dinoObj.naissance) return false; dinoEtapes(l, "histoire"); return true; }, // une histoire lui dit quoi faire
     vu: () => dinoObj && { et: dinoObj.et && (dinoObj.et.joue || (dinoObj.et.va ? "va " + dinoObj.et.allure : "tourne")), qui: dinoObj.qui, x: +dinoObj.o.position.x.toFixed(2), z: +dinoObj.o.position.z.toFixed(2), cap: +dinoObj.o.rotation.y.toFixed(2), reste: dinoObj.file ? dinoObj.file.length : 0 },
   };
 
@@ -3619,6 +3621,11 @@ try {
     camSapin = !!oui; const t = Math.tan(THREE.MathUtils.degToRad(14)) * 2, d = Math.max(1.12 / (t * cam.aspect), .95 / t), but = oui ? { p: new THREE.Vector3(-1.04, -.18, d + .2), r: new THREE.Vector3(-1.04, -.44, .1) } : CAM0;
     return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
   }
+  function vueLarge(oui, ms = 1400) { // Marmotte, Hector et leur visiteur, tous ensemble
+    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); }
+    camSapin = !!oui; const but = oui ? { p: new THREE.Vector3(0, .3, 6.9), r: new THREE.Vector3(0, .16, 0) } : CAM0;
+    return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
+  }
   function cadrer() { // pendant le zoom, l'image 3D prend tout l'écran, sans que rien ne bouge au départ
     const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; rd.setSize(w, h, false);
     if (plein) { cam.aspect = plein.w / plein.h; cam.setViewOffset(plein.w, plein.h, -plein.x, -plein.y, w, h); } else { cam.aspect = w / h; } cam.updateProjectionMatrix();
@@ -3642,7 +3649,8 @@ try {
       return k.toDataURL("image/png");
     } catch { return null; }
   }
-  window.marmotte3D = { ouX: () => ouX, etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, versEcole, reviensEcole, absente, estAbsente: () => !pivot.visible, tailleVue: () => pivot.scale.x, habiller, tenueActuelle: () => ({ ...tenueP }), porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
+  const monde = { sc, cam, cv, chaque, chargeur, poserSol, vueLarge, modele: g, paupieres, hector: () => dinoObj, sac: () => objets.cartable }; // pour les histoires et le village en 3D
+  window.marmotte3D = { monde, ouX: () => ouX, etat, une, tenue, geste, accessoires, coffre, lutin: lutinSurgit, lutinEcran, dino, photo, sapin, objet, ecranDe, vueSapin, cartableAuDos, costume, versEcole, reviensEcole, absente, estAbsente: () => !pivot.visible, tailleVue: () => pivot.scale.x, habiller, tenueActuelle: () => ({ ...tenueP }), porte, poids, os, faire, promenade, angle: () => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(g.scene.getObjectByName("Bassin").getWorldQuaternion(new THREE.Quaternion())); return Math.round(Math.atan2(v.x, v.z) * 57.3); } };
   tenue(window.tenueMarmotte || ""); accessoires(window.accessoiresMarmotte || []); etat(window.etatMarmotte || "repos");
   document.body.classList.add("a3d");
 } catch (err) { console.warn("Marmotte 3D indisponible, on garde la photo :", err); document.body.classList.add("photo"); }
@@ -4070,7 +4078,8 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="chemin.js?v=1"></script>
 <script src="lettre.js?v=1"></script>
 <script src="decor.js?v=1"></script>
-<script type="module" src="village3d.js?v=3"></script>
+<script type="module" src="village3d.js?v=4"></script>
+<script type="module" src="histoire.js?v=1"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>
