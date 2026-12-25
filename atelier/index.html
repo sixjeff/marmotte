@@ -1885,7 +1885,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-surprises-v70"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-25-ecole-v71"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3155,16 +3155,16 @@ try {
     cache.onBeforeRender = () => { const b = cv.getBoundingClientRect(), p = repere(); m.uniforms.r.value.set(b.left, b.bottom, cv.height / b.height); m.uniforms.d.value.set(p.x, p.y, p.k); };
   }
   function pieds() { const r = cv.getBoundingClientRect(), v = new THREE.Vector3(0, PIED, 0).project(cam); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
-  function chemin(repere, pts, maison) { // courbe douce, avec la taille que donne la perspective à chaque endroit
-    const p = repere(), H = pieds(), h = [(H.x - p.x) / p.k, (H.y - p.y) / p.k], hz = (721 - T_PORTE * h[1]) / (1 - T_PORTE), P = maison ? [h, ...pts.filter((q) => q[1] < h[1] - 12)] : pts, L = [];
-    const c = new THREE.CatmullRomCurve3(P.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, "centripetal"), n = 160, f = 778 / .5286; let somme = 0, av = null;
-    for (let i = 0; i <= n; i++) { const q = c.getPoint(i / n), s = Math.max(.03, (q.y - hz) / (h[1] - hz)), sol = [(q.x - h[0]) / s, f / s]; if (av) somme += Math.hypot(sol[0] - av[0], sol[1] - av[1]) * (s + av[2]) / 2; av = [sol[0], sol[1], s]; L.push({ x: q.x, y: q.y, s, sol, t: somme }); }
+  function chemin(repere, pts, maison, C = {}) { // courbe douce, avec la taille que donne la perspective à chaque endroit
+    const p = repere(), H = pieds(), h = [(H.x - p.x) / p.k, (H.y - p.y) / p.k], T = C.taille || T_PORTE, hz = ((C.porte || 721) - T * h[1]) / (1 - T), P = maison ? [h, ...pts.filter((q) => q[1] < h[1] - 12)] : pts, L = [];
+    const c = new THREE.CatmullRomCurve3(P.map(([x, y, e]) => new THREE.Vector3(x, y, e || Math.max(.03, (y - hz) / (h[1] - hz)))), false, "centripetal"), n = 160, f = 778 / .5286; let somme = 0, av = null;
+    for (let i = 0; i <= n; i++) { const q = c.getPoint(i / n), s = Math.max(.03, q.z), sol = [(q.x - h[0]) / s, f / s]; if (av) somme += Math.hypot(sol[0] - av[0], sol[1] - av[1]) * (s + av[2]) / 2; av = [sol[0], sol[1], s]; L.push({ x: q.x, y: q.y, s, sol, t: somme }); }
     for (const q of L) q.t /= somme; return L;
   }
   function lacet(a, b, k) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
-  function suivre(repere, L, sens, ms, depart, arrivee) { // sens 1 : elle s'en va ; -1 : elle revient. Renvoie son orientation à la fin
+  function suivre(repere, L, sens, ms, depart, arrivee, porte) { // sens 1 : elle s'en va ; -1 : elle revient. Renvoie son orientation à la fin
     return new Promise((ok) => { let u = 0, yaw = depart; loin = (dt) => {
-      u = Math.min(1, u + dt * 1000 / ms); const t = sens > 0 ? u : 1 - u; let i = 1; while (i < L.length - 1 && L[i].t < t) i++; const A0 = L[i - 1], B0 = L[i], k = B0.t > A0.t ? Math.min(1, Math.max(0, (t - A0.t) / (B0.t - A0.t))) : 0, me = (x, y) => x + (y - x) * k;
+      u = Math.min(1, u + dt * 1000 / ms); if (porte && (1 - u) * ms < 1500 && sens > 0) { porte(true); porte = null; } if (porte && u * ms > 1700 && sens < 0) { porte(false); porte = null; } const t = sens > 0 ? u : 1 - u; let i = 1; while (i < L.length - 1 && L[i].t < t) i++; const A0 = L[i - 1], B0 = L[i], k = B0.t > A0.t ? Math.min(1, Math.max(0, (t - A0.t) / (B0.t - A0.t))) : 0, me = (x, y) => x + (y - x) * k;
       const X = me(A0.x, B0.x), Y = me(A0.y, B0.y), s = me(A0.s, B0.s), but = arrivee !== null && (1 - u) * ms < 900 ? arrivee : Math.atan2((B0.sol[0] - A0.sol[0]) * sens, -(B0.sol[1] - A0.sol[1]) * sens);
       yaw = yaw === null ? but : lacet(yaw, but, Math.min(1, dt * 4)); poser(repere(), X, Y, s, yaw); if (u >= 1 && ok) { const f = ok; ok = null; f(yaw); }
     }; });
@@ -3177,16 +3177,23 @@ try {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   async function versEcole(C) { // elle se lève, se tourne vers la droite, passe derrière le sapin… et réapparaît devant l'école
     if (!A.marche || !A.leve || marcheVers || cap || loin) { absente(true); return; }
+    if (C.direct) { // un seul sentier, de sa place jusqu'à la porte de l'école
+      await faire("leve"); pas(); await tourner(1); A.marche.timeScale = 1.35; await suivre(C.repere, chemin(C.repere, C.pres, true, C), 1, C.ms, Math.PI / 2, null, C.battant); absente(true); if (C.battant) C.battant(false);
+      cap = 0; unique = false; A.marche.timeScale = 1; pivot.scale.setScalar(1); cur = null; vers(BASE[base] || "repos"); return;
+    }
     cacheSapin(C.repere, C.sapin); await faire("leve"); pas(); await tourner(1); A.marche.timeScale = 1.35; cache.visible = true;
     await suivre(C.repere, chemin(C.repere, C.pres, true), 1, 8500, Math.PI / 2, null); pivot.visible = false; await pause(1300); pivot.visible = true;
     await suivre(C.repere, chemin(C.repere, C.loin, false), 1, 6000, null, null); absente(true); cap = 0; unique = false; A.marche.timeScale = 1; pivot.scale.setScalar(1); cur = null; vers(BASE[base] || "repos");
   }
   async function reviensEcole(C) { // l'inverse : elle sort de l'école, passe derrière le sapin et revient s'asseoir
     if (!A.marche || !A.assied || marcheVers || cap || loin) { absente(false); return; }
+    if (C.direct) { // elle ressort par la porte et revient s'asseoir
+      if (C.battant) { C.battant(true); await pause(450); } const p = suivre(C.repere, chemin(C.repere, C.pres, true, C), -1, C.ms, null, 0, C.battant); pas(0); A.marche.timeScale = 1.35; absenteNon(); await p; loin = null; A.marche.timeScale = 1; pivot.scale.setScalar(1); await faire("assied"); return;
+    }
     cacheSapin(C.repere, C.sapin); const p = suivre(C.repere, chemin(C.repere, C.loin, false), -1, 6000, null, null); pas(0); A.marche.timeScale = 1.35; absenteNon(); await p; pivot.visible = false; await pause(1300); const q = suivre(C.repere, chemin(C.repere, C.pres, true), -1, 9500, null, 0); pivot.visible = true;
     await q; loin = null; cache.visible = false; A.marche.timeScale = 1; pivot.scale.setScalar(1); await faire("assied");
   }
-  function absenteNon() { pivot.visible = true; cv.style.pointerEvents = ""; cache.visible = true; }
+  function absenteNon() { pivot.visible = true; cv.style.pointerEvents = ""; if (cache) cache.visible = true; }
   let ouX = 0; // sa place réelle ; le corps pivote autour de l'os Racine, un peu en arrière du centre
   function majMarche(dt) {
     if (marcheVers) { const dx = marcheVers.x - ouX, v = .4 * dt; if (Math.abs(dx) <= v) { ouX = marcheVers.x; const ok = marcheVers.ok; marcheVers = null; ok(); } else ouX += Math.sign(dx) * v; }
@@ -4083,12 +4090,12 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 </script>
 <script src="noel.js?v=13"></script>
 <script src="dates.js?v=1"></script>
-<script src="ecole4.js?v=1"></script>
+<script src="ecole5.js?v=1"></script>
 <script src="armoire.js?v=1"></script>
 <script src="tele.js?v=6"></script>
 <script src="chemin.js?v=2"></script>
 <script src="lettre.js?v=1"></script>
-<script src="decor.js?v=3"></script>
+<script src="decor4.js?v=1"></script>
 <script src="enfants.js?v=2"></script>
 <script src="voyage.js?v=3"></script>
 <script src="jeuhector.js?v=1"></script>
