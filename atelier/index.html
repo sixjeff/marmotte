@@ -1484,8 +1484,9 @@ if ("speechSynthesis" in window) { choisirVoix(); speechSynthesis.onvoiceschange
 window.PRENOM_LU = "Arone";
 // L'iPhone garde tous les autres sons très bas pendant 2 secondes après avoir lu une phrase : avant de faire parler quelqu'un d'autre, on attend que ce soit fini
 var finVoix = 0;
+try { const coupe = speechSynthesis.cancel.bind(speechSynthesis); speechSynthesis.cancel = () => { if (speechSynthesis.speaking) finVoix = Date.now(); coupe(); }; } catch {} // une phrase coupée compte aussi
 window.voixCalme = async (arret, k = 1) => {
-  for (let i = 0; i < 160; i++) { const lit = "speechSynthesis" in window && speechSynthesis.speaking, r = finVoix + 2500 * k - Date.now(); if ((!lit && r <= 0) || (arret && arret())) return; await new Promise((ok) => setTimeout(ok, lit ? 100 : Math.min(r, 100))); }
+  for (let i = 0; i < 160; i++) { const lit = "speechSynthesis" in window && speechSynthesis.speaking; if (lit) finVoix = Date.now(); const r = finVoix + 2500 * k - Date.now(); if ((!lit && r <= 0) || (arret && arret())) return; await new Promise((ok) => setTimeout(ok, lit ? 100 : Math.min(r, 100))); }
 };
 function parler(texte) {
   const lu = String(texte).replace(/\bAaron\b/gi, window.PRENOM_LU), plus = window.PRENOM_LU.length - 5, place = (i) => i - plus * (lu.slice(0, i).split(window.PRENOM_LU).length - 1); // place : le même endroit dans la bulle
@@ -1927,7 +1928,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-26-calme-v83"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-26-toucher-v84"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -4145,12 +4146,12 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="lettre.js?v=1"></script>
 <script src="decor5.js?v=1"></script>
 <script src="enfants.js?v=2"></script>
-<script src="voyage5.js?v=5"></script>
-<script src="rentree4.js?v=4"></script>
+<script src="voyage5.js?v=6"></script>
+<script src="rentree4.js?v=5"></script>
 <script src="jeuhector.js?v=1"></script>
 <script type="module" src="village4.js?v=1"></script>
-<script type="module" src="histoire8.js?v=5"></script>
-<script type="module" src="visite4.js?v=4"></script>
+<script type="module" src="histoire8.js?v=6"></script>
+<script type="module" src="visite4.js?v=5"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>
