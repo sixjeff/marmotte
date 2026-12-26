@@ -134,6 +134,15 @@ window.MODE_ATELIER = true;
         x.onclick = () => { try { debloquerVoix(); } catch {} if (!cle) { b.remove(); return; } f(cle); }; b.appendChild(x); }
       document.body.appendChild(b);
     };
+    // Hector juste après Marmotte : plusieurs façons de jouer sa voix, à comparer à l'oreille
+    const essaiSon = async (n) => {
+      const S = navigator.audioSession, type = (t) => { try { if (S) S.type = t; } catch {} }, id = essaiSon.id = {}, P = (ms) => new Promise((r) => setTimeout(r, ms)), F = "voix2/hector_fort.mp3?v=3";
+      try { speechSynthesis.cancel(); lecteur.pause(); } catch {} preparerAudio(); type(n === "3" || n === "5" ? "playback" : "auto"); dire("Son " + n + "…"); let b = null; if (n === "5") try { b = await ctxAudio.decodeAudioData(await (await fetch(F)).arrayBuffer()); } catch {}
+      if (n !== "0") { await parler("N'aie pas peur ! Hector est très gentil."); if (n === "4") { type("ambient"); await P(80); type("playback"); await P(450); } else await P(n === "2" ? 2500 : 650); }
+      if (essaiSon.id !== id) return; dire("Son " + n + " : Hector !"); await new Promise((ok) => { const t = setTimeout(ok, 6000), fin = () => { clearTimeout(t); ok(); }; if (b) { const s = ctxAudio.createBufferSource(); s.buffer = b; s.connect(ctxAudio.destination); s.onended = fin; s.start(); } else { lecteur.onended = lecteur.onerror = fin; lecteur.src = F; lecteur.play().catch(fin); } });
+      if (essaiSon.id === id) type("auto");
+    };
+    const barreSon = () => barre("atl-son", [["Hector seul", "0"], ["Son 1", "1"], ["Son 2", "2"], ["Son 3", "3"], ["Son 4", "4"], ["Son 5", "5"]], essaiSon);
     const barreHector = () => barre("atl-hector", [["🦘 Saute", "saute"], ["💃 Danse", "danse"], ["🏃 Court", "court"], ["🚶 Marche", "marche"], ["⬅️ Gauche", "gauche"], ["➡️ Droite", "droite"], ["🦁 Rugit", "rugit"], ["👋 Coucou", "coucou"], ["🤗 Câlin", "calin"], ["🌀 Sa queue", "queue"], ["😴 Dodo", "dort"], ["💤 Dodo avec Marmotte", "deux"]], (cle) => {
       if (cle === "deux") { finSieste = Date.now() + 13000; setEtat("dodo"); dire("Fiiiou… une petite sieste avec Hector !"); setTimeout(() => { finSieste = 0; try { setEtat("repos"); bulle.classList.add("vide"); } catch {} }, 12500); return; }
       if (window.hectorOrdre) hectorOrdre(cle);
@@ -162,6 +171,7 @@ window.MODE_ATELIER = true;
       ["🌅 Comme chez Aaron : le dimanche 3 janvier", () => visiter("2027-01-03T09:00", {})],
       ["🌅 Comme chez Aaron : le lundi 4 au soir", () => visiter("2027-01-04T17:30", { "matin_2027-01-04": 1, "lecon_2027-01-04": 1 })],
       ["🗣️ Écouter Marmotte dire « Aaron »", () => { if (pret()) barrePrenom(); }],
+      ["🔊 Essai du son : Hector après Marmotte", () => { if (pret()) barreSon(); }],
       ["🐰 L'arrivée de Lapinouchou (le 28)", async () => { if (!pret() || !window.histoireLapin) return; force.date = "2026-12-28T09:30"; L.set("noel", OUVERTS); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-28", ok: 1 } }); noelTest.reset(); await noelTest.regarder(); await marmotte3D.sapin(true, false); await new Promise((r) => setTimeout(r, 600)); window.H_PASSER = 1; histoireLapin.jouer(); }],
       ["🌅 Comme chez Aaron : le 28 au matin", async () => { if (!pret() || !window.voyage) return; force.date = "2026-12-28T08:40"; L.set("noel", OUVERTS); L.set("ecole", { horaires: null, zone: "C", faits: {} }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "voyage" && x !== "voyage_debut")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); await mettreDecor("ancien"); chemin.cacher(); await chemin.lire({ reste: 44, eteintes: 2 }); await marmotte3D.sapin(true, false); voyage.reset(); voyage.essai = true; await surprises.lire(); await voyage.preparer(); reveiller(); }],
       ["🎁 Comme chez Aaron : le 1er janvier", async () => { if (!pret() || !window.jeuHector) return; force.date = "2027-01-01T09:30"; L.set("noel", Object.assign({}, OUVERTS, { smoking: true })); L.set("ecole", { horaires: HOR, zone: "C", faits: { annonce: 1, horaires: "2026-12-29", ok: 1 } }); L.set("annonces", L.get("annonces", []).filter((x) => x !== "jeu_hector").concat("voyage")); noelTest.reset(); ecoleTest.reset(); await noelTest.regarder(); await ecoleTest.regarder(); chemin.cacher(); await chemin.lire({ reste: 40, eteintes: 7 }); voyage.reset(); voyage.essai = true; jeuHector.reset(); await surprises.lire(); await voyage.regarder(); jeuHector.essai = true; reveiller(); }],
