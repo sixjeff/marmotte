@@ -677,6 +677,15 @@ window.MODE_ATELIER = true;
 </script>
 </head>
 <body>
+<script>
+// Téléphone tourné : « resize » arrive parfois avant que la page ait vraiment sa nouvelle taille. Quand elle l'a, on prévient tout le monde encore une fois.
+(() => {
+  const s = document.createElement("div"); s.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1"; document.body.appendChild(s);
+  const taille = () => [innerWidth, innerHeight, s.clientWidth, s.clientHeight].join("x"); let vue = taille(), t = 0;
+  const dire = () => { const k = taille(); if (k !== vue) { vue = k; dispatchEvent(new Event("resize")); } }, suivre = () => { clearInterval(t); let n = 0; t = setInterval(() => { dire(); if (++n > 14) clearInterval(t); }, 120); };
+  if (window.ResizeObserver) new ResizeObserver(() => { dire(); suivre(); }).observe(s); addEventListener("orientationchange", suivre);
+})();
+</script>
 <script src="verrou2.js?v=1"></script>
 <svg class="montagnes" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
   <polygon points="0,200 0,120 70,40 130,110 190,30 270,120 330,60 400,110 400,200" fill="#cfe6d2"/>
@@ -1903,7 +1912,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-26-voix-v79"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-26-tourne-v80"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -3652,18 +3661,24 @@ try {
   var camAnim = null, camSapin = false, plein = null, lieu = ''; // var : la boucle 3D démarre avant ces lignes
   const CAM0 = { p: new THREE.Vector3(0, .15, 6.2), r: new THREE.Vector3(0, .12, 0) }, camRegard = CAM0.r.clone();
   function vueSapin(oui, ms = 1500) { // zoom sur les paquets au pied du sapin, ou retour à la vue normale
-    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); if (objets.cartable) objets.cartable.visible = false; }
+    if (oui && !plein) { plein = placeImage(); cv.classList.add('plein'); cadrer(); if (objets.cartable) objets.cartable.visible = false; }
     camSapin = !!oui; const t = Math.tan(THREE.MathUtils.degToRad(14)) * 2, d = Math.max(1.12 / (t * cam.aspect), .95 / t), but = oui ? { p: new THREE.Vector3(-1.04, -.18, d + .2), r: new THREE.Vector3(-1.04, -.44, .1) } : CAM0;
     return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
   }
   function vueLarge(oui, ms = 1400) { // Marmotte, Hector et leur visiteur, tous ensemble
-    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); }
+    if (oui && !plein) { plein = placeImage(); cv.classList.add('plein'); cadrer(); }
     camSapin = !!oui; const but = oui ? { p: new THREE.Vector3(0, .3, 6.9), r: new THREE.Vector3(0, .16, 0) } : CAM0;
     return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
   }
+  var places = {}; // la place de l'image dans la page, pour chaque position du téléphone
+  function placeImage() { // pendant un zoom, où se tient l'image 3D. Téléphone couché pendant un film : en grand, et le bas reste à la bulle
+    const E = document.documentElement, W = E.clientWidth, H = E.clientHeight, c = W + "x" + H; if (W > H && document.body.classList.contains("histoire")) return { x: 0, y: H * .02, w: W, h: H * .8 };
+    if (!plein) places = {}; if (places[c]) return places[c];
+    const g = cv.classList.contains("plein"); cv.classList.remove("plein"); const r = cv.getBoundingClientRect(); cv.classList.toggle("plein", g); return places[c] = { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
   function cadrer() { // pendant le zoom, l'image 3D prend tout l'écran, sans que rien ne bouge au départ
     const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; rd.setSize(w, h, false);
-    if (plein) { cam.aspect = plein.w / plein.h; cam.setViewOffset(plein.w, plein.h, -plein.x, -plein.y, w, h); } else { cam.aspect = w / h; } cam.updateProjectionMatrix();
+    if (plein) { plein = placeImage(); cam.aspect = plein.w / plein.h; cam.setViewOffset(plein.w, plein.h, -plein.x, -plein.y, w, h); } else { cam.aspect = w / h; } cam.updateProjectionMatrix();
   }
   function majCamera() {
     if (window.apresCamera) { const k = cv.offsetTop + '/' + cv.offsetHeight + '/' + cv.offsetWidth; if (k !== lieu) { lieu = k; window.apresCamera(); } } // la bulle a poussé Marmotte : les paquets suivent
@@ -4113,14 +4128,14 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="tele.js?v=6"></script>
 <script src="chemin.js?v=2"></script>
 <script src="lettre.js?v=1"></script>
-<script src="decor4.js?v=1"></script>
+<script src="decor5.js?v=1"></script>
 <script src="enfants.js?v=2"></script>
-<script src="voyage5.js?v=1"></script>
-<script src="rentree4.js?v=2"></script>
+<script src="voyage5.js?v=2"></script>
+<script src="rentree4.js?v=3"></script>
 <script src="jeuhector.js?v=1"></script>
 <script type="module" src="village4.js?v=1"></script>
-<script type="module" src="histoire8.js?v=1"></script>
-<script type="module" src="visite4.js?v=2"></script>
+<script type="module" src="histoire8.js?v=2"></script>
+<script type="module" src="visite4.js?v=3"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>
