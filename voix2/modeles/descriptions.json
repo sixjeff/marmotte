@@ -1,0 +1,35 @@
+{
+ "moteur": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+ "voix": {
+  "praline": {
+   "texte": "Coucou ! Moi, c'est Praline ! J'adore danser, et j'adore les nœuds roses ! Demain, tu seras assise à côté de moi !",
+   "description": "A joyful little cartoon marmot girl in a French animated film. Bright, bubbly, high-pitched, smiling female voice, lively and bouncy, almost singing, very enthusiastic and friendly. Native French speaker from France, no foreign accent.",
+   "graine": 2
+  },
+  "flocon": {
+   "texte": "Salut ! Moi, c'est Flocon, le roi des boules de neige ! Personne ne me bat ! Enfin… sauf Piquou, une fois.",
+   "description": "A mischievous little cartoon marmot boy, the king of pranks. Small, cheeky, slightly husky and raspy voice, very confident and boastful, laughing while talking, then embarrassed on the last sentence. Native French speaker from France, no foreign accent.",
+   "graine": 2
+  },
+  "filou": {
+   "texte": "Et moi, Filou ! Je cours plus vite que tout le monde ! Tu fais la course avec moi, dis, tu fais la course ?",
+   "description": "A hyperactive little cartoon squirrel who can never stand still. Very fast talking, excited, breathless, high-pitched and sharp voice, words tumbling out at full speed, impatient and funny. Native French speaker from France, no foreign accent.",
+   "graine": 5
+  },
+  "maitresse": {
+   "texte": "Bonjour les enfants ! Je suis Mademoiselle Douceplume, votre maîtresse. Ici, on apprend, on joue, et on rit beaucoup !",
+   "description": "Mature gentle woman's voice telling a story to young pupils: velvety, caring, medium pitch, unhurried, bright on the greeting, full of kindness, elegant diction. Native French speaker from France, no foreign accent.",
+   "graine": 1
+  },
+  "lapinouchou": {
+   "texte": "Coucou les amis ! Moi, je m'appelle Lapinouchou ! J'habite au village des marmottes. Vite, vite, venez avec moi !",
+   "description": "Cheerful young woman's voice playing a friendly bunny guide in a cartoon: high, soft, sunny and energetic, big smile. Very clear articulation, every word distinct and easy to understand for young children. Native French speaker from France, no foreign accent.",
+   "graine": 4
+  },
+  "piquou": {
+   "texte": "Euh… bonjour. Moi, je m'appelle Piquou. Attention, je pique un peu… mais je ne le fais pas exprès ! Tu veux bien être mon ami, dis ?",
+   "description": "Voice actor playing a cute timid little hedgehog in a French cartoon: small, thin, high-pitched, breathy and gentle voice, nervous and hesitating, very endearing, warm smile on the last sentence, standard French accent from France.",
+   "graine": 1
+  }
+ }
+}
