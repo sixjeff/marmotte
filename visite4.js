@@ -1,7 +1,7 @@
 // ===== La pré-rentrée : Lapinouchou emmène Marmotte, Hector et Aaron visiter l'école. Les élèves se présentent, la maîtresse arrive en volant, et Aaron essaie la cloche =====
 import * as THREE from "three";
 const C = window.conteur, { attendre, halte, vite, bruit, boing, vent, blanc, dis, toucher } = C;
-const v = (l) => Object.fromEntries(Object.entries(l).map(([t, n]) => [t, n + ".mp3?v=1"]));
+const v = (l) => Object.fromEntries(Object.entries(l).map(([t, n]) => [t, n + ".mp3?v=3"]));
 const PAROLES = v({
   "Coucou les amis ! Vite, vite, venez avec moi !": "lapin_vite", "La maîtresse fait visiter l'école aux nouveaux !": "lapin_visite", "La maîtresse veut montrer l'école à Aaron !": "lapin_montre", "Les copains ! Voici Marmotte, Hector et Aaron !": "lapin_copains",
   "Moi venir aussi !": "hector_aussi", "Et moi ? Moi aussi, école ?": "hector_ecole", "Moi fort ! Moi garder maison !": "hector_maison",
@@ -12,9 +12,9 @@ const PAROLES = v({
   "Hou hou !": "chouette_houhou", "Bonjour les enfants !": "chouette_bonjour", "Je suis Mademoiselle Douceplume, votre maîtresse.": "chouette_maitresse", "Demain, nous allons apprendre plein de belles choses, tous ensemble !": "chouette_demain",
   "Et toi, tu es Aaron ! Je suis très heureuse de te rencontrer !": "chouette_aaron", "C'est normal d'avoir un petit peu peur. Ici, on apprend, on joue, et on rit beaucoup !": "chouette_peur", "Aaron, veux-tu essayer la cloche ? Touche-la avec ton doigt !": "chouette_cloche", "Bravo Aaron ! Quelle belle cloche !": "chouette_bravo", "Toi, Hector, tu gardes la maison. C'est très important !": "chouette_hector",
   "Bonjour Marmotte !": "tous_bonjour", "Encore ! Encore !": "tous_encore", "Youpi !": "tous_youpi", "Au revoir Aaron !": "tous_aurevoir" });
-PAROLES["Je rentre dans mon terrier. À bientôt, les amis !"] = "lapin_terrier.mp3?v=2"; PAROLES["Bravo Aaron ! Quelle belle cloche !"] = "chouette_bravo.mp3?v=2"; for (const t in PAROLES) if (PAROLES[t].startsWith("tous_")) PAROLES[t] = PAROLES[t].replace("?v=1", "?v=2");
+PAROLES["Je rentre dans mon terrier. À bientôt, les amis !"] = "lapin_terrier.mp3?v=3";
 const couche = () => innerWidth > innerHeight, loin = (x) => couche() ? x * 1.5 : x; // téléphone couché : l'écran est plus large, on arrive et on repart de plus loin
-const ou = (n) => (n.startsWith("hector_") ? "voix/" : "voix2/") + n; // chacun a son dossier de phrases
+const ou = (n) => "voix2/" + n;
 const TROUPE = [["chouette", 1.4], ["praline", .98], ["flocon", 1], ["piquou", .86], ["filou", 1]], modele = (n) => "modeles/" + n + ".glb?v=1";
 
 // ---------- la boule de neige sur l'écran : Aaron l'essuie avec son doigt ----------
@@ -91,7 +91,7 @@ async function devantLecole(veille) {
   mettre(D, 8.2, .5, -.1); elle({ az: -.1 }); D.joue("bravo", { fois: 2 }); await dis("chouette", "Bravo Aaron ! Quelle belle cloche !"); stop();
   // 10. et Hector ?
   mettre(H, 5.6, 2.3, .35, "regarde"); rien(H); coupe(gros(H, { w: 1.7, az: .15, y: .6 })); await dis("hector", "Et moi ? Moi aussi, école ?"); stop(); mettre(D, 7.6, -.75, 0); elle(); D.vers = -.5; D.joue("parle"); await dis("chouette", "Toi, Hector, tu gardes la maison. C'est très important !"); stop();
-  rien(H); coupe(gros(H, { w: 1.8, h: 2, az: .1, y: .6 })); H.vers = .1; H.joue("rugit", { fois: 1 }); await C.bruitage("voix/hector_rugit.mp3?v=1", 900); stop(); await dis("hector", "Moi fort ! Moi garder maison !"); stop();
+  rien(H); coupe(gros(H, { w: 1.8, h: 2, az: .1, y: .6 })); H.vers = .1; H.joue("rugit", { fois: 1 }); await C.bruitage("voix2/hector_rugit.mp3?v=3", 900); stop(); await dis("hector", "Moi fort ! Moi garder maison !"); stop();
   // 11. au revoir tout le monde : comme une photo de classe, chacun à sa place
   [[6.05, 1.9, .1], [6.9, 2.2, 0], [7.75, 2.2, -.05], [8.55, 1.75, -.15]].forEach(([x, z, c], i) => mettre(eleves[i], x, z, c, "coucou")); mettre(H, 7.3, 3.9, .1, "coucou"); mettre(D, 7.35, -.75, 0, "coucou"); mettre(M, 8.8, -.35, -.15, "salut"); mettre(L, 5.95, -.4, .15, "coucou"); rien(...tous); coupe((u) => cadre(7.35, 1, mele(1.7, 1.4, u), mele(4.1, 4.9, u), 4.2, 0, mele(.38, .44, u), mele(.09, .07, u)), 7, 6); await dis("tous", "Au revoir Aaron !", { place: "bas" }); stop(); air([12, 16, 19, 24], .13); await attendre(1500); await blanc(true, 1300);
 }
@@ -106,4 +106,4 @@ async function raconter(veille) {
   C.installer(); L.g.position.set(-.8, -.8, 1.35); L.cap = L.g.rotation.y = .5; L.route = null; L.joue("repos"); W().vueLarge(true, 0); await attendre(400); await blanc(false, 1100); halte();
   M.une("applaudit"); await dis("marmotte", veille ? "Ouf ! Maintenant, je n'ai plus peur du tout !" : "Et voilà ! Maintenant, tu connais toute ma classe !"); await dis("marmotte", veille ? "Et toi aussi, demain, tu retrouves tes copains ! Merci d'être venu avec moi, Aaron !" : "Merci d'être venu avec moi, Aaron !"); L.cap = .15; L.joue("coucou", 1); H([{ joue: "coucou", cap: -.7 }]); await dis("lapin", "Je rentre dans mon terrier. À bientôt, les amis !"); L.va([[-1.7, 1.9], [loin(-3.4), 2]], 1.3); await attendre(couche() ? 2900 : 1500);
 }
-window.visite = { fichiers: () => TROUPE.map(([n]) => modele(n)).concat([...new Set(Object.values(PAROLES))].map((n) => ou(n)), "voix/hector_rugit.mp3?v=1"), jouer: (veille = true) => C.jouer(() => raconter(veille), { mot: veille ? "Vivement demain !" : "Elle est belle, mon école, hein\u00a0?" }), PAROLES, _: { neige: neigeEcran } };
+window.visite = { fichiers: () => TROUPE.map(([n]) => modele(n)).concat([...new Set(Object.values(PAROLES))].map((n) => ou(n)), "voix2/hector_rugit.mp3?v=3"), jouer: (veille = true) => C.jouer(() => raconter(veille), { mot: veille ? "Vivement demain !" : "Elle est belle, mon école, hein\u00a0?" }), PAROLES, _: { neige: neigeEcran } };

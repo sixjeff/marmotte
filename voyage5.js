@@ -1,6 +1,6 @@
 /* ===== Le voyage : le 28 décembre, Lapinouchou vient chercher Marmotte et Hector. Ensuite, ils habitent au village des marmottes ===== */
 (function () {
-  const MATIN = 8, SOIR = 19.4, ECOLE = "2027-01-04", JEU = "./village4.js?v=1", FILM = "./histoire8.js?v=2"; // la date est gardée dans la base (surprises) ; les jours d'école, on attend la fin de la classe
+  const MATIN = 8, SOIR = 19.4, ECOLE = "2027-01-04", JEU = "./village4.js?v=1", FILM = "./histoire8.js?v=3"; // la date est gardée dans la base (surprises) ; les jours d'école, on attend la fin de la classe
   const ATELIER = !!window.MODE_ATELIER, cle = (k) => (ATELIER ? "atelier." : "marmotte.") + k, lis = (k) => { try { return localStorage.getItem(cle(k)); } catch { return null; } }, garde = (k, v) => { try { if (v === null) localStorage.removeItem(cle(k)); else localStorage.setItem(cle(k), v); } catch {} };
   let fait = null, enCours = false, pretes = false, chargement = null, rate = 0; // fait : vrai, faux, ou rien tant qu'on ne sait pas
   const auto = () => !ATELIER || voyage.essai, pause = (ms) => new Promise((r) => setTimeout(r, ms));

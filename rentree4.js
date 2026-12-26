@@ -1,6 +1,6 @@
 /* ===== La pré-rentrée : la veille de l'école, Lapinouchou emmène Marmotte, Hector et Aaron visiter l'école des marmottes ===== */
 (function () {
-  const MATIN = 8, SOIR = 19.4, ECOLE = "2027-01-04", SCENE = "./visite4.js?v=3"; // la date est gardée dans la base (surprises)
+  const MATIN = 8, SOIR = 19.4, ECOLE = "2027-01-04", SCENE = "./visite4.js?v=4"; // la date est gardée dans la base (surprises)
   const ATELIER = !!window.MODE_ATELIER, cle = (k) => (ATELIER ? "atelier." : "marmotte.") + k, lis = (k) => { try { return localStorage.getItem(cle(k)); } catch { return null; } }, garde = (k, v) => { try { if (v === null) localStorage.removeItem(cle(k)); else localStorage.setItem(cle(k), v); } catch {} };
   let fait = null, enCours = false, pretes = false, chargement = null, rate = 0; // fait : vrai, faux, ou rien tant qu'on ne sait pas
   const auto = () => !ATELIER || rentree.essai, pause = (ms) => new Promise((r) => setTimeout(r, ms));
