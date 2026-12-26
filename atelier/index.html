@@ -1903,7 +1903,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-26-voix-v78"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-26-voix-v79"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("atelier/index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -4116,11 +4116,11 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="decor4.js?v=1"></script>
 <script src="enfants.js?v=2"></script>
 <script src="voyage5.js?v=1"></script>
-<script src="rentree4.js?v=1"></script>
+<script src="rentree4.js?v=2"></script>
 <script src="jeuhector.js?v=1"></script>
 <script type="module" src="village4.js?v=1"></script>
 <script type="module" src="histoire8.js?v=1"></script>
-<script type="module" src="visite4.js?v=1"></script>
+<script type="module" src="visite4.js?v=2"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
 </html>

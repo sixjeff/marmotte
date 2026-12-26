@@ -24,4 +24,6 @@ Moteur : Qwen3-TTS 1.7B (licence Apache 2.0), sur un ordinateur, sans abonnement
 
 `phrases.json` : `{"praline_merci": ["praline", "Merci, c'est trop gentil !"]}`
 
+Pour une phrase dite par toute la classe : une prise par élève avec `fabrique.py`, puis `ensemble.py` les cale son par son sur celui qui parle le plus clairement (`ensemble(meneur, autres, volumes, decalages)`).
+
 Dans le texte lu, écrire « Aarone » pour que le prénom soit bien prononcé.

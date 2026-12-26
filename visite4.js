@@ -12,7 +12,7 @@ const PAROLES = v({
   "Hou hou !": "chouette_houhou", "Bonjour les enfants !": "chouette_bonjour", "Je suis Mademoiselle Douceplume, votre maîtresse.": "chouette_maitresse", "Demain, nous allons apprendre plein de belles choses, tous ensemble !": "chouette_demain",
   "Et toi, tu es Aaron ! Je suis très heureuse de te rencontrer !": "chouette_aaron", "C'est normal d'avoir un petit peu peur. Ici, on apprend, on joue, et on rit beaucoup !": "chouette_peur", "Aaron, veux-tu essayer la cloche ? Touche-la avec ton doigt !": "chouette_cloche", "Bravo Aaron ! Quelle belle cloche !": "chouette_bravo", "Toi, Hector, tu gardes la maison. C'est très important !": "chouette_hector",
   "Bonjour Marmotte !": "tous_bonjour", "Encore ! Encore !": "tous_encore", "Youpi !": "tous_youpi", "Au revoir Aaron !": "tous_aurevoir" });
-PAROLES["Je rentre dans mon terrier. À bientôt, les amis !"] = "lapin_terrier.mp3?v=2"; PAROLES["Bravo Aaron ! Quelle belle cloche !"] = "chouette_bravo.mp3?v=2";
+PAROLES["Je rentre dans mon terrier. À bientôt, les amis !"] = "lapin_terrier.mp3?v=2"; PAROLES["Bravo Aaron ! Quelle belle cloche !"] = "chouette_bravo.mp3?v=2"; for (const t in PAROLES) if (PAROLES[t].startsWith("tous_")) PAROLES[t] = PAROLES[t].replace("?v=1", "?v=2");
 const ou = (n) => (n.startsWith("hector_") ? "voix/" : "voix2/") + n; // chacun a son dossier de phrases
 const TROUPE = [["chouette", 1.4], ["praline", .98], ["flocon", 1], ["piquou", .86], ["filou", 1]], modele = (n) => "modeles/" + n + ".glb?v=1";
 
