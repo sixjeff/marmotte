@@ -27,7 +27,7 @@ rep('location.replace("./?v=" + Date.now())', 'location.replace("atelier/?v=" + 
 # mémoire du téléphone séparée de la vraie app
 s = s.replace('localStorage.getItem("marmotte." + k)', 'localStorage.getItem("atelier." + k)').replace('localStorage.setItem("marmotte." + k', 'localStorage.setItem("atelier." + k')
 # le jeu 3D et l'histoire, chargés d'avance pour les essais (l'app, elle, ne les charge que le jour du voyage)
-rep('<script type="module" src="echelles.js?v=3"></script>', '<script type="module" src="village4.js?v=1"></script>\n<script type="module" src="histoire8.js?v=4"></script>\n<script type="module" src="visite4.js?v=4"></script>\n<script type="module" src="echelles.js?v=3"></script>')
+rep('<script type="module" src="echelles.js?v=3"></script>', '<script type="module" src="village4.js?v=1"></script>\n<script type="module" src="histoire8.js?v=5"></script>\n<script type="module" src="visite4.js?v=4"></script>\n<script type="module" src="echelles.js?v=3"></script>')
 # le filet de sécurité, avant tout autre script
 rep("</head>", "<script>" + (ICI / "atelier" / "atelier.js").read_text() + "</script>\n</head>")
 
