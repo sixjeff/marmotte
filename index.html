@@ -399,6 +399,15 @@
 <style>#m3d:not(.plein){width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important}#scene{overflow:visible}</style>
 </head>
 <body>
+<script>
+// Téléphone tourné : « resize » arrive parfois avant que la page ait vraiment sa nouvelle taille. Quand elle l'a, on prévient tout le monde encore une fois.
+(() => {
+  const s = document.createElement("div"); s.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1"; document.body.appendChild(s);
+  const taille = () => [innerWidth, innerHeight, s.clientWidth, s.clientHeight].join("x"); let vue = taille(), t = 0;
+  const dire = () => { const k = taille(); if (k !== vue) { vue = k; dispatchEvent(new Event("resize")); } }, suivre = () => { clearInterval(t); let n = 0; t = setInterval(() => { dire(); if (++n > 14) clearInterval(t); }, 120); };
+  if (window.ResizeObserver) new ResizeObserver(() => { dire(); suivre(); }).observe(s); addEventListener("orientationchange", suivre);
+})();
+</script>
 <script src="verrou2.js?v=1"></script>
 <svg class="montagnes" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
   <polygon points="0,200 0,120 70,40 130,110 190,30 270,120 330,60 400,110 400,200" fill="#cfe6d2"/>
@@ -1185,6 +1194,12 @@ if ("speechSynthesis" in window) { choisirVoix(); speechSynthesis.onvoiceschange
 
 // la voix de l'iPhone lit « Aaron » comme « arond » : on lui donne « Arone » (« Aarone » donne « aérone »), et la bulle garde « Aaron »
 window.PRENOM_LU = "Arone";
+// L'iPhone garde tous les autres sons très bas pendant 2 secondes après avoir lu une phrase : avant de faire parler quelqu'un d'autre, on attend que ce soit fini
+var finVoix = 0;
+try { const coupe = speechSynthesis.cancel.bind(speechSynthesis); speechSynthesis.cancel = () => { if (speechSynthesis.speaking) finVoix = Date.now(); coupe(); }; } catch {} // une phrase coupée compte aussi
+window.voixCalme = async (arret, k = 1) => {
+  for (let i = 0; i < 160; i++) { const lit = "speechSynthesis" in window && speechSynthesis.speaking; if (lit) finVoix = Date.now(); const r = finVoix + 2500 * k - Date.now(); if ((!lit && r <= 0) || (arret && arret())) return; await new Promise((ok) => setTimeout(ok, lit ? 100 : Math.min(r, 100))); }
+};
 function parler(texte) {
   const lu = String(texte).replace(/\bAaron\b/gi, window.PRENOM_LU), plus = window.PRENOM_LU.length - 5, place = (i) => i - plus * (lu.slice(0, i).split(window.PRENOM_LU).length - 1); // place : le même endroit dans la bulle
   return new Promise((ok) => {
@@ -1194,7 +1209,7 @@ function parler(texte) {
     u.lang = "fr-FR"; if (voix) u.voice = voix;
     u.pitch = store.get("aigu", 1.6); u.rate = 0.95;
     u.onboundary = (e) => { img.classList.add("hop"); setTimeout(() => img.classList.remove("hop"), 90); if (window.surMot) try { surMot(place(e.charIndex || 0)); } catch {} };
-    u.onend = u.onerror = () => ok();
+    u.onend = u.onerror = () => { finVoix = Date.now(); ok(); };
     speechSynthesis.speak(u);
     setTimeout(ok, 30000); // sécurité
   });
@@ -1625,7 +1640,7 @@ setTimeout(() => { if (!corps.classList.contains("a3d")) corps.classList.add("ph
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- mise à jour automatique : recharge si une nouvelle version est en ligne ---------- */
-const VERSION = "2026-12-25-rentree-v77"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
+const VERSION = "2026-12-26-flocon-v85"; // après chaque modification : python3 faire_atelier.py (copie d'essai « Atelier »);
 async function verifierMiseAJour() {
   try {
     const r = await fetch("index.html?maj=" + Date.now(), { cache: "no-store" }); // numéro unique : GitHub donne toujours la dernière version
@@ -2342,7 +2357,7 @@ var damesEnCours = false;
     beurk: "Beurk ! Pas bon ça !", bravo: "Bravo Aaron ! Groar !", on_joue: "On joue ? On joue ?", marmotte: "Marmotte, moi t'aime aussi !", dents: "Moi aussi brosser les dents !",
     fatigue: "Aaaah… moi fatigué…", bonne_nuit: "Bonne nuit Aaron…", reveil: "Moi réveillé ! Groar !", content: "Hihi ! Moi content !", hop: "Hop ! Hop ! Hop !", quoi: "Hein ? Quoi ?" };
   const BRUITS = ["bruit_groar", "bruit_rrr", "bruit_hihi", "bruit_hihi2", "bruit_rugit"];
-  const URL_SON = (c) => "hector/" + c + ".mp3?v=1";
+  const URL_SON = (c) => "hector2/" + c + ".mp3?v=1";
   let apprises = [], pasDeLecon = null, parle = false, dernier = 0, leconEnCours = false, bonjourFait = false;
   const sait = (c) => apprises.includes(c);
   const hasard = (l) => l[Math.floor(Math.random() * l.length)];
@@ -2357,8 +2372,8 @@ var damesEnCours = false;
   // joue un son d'Hector, sans jamais couper Marmotte
   async function son(cle) {
     if (!voixDebloquee || parle) return false;
-    for (let i = 0; i < 40 && "speechSynthesis" in window && speechSynthesis.speaking; i++) await pause(150);
-    parle = true; dernier = Date.now();
+    parle = true; await voixCalme();
+    dernier = Date.now();
     await new Promise((ok) => {
       const fin = () => { clearTimeout(t); ok(); };
       const t = setTimeout(fin, 5000);
@@ -2384,7 +2399,7 @@ var damesEnCours = false;
   const cacherBulle = () => bh.classList.remove("on");
   // le mouvement qui va avec chaque phrase
   const MIME = { rugit: "rugit", bruit_rugit: "rugit", bruit_groar: "rugit", bonjour: "coucou", reveil: "coucou", merci: "coucou", jetaime: "calin", marmotte: "calin", content: "danse", bravo: "danse", encore: "danse", chatouille: "danse", hop: "saute", regarde_saute: "saute", on_joue: "queue", fatigue: "assis" };
-  async function parleAvecBulle(c) { try { const d = dino(); if (MIME[c] && d && d.mime) d.mime(MIME[c]); } catch {} bulleHector(TEXTES[c] || BRUITS_TXT[c]); const ok = await son(c); setTimeout(cacherBulle, 600); return ok; }
+  async function parleAvecBulle(c) { if (parle) return false; parle = true; await voixCalme(); parle = false; if (["ecoute", "prepare"].includes(etat)) return false; try { const d = dino(); if (MIME[c] && d && d.mime) d.mime(MIME[c]); } catch {} bulleHector(TEXTES[c] || BRUITS_TXT[c]); const ok = await son(c); setTimeout(cacherBulle, 600); return ok; }
 
   // les phrases qu'il peut dire pour le plaisir (pas « bonne nuit » en plein jeu…)
   const LIBRES = ["rugit", "bonjour", "jetaime", "chatouille", "content", "hop", "regarde_saute", "on_joue", "marmotte", "merci", "bravo"];
@@ -3374,18 +3389,24 @@ try {
   var camAnim = null, camSapin = false, plein = null, lieu = ''; // var : la boucle 3D démarre avant ces lignes
   const CAM0 = { p: new THREE.Vector3(0, .15, 6.2), r: new THREE.Vector3(0, .12, 0) }, camRegard = CAM0.r.clone();
   function vueSapin(oui, ms = 1500) { // zoom sur les paquets au pied du sapin, ou retour à la vue normale
-    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); if (objets.cartable) objets.cartable.visible = false; }
+    if (oui && !plein) { plein = placeImage(); cv.classList.add('plein'); cadrer(); if (objets.cartable) objets.cartable.visible = false; }
     camSapin = !!oui; const t = Math.tan(THREE.MathUtils.degToRad(14)) * 2, d = Math.max(1.12 / (t * cam.aspect), .95 / t), but = oui ? { p: new THREE.Vector3(-1.04, -.18, d + .2), r: new THREE.Vector3(-1.04, -.44, .1) } : CAM0;
     return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
   }
   function vueLarge(oui, ms = 1400) { // Marmotte, Hector et leur visiteur, tous ensemble
-    if (oui && !plein) { const r = cv.getBoundingClientRect(); plein = { x: r.left, y: r.top, w: r.width, h: r.height }; cv.classList.add('plein'); cadrer(); }
+    if (oui && !plein) { plein = placeImage(); cv.classList.add('plein'); cadrer(); }
     camSapin = !!oui; const but = oui ? { p: new THREE.Vector3(0, .3, 6.9), r: new THREE.Vector3(0, .16, 0) } : CAM0;
     return new Promise((ok) => { if (camAnim) camAnim.ok(); camAnim = { t0: performance.now(), ms, p0: cam.position.clone(), r0: camRegard.clone(), but, ok }; });
   }
+  var places = {}; // la place de l'image dans la page, pour chaque position du téléphone
+  function placeImage() { // pendant un zoom, où se tient l'image 3D. Téléphone couché pendant un film : en grand, et le bas reste à la bulle
+    const E = document.documentElement, W = E.clientWidth, H = E.clientHeight, c = W + "x" + H; if (W > H && document.body.classList.contains("histoire")) return { x: 0, y: H * .02, w: W, h: H * .8 };
+    if (!plein) places = {}; if (places[c]) return places[c];
+    const g = cv.classList.contains("plein"); cv.classList.remove("plein"); const r = cv.getBoundingClientRect(); cv.classList.toggle("plein", g); return places[c] = { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
   function cadrer() { // pendant le zoom, l'image 3D prend tout l'écran, sans que rien ne bouge au départ
     const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; rd.setSize(w, h, false);
-    if (plein) { cam.aspect = plein.w / plein.h; cam.setViewOffset(plein.w, plein.h, -plein.x, -plein.y, w, h); } else { cam.aspect = w / h; } cam.updateProjectionMatrix();
+    if (plein) { plein = placeImage(); cam.aspect = plein.w / plein.h; cam.setViewOffset(plein.w, plein.h, -plein.x, -plein.y, w, h); } else { cam.aspect = w / h; } cam.updateProjectionMatrix();
   }
   function majCamera() {
     if (window.apresCamera) { const k = cv.offsetTop + '/' + cv.offsetHeight + '/' + cv.offsetWidth; if (k !== lieu) { lieu = k; window.apresCamera(); } } // la bulle a poussé Marmotte : les paquets suivent
@@ -3835,10 +3856,10 @@ window.oieTest = { lancer, ouvrir, fermer, etat: () => S, des: (l) => { desForce
 <script src="tele.js?v=6"></script>
 <script src="chemin.js?v=2"></script>
 <script src="lettre.js?v=1"></script>
-<script src="decor4.js?v=1"></script>
+<script src="decor5.js?v=1"></script>
 <script src="enfants.js?v=2"></script>
-<script src="voyage4.js?v=1"></script>
-<script src="rentree.js?v=3"></script>
+<script src="voyage5.js?v=6"></script>
+<script src="rentree4.js?v=6"></script>
 <script src="jeuhector.js?v=1"></script>
 <script type="module" src="echelles.js?v=3"></script>
 </body>
